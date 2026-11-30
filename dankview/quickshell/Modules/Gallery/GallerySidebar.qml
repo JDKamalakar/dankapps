@@ -185,19 +185,30 @@ Item {
             Layout.preferredHeight: root.quickAccessHeadingHeight
             visible: SettingsData.showQuickAccessInSidebar && root.quickAccessItems.length > 0
 
-            StyledText {
+            RowLayout {
                 anchors.left: parent.left
                 anchors.leftMargin: Theme.spacingS
                 anchors.right: parent.right
                 anchors.rightMargin: Theme.spacingS
                 anchors.verticalCenter: parent.verticalCenter
+                spacing: 4
                 visible: (SettingsData.sidebarStyle || "beside") !== "icons_only"
-                text: "Quick access"
-                font.pixelSize: Theme.fontSizeSmall - 1
-                font.weight: Theme.fontWeightBold
-                color: Theme.surfaceVariantText
-                horizontalAlignment: (SettingsData.sidebarStyle || "beside") === "below" ? Text.AlignHCenter : Text.AlignLeft
-                elide: Text.ElideRight
+
+                DIcon {
+                    name: "bolt"
+                    size: 14
+                    color: Theme.primary
+                }
+
+                StyledText {
+                    Layout.fillWidth: true
+                    text: "Quick access"
+                    font.pixelSize: Theme.fontSizeSmall - 1
+                    font.weight: Theme.fontWeightBold
+                    color: Theme.surfaceVariantText
+                    horizontalAlignment: (SettingsData.sidebarStyle || "beside") === "below" ? Text.AlignHCenter : Text.AlignLeft
+                    elide: Text.ElideRight
+                }
             }
 
             Rectangle {

@@ -93,18 +93,41 @@ FloatingWindow {
                         color: Theme.surfaceText
                     }
 
-                    DButton {
-                        text: "Reset"
-                        iconName: "restart_alt"
-                        buttonHeight: Style.buttonHeightXS
-                        backgroundColor: Theme.surfaceContainerHighest
-                        textColor: Theme.surfaceText
-                        onClicked: {
-                            ImageService.filterMediaType = "All";
-                            ImageService.filterDateAdded = "All";
-                            ImageService.filterSortOrder = "Newest first";
-                            ImageService.filterIncludeHidden = false;
-                            ImageService.galleryZoomLevel = 3;
+                    Rectangle {
+                        readonly property bool canReset: ImageService.hasActiveFilters || ImageService.filterIncludeHidden || (ImageService.galleryZoomLevel || 3) !== 3
+                        enabled: canReset
+                        opacity: canReset ? 1.0 : 0.4
+                        implicitWidth: resetBtnRow.implicitWidth + Theme.spacingM * 2
+                        implicitHeight: Style.buttonHeightXS
+                        radius: (canReset && (resetMouse.containsMouse || resetMouse.pressed)) ? height / 2 : (Theme.cornerRadiusS ?? 8)
+                        color: (canReset && resetMouse.containsMouse) ? Theme.withAlpha(Theme.primary, 0.2) : Theme.surfaceContainerHighest
+                        border.width: 1
+                        border.color: (canReset && resetMouse.containsMouse) ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
+
+                        Behavior on radius { DAnim { duration: Theme.shortDuration; easing.bezierCurve: Theme.expressiveCurves.standard } }
+                        Behavior on color { DColorAnim { duration: Theme.shortDuration } }
+
+                        Row {
+                            id: resetBtnRow
+                            anchors.centerIn: parent
+                            spacing: 4
+                            DIcon { name: "restart_alt"; size: 15; color: (parent.parent.canReset && resetMouse.containsMouse) ? Theme.primary : Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                            StyledText { text: "Reset"; font.pixelSize: Theme.fontSizeSmall; font.weight: Font.Medium; color: (parent.parent.canReset && resetMouse.containsMouse) ? Theme.primary : Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                        }
+
+                        MouseArea {
+                            id: resetMouse
+                            anchors.fill: parent
+                            enabled: parent.canReset
+                            hoverEnabled: parent.canReset
+                            cursorShape: parent.canReset ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: {
+                                ImageService.filterMediaType = "All";
+                                ImageService.filterDateAdded = "All";
+                                ImageService.filterSortOrder = "Newest first";
+                                ImageService.filterIncludeHidden = false;
+                                ImageService.galleryZoomLevel = 3;
+                            }
                         }
                     }
                 }
@@ -120,41 +143,34 @@ FloatingWindow {
                         title: "Filter"
                         iconName: "filter_alt"
 
-                    SettingsButtonGroupRow {
+                    SettingsDropdownRow {
                         iconName: "perm_media"
                         text: "Media type"
-                        model: ["All", "Images", "GIFs"]
-                        currentIndex: {
-                            if (ImageService.filterMediaType === "Images" || ImageService.filterMediaType === "Images only") return 1;
-                            if (ImageService.filterMediaType === "GIFs" || ImageService.filterMediaType === "GIFs / Animations") return 2;
-                            return 0;
+                        options: ["All", "Images", "Videos", "GIFs"]
+                        currentValue: {
+                            if (ImageService.filterMediaType === "Images" || ImageService.filterMediaType === "Images only") return "Images";
+                            if (ImageService.filterMediaType === "Videos") return "Videos";
+                            if (ImageService.filterMediaType === "GIFs" || ImageService.filterMediaType === "GIFs / Animations") return "GIFs";
+                            return "All";
                         }
-                        onSelectionChanged: (index, selected) => {
-                            if (!selected) return;
-                            if (index === 1) ImageService.filterMediaType = "Images";
-                            else if (index === 2) ImageService.filterMediaType = "GIFs";
-                            else ImageService.filterMediaType = "All";
+                        onValueChanged: val => {
+                            ImageService.filterMediaType = val;
                         }
                     }
 
-                    SettingsButtonGroupRow {
+                    SettingsDropdownRow {
                         iconName: "calendar_today"
                         text: "Date added"
-                        model: ["All", "Today", "7d", "30d", "1y"]
-                        currentIndex: {
-                            if (ImageService.filterDateAdded === "Today") return 1;
-                            if (ImageService.filterDateAdded === "7 days" || ImageService.filterDateAdded === "Last 7 days") return 2;
-                            if (ImageService.filterDateAdded === "30 days" || ImageService.filterDateAdded === "Last 30 days") return 3;
-                            if (ImageService.filterDateAdded === "1 year" || ImageService.filterDateAdded === "This year") return 4;
-                            return 0;
+                        options: ["All", "Today", "7 days", "30 days", "1 year"]
+                        currentValue: {
+                            if (ImageService.filterDateAdded === "Today") return "Today";
+                            if (ImageService.filterDateAdded === "7 days" || ImageService.filterDateAdded === "Last 7 days") return "7 days";
+                            if (ImageService.filterDateAdded === "30 days" || ImageService.filterDateAdded === "Last 30 days") return "30 days";
+                            if (ImageService.filterDateAdded === "1 year" || ImageService.filterDateAdded === "This year") return "1 year";
+                            return "All";
                         }
-                        onSelectionChanged: (index, selected) => {
-                            if (!selected) return;
-                            if (index === 1) ImageService.filterDateAdded = "Today";
-                            else if (index === 2) ImageService.filterDateAdded = "7 days";
-                            else if (index === 3) ImageService.filterDateAdded = "30 days";
-                            else if (index === 4) ImageService.filterDateAdded = "1 year";
-                            else ImageService.filterDateAdded = "All";
+                        onValueChanged: val => {
+                            ImageService.filterDateAdded = val;
                         }
                     }
 

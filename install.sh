@@ -66,7 +66,7 @@ if [ ! -d "$ROOT_DIR/dankclock" ]; then
     if [ -d "$CLONE_DIR/.git" ]; then
         git -C "$CLONE_DIR" pull --ff-only || true
     else
-        git clone --recursive https://github.com/JD-Danklinux/dankapps.git "$CLONE_DIR" || exit 1
+        git clone --recursive https://github.com/JDKamalakar/dankapps.git "$CLONE_DIR" || exit 1
     fi
     ROOT_DIR="$CLONE_DIR"
 fi

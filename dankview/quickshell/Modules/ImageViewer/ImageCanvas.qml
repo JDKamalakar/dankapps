@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Layouts
 import QtQuick.VectorImage
 import Quickshell
@@ -19,6 +20,7 @@ Item {
     }
     readonly property bool hasImage: ImageService.currentFilePath !== ""
     readonly property bool isSvg: /\.svg$/i.test(ImageService.currentFilePath)
+    readonly property bool hasAlpha: Boolean(ImageService.currentMeta && ImageService.currentMeta.filePath === ImageService.currentFilePath && ImageService.currentMeta.hasAlpha)
 
     DropArea {
         anchors.fill: parent
@@ -39,12 +41,18 @@ Item {
     // Contrast background + checkerboard for transparent images
     Rectangle {
         anchors.fill: parent
-        color: Theme.surfaceContainerLowest
+        color: {
+            switch (SettingsData.viewerBackgroundMode) {
+            case "black": return "#000000";
+            case "white": return "#ffffff";
+            default: return Theme.surface;
+            }
+        }
 
         Canvas {
             id: checkerCanvas
             anchors.fill: parent
-            opacity: root.hasImage ? 0.5 : 0.0
+            opacity: (root.hasImage && root.hasAlpha) ? 0.5 : 0.0
             visible: opacity > 0
             onPaint: {
                 const ctx = getContext("2d");
@@ -132,19 +140,60 @@ Item {
             scale: ImageService.zoom
             rotation: ImageService.rotation
 
+            Behavior on x {
+                enabled: !ImageService.resettingTransform && !dragHandler.active
+                NumberAnimation { duration: Theme.mediumDuration; easing.type: Theme.standardEasing }
+            }
+            Behavior on y {
+                enabled: !ImageService.resettingTransform && !dragHandler.active
+                NumberAnimation { duration: Theme.mediumDuration; easing.type: Theme.standardEasing }
+            }
+            Behavior on width {
+                enabled: !ImageService.resettingTransform
+                NumberAnimation { duration: Theme.mediumDuration; easing.type: Theme.standardEasing }
+            }
+            Behavior on height {
+                enabled: !ImageService.resettingTransform
+                NumberAnimation { duration: Theme.mediumDuration; easing.type: Theme.standardEasing }
+            }
+
+            Behavior on scale {
+                enabled: !ImageService.resettingTransform
+                NumberAnimation {
+                    duration: Theme.mediumDuration
+                    easing.type: Theme.standardEasing
+                }
+            }
+
             transform: [
                 Scale {
                     origin.x: container.width / 2
                     origin.y: container.height / 2
                     xScale: ImageService.flipH ? -1 : 1
                     yScale: ImageService.flipV ? -1 : 1
+
+                    Behavior on xScale {
+                        enabled: !ImageService.resettingTransform
+                        NumberAnimation {
+                            duration: Theme.mediumDuration
+                            easing.type: Theme.standardEasing
+                        }
+                    }
+
+                    Behavior on yScale {
+                        enabled: !ImageService.resettingTransform
+                        NumberAnimation {
+                            duration: Theme.mediumDuration
+                            easing.type: Theme.standardEasing
+                        }
+                    }
                 }
             ]
 
             Behavior on rotation {
                 enabled: !ImageService.resettingTransform
                 NumberAnimation {
-                    duration: Theme.shortDuration
+                    duration: Theme.mediumDuration
                     easing.type: Theme.standardEasing
                 }
             }
@@ -229,6 +278,22 @@ Item {
 
                 width: implicitWidth > 0 ? implicitWidth * fitScale : (previewImage.implicitWidth > 0 ? previewImage.width : 400)
                 height: implicitHeight > 0 ? implicitHeight * fitScale : (previewImage.implicitHeight > 0 ? previewImage.height : 300)
+
+                layer.enabled: SettingsData.viewerRoundedCorners
+                layer.effect: MultiEffect {
+                    maskEnabled: true
+                    maskSource: imageMask
+                    maskThresholdMin: 0.5
+                    maskSpreadAtMin: 1.0
+                }
+            }
+
+            Rectangle {
+                id: imageMask
+                anchors.fill: imageElement
+                radius: Theme.cornerRadiusLarge
+                visible: false
+                layer.enabled: true
             }
 
             // AnimatedImage rasterizes SVGs at intrinsic size; draw them as scene-graph geometry so they stay sharp at any zoom

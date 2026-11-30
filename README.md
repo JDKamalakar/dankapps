@@ -37,7 +37,7 @@ A unified suite of **Material 3 Expressive** desktop apps for **DankMaterialShel
 Run the interactive installer directly:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/JD-Danklinux/dankapps/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/JDKamalakar/dankapps/main/install.sh | bash
 ```
 
 ### Non-Interactive Install (CLI Flags)
@@ -46,13 +46,13 @@ Pass `--all` or `--apps` (or app names directly) to install without any prompts:
 
 ```bash
 # Install all apps
-curl -fsSL https://raw.githubusercontent.com/JD-Danklinux/dankapps/main/install.sh | bash -s -- --all
+curl -fsSL https://raw.githubusercontent.com/JDKamalakar/dankapps/main/install.sh | bash -s -- --all
 
 # Install specific apps (e.g. Game Hub, Gallery, and Calculator)
-curl -fsSL https://raw.githubusercontent.com/JD-Danklinux/dankapps/main/install.sh | bash -s -- --apps gamehub,view,calc
+curl -fsSL https://raw.githubusercontent.com/JDKamalakar/dankapps/main/install.sh | bash -s -- --apps gamehub,view,calc
 
 # System-wide install (requires sudo)
-curl -fsSL https://raw.githubusercontent.com/JD-Danklinux/dankapps/main/install.sh | bash -s -- --system --apps clock,video
+curl -fsSL https://raw.githubusercontent.com/JDKamalakar/dankapps/main/install.sh | bash -s -- --system --apps clock,video
 ```
 
 Available app names for `--apps`: `clock`, `calc`, `video`, `view` (or `gallery`), `duzzle`, `gamehub`.
@@ -60,7 +60,7 @@ Available app names for `--apps`: `clock`, `calc`, `video`, `view` (or `gallery`
 ### From Source
 
 ```bash
-git clone --recursive https://github.com/JD-Danklinux/dankapps.git
+git clone --recursive https://github.com/JDKamalakar/dankapps.git
 cd dankapps
 ./install.sh --all
 ```

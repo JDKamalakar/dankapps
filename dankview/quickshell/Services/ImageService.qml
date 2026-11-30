@@ -80,8 +80,7 @@ Singleton {
     readonly property bool hasActiveFilters: {
         return (filterMediaType !== "All" && filterMediaType !== "All Items") ||
                (filterDateAdded !== "All" && filterDateAdded !== "Any time") ||
-               filterSortOrder !== "Newest first" ||
-               filterIncludeHidden;
+               filterSortOrder !== "Newest first";
     }
 
     function resetFilters() {
@@ -120,6 +119,7 @@ Singleton {
     }
     onSelectedCategoryChanged: {
         searchBarCollapsed = false;
+        clearSelection();
         clearSelectionRangePreview();
     }
     onSearchQueryDebouncedChanged: clearSelectionRangePreview()
@@ -133,6 +133,48 @@ Singleton {
     property var gallerySelectedFiles: ({})
     property string gallerySelectionAnchorPath: ""
     property string rangePreviewTargetPath: ""
+    property var openWithPaths: []
+    property bool openWithOpen: false
+
+    function openWithDialog(paths) {
+        if (!paths || paths.length === 0) return;
+        openWithPaths = paths;
+        openWithOpen = true;
+    }
+    property bool undoAvailable: false
+    property string undoMessage: ""
+    property var _pendingUndoCallback: null
+
+    Timer {
+        id: undoTimer
+        interval: 30000
+        repeat: false
+        onTriggered: root.commitPendingUndo()
+    }
+
+    function scheduleUndoable(msg, fn) {
+        if (_pendingUndoCallback) _pendingUndoCallback();
+        undoMessage = msg;
+        _pendingUndoCallback = fn;
+        undoAvailable = true;
+        undoTimer.restart();
+    }
+
+    function cancelPendingUndo() {
+        undoTimer.stop();
+        _pendingUndoCallback = null;
+        undoAvailable = false;
+        undoMessage = "";
+    }
+
+    function commitPendingUndo() {
+        undoTimer.stop();
+        const fn = _pendingUndoCallback;
+        _pendingUndoCallback = null;
+        undoAvailable = false;
+        undoMessage = "";
+        if (fn) fn();
+    }
     property var galleryRangePreviewFiles: ({})
     property bool isGalleryLoading: false
     property string previewThumbnail: ""
@@ -1917,24 +1959,54 @@ Singleton {
     }
 
     // Called by CropOverlay to save copy in same directory with _crop suffix
-    function saveCropCopy(x, y, w, h) {
+    function saveCropCopy(x, y, w, h, shape, radius) {
         cropMode = false;
         if (!currentFilePath) return;
 
+        const useShape = (shape === "circle" || shape === "star" || (shape === "rect" && radius > 0));
         const lastDot = currentFilePath.lastIndexOf(".");
         let dest = "";
         if (lastDot > 0) {
-            dest = currentFilePath.substring(0, lastDot) + "_crop" + currentFilePath.substring(lastDot);
+            dest = currentFilePath.substring(0, lastDot) + "_crop" + (useShape ? ".png" : currentFilePath.substring(lastDot));
         } else {
-            dest = currentFilePath + "_crop";
+            dest = currentFilePath + "_crop" + (useShape ? ".png" : "");
         }
 
         lastCropCopyDest = dest;
-        cropCopyProc.command = [
-            "magick", currentFilePath,
-            "-crop", w + "x" + h + "+" + x + "+" + y,
-            "+repage", dest
-        ];
+        if (useShape) {
+            let drawCmd = "";
+            if (shape === "circle") {
+                drawCmd = "ellipse " + (w / 2) + "," + (h / 2) + " " + (w / 2) + "," + (h / 2) + " 0,360";
+            } else if (shape === "star") {
+                const cx = w / 2, cy = h / 2;
+                const outerR = Math.min(w, h) / 2;
+                const innerR = outerR * 0.45;
+                let pts = [];
+                for (let i = 0; i < 10; i++) {
+                    const r = (i % 2 === 0) ? outerR : innerR;
+                    const angle = (Math.PI / 5) * i - Math.PI / 2;
+                    pts.push((cx + Math.cos(angle) * r).toFixed(1) + "," + (cy + Math.sin(angle) * r).toFixed(1));
+                }
+                drawCmd = "polygon " + pts.join(" ");
+            } else {
+                const r = Math.min(radius, Math.min(w, h) / 2);
+                drawCmd = "roundrectangle 0,0 " + w + "," + h + " " + r + "," + r;
+            }
+            cropCopyProc.command = [
+                "magick", currentFilePath,
+                "-crop", w + "x" + h + "+" + x + "+" + y,
+                "+repage", "-alpha", "set",
+                "(", "+clone", "-alpha", "extract", "-fill", "black", "-colorize", "100%", "-fill", "white", "-draw", drawCmd, ")",
+                "-compose", "CopyOpacity", "-composite",
+                dest
+            ];
+        } else {
+            cropCopyProc.command = [
+                "magick", currentFilePath,
+                "-crop", w + "x" + h + "+" + x + "+" + y,
+                "+repage", dest
+            ];
+        }
         cropCopyProc.running = true;
     }
 

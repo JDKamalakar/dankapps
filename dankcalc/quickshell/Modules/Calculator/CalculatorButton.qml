@@ -45,9 +45,18 @@ Item {
         id: bgRect
         anchors.fill: parent
         radius: (stateLayer.pressed || root.isKeyPressed) ? M3E.pressRadiusM : (root.activeState ? M3E.outerR : root.cornerRadius)
-        color: Theme.withAlpha(root.activeState ? Theme.primaryContainer : root.backgroundColor, 0.55)
-        scale: (stateLayer.pressed || root.isKeyPressed) ? M3E.iconBtnPressScale : 1.0
+        color: Theme.withAlpha(root.activeState ? Theme.primaryContainer : root.backgroundColor, stateLayer.containsMouse ? 0.72 : 0.55)
+        border.width: stateLayer.containsMouse ? 1 : 0
+        border.color: Theme.primary
+        scale: (stateLayer.pressed || root.isKeyPressed) ? M3E.iconBtnPressScale : (stateLayer.containsMouse ? 1.03 : 1.0)
         opacity: root.enabled ? 1.0 : 0.28
+
+        Behavior on scale {
+            DAnim {
+                duration: M3E.spatialFastMs
+                easing.bezierCurve: M3E.curveFastSpatial
+            }
+        }
 
         ElevationShadow {
             anchors.fill: parent

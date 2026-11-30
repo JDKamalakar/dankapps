@@ -276,23 +276,92 @@ FloatingWindow {
             border.width: window.maximized ? 0 : 1
             clip: !window.maximized
 
+            // Top hover zone to reveal auto-hidden header (below headerBarBg so header buttons stay on top)
+            Item {
+                id: headerHoverZone
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: Math.max(headerBar.implicitHeight, 48)
+                z: 39
+
+                HoverHandler {
+                    id: headerHover
+                    onHoveredChanged: {
+                        if (hovered || headerBarHover.hovered) {
+                            headerBarBg.headerAutoHidden = false;
+                            headerHideTimer.stop();
+                        } else if (!ImageService.galleryMode) {
+                            headerHideTimer.restart();
+                        }
+                    }
+                }
+            }
+
+            Timer {
+                id: headerHideTimer
+                interval: 1200
+                repeat: false
+                running: !ImageService.galleryMode && !headerHover.hovered && !headerBarHover.hovered && !headerBarBg.headerAutoHidden
+                onTriggered: headerBarBg.headerAutoHidden = true
+            }
+
+            Connections {
+                target: ImageService
+                function onCurrentFilePathChanged() {
+                    if (!ImageService.galleryMode) {
+                        headerBarBg.headerAutoHidden = false;
+                        headerHideTimer.restart();
+                    }
+                }
+                function onGalleryModeChanged() {
+                    headerBarBg.headerAutoHidden = false;
+                    if (!ImageService.galleryMode) {
+                        headerHideTimer.restart();
+                    } else {
+                        headerHideTimer.stop();
+                    }
+                }
+            }
+
             // Top Header Bar — thin DankWindowHeader with centered title, expand & close
             Rectangle {
                 id: headerBarBg
+                property bool headerAutoHidden: false
+                readonly property bool headerVisible: !ImageService.uiLocked && (ImageService.galleryMode || !headerAutoHidden || headerHover.hovered || headerBarHover.hovered)
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
                 height: headerBar.implicitHeight
+                bottomLeftRadius: ImageService.galleryMode ? 0 : Theme.cornerRadiusL
+                bottomRightRadius: ImageService.galleryMode ? 0 : Theme.cornerRadiusL
                 color: ImageService.galleryMode ? "transparent" : Theme.withAlpha(Theme.cardSurface, 0.90)
                 border.color: ImageService.galleryMode ? "transparent" : Theme.withAlpha(Theme.outlineVariant, 0.25)
                 border.width: ImageService.galleryMode ? 0 : 1
-                opacity: !ImageService.uiLocked ? 1.0 : 0.0
+                opacity: headerVisible ? 1.0 : 0.0
                 visible: opacity > 0
                 z: 40
 
+                HoverHandler {
+                    id: headerBarHover
+                    onHoveredChanged: {
+                        if (hovered) {
+                            headerBarBg.headerAutoHidden = false;
+                            headerHideTimer.stop();
+                        } else if (!ImageService.galleryMode && !headerHover.hovered) {
+                            headerHideTimer.restart();
+                        }
+                    }
+                }
+
+                transform: Translate {
+                    y: headerBarBg.headerVisible ? 0 : -headerBarBg.height
+                    Behavior on y { DAnim { duration: 350; easing.bezierCurve: M3E.curveFastSpatial } }
+                }
+
                 Behavior on opacity {
                     NumberAnimation {
-                        duration: Theme.shortDuration
+                        duration: 350
                         easing.type: Theme.standardEasing
                     }
                 }
@@ -314,17 +383,41 @@ FloatingWindow {
                 anchors.bottom: parent.bottom
                 anchors.left: parent.left
                 anchors.right: parent.right
-                visible: ImageService.galleryMode
+                opacity: ImageService.galleryMode ? 1.0 : 0.0
+                visible: opacity > 0
                 z: 35
+
+                Behavior on opacity {
+                    DAnim {
+                        duration: Theme.mediumDuration
+                        easing.bezierCurve: Theme.expressiveCurves.standard
+                    }
+                }
             }
 
             // Main Image Canvas Container (Edge-to-edge Viewport)
             Rectangle {
                 id: canvasContainer
                 anchors.fill: parent
-                color: "transparent"
+                radius: SettingsData.viewerRoundedCorners ? Theme.cornerRadiusL : 0
+                color: SettingsData.viewerBackgroundMode === "black" ? "#000000" : (SettingsData.viewerBackgroundMode === "white" ? "#ffffff" : Theme.surface)
                 clip: true
-                visible: !ImageService.galleryMode
+                opacity: !ImageService.galleryMode ? 1.0 : 0.0
+                scale: !ImageService.galleryMode ? 1.0 : 0.86
+                visible: opacity > 0
+
+                Behavior on opacity {
+                    DAnim {
+                        duration: Theme.mediumDuration
+                        easing.bezierCurve: Theme.expressiveCurves.emphasizedDecel
+                    }
+                }
+                Behavior on scale {
+                    DAnim {
+                        duration: Theme.mediumDuration
+                        easing.bezierCurve: Theme.expressiveCurves.emphasizedDecel
+                    }
+                }
 
                 ImageCanvas {
                     id: canvas
@@ -372,7 +465,7 @@ FloatingWindow {
                     srcH: ImageService.currentMeta.height || 1
 
                     onCropped: (x, y, w, h) => ImageService.executeCrop(x, y, w, h)
-                    onSaveCopyRequested: (x, y, w, h) => ImageService.saveCropCopy(x, y, w, h)
+                    onSaveCopyRequested: (x, y, w, h, shape, radius) => ImageService.saveCropCopy(x, y, w, h, shape, radius)
                     onCopyRequested: (x, y, w, h) => ImageService.copyCropToClipboard(x, y, w, h)
                     onSaveAsRequested: (x, y, w, h) => {
                         ImageService.cropMode = false;
@@ -433,76 +526,61 @@ FloatingWindow {
                 }
             }
 
-            // Edit Toolbar (Vertical Speed-Dial above FAB or Horizontal Crop Bar at bottom)
+            // Dismiss edit bar when clicking outside it (if no sub-mode is active)
+            MouseArea {
+                anchors.fill: parent
+                enabled: ImageService.editMode && !ImageService.cropMode && !ImageService.saveMode
+                z: 59
+                onClicked: ImageService.editMode = false
+            }
+
+            // Edit Toolbar (Right-hand Slider Panel or Horizontal Crop Bar at bottom)
             ImageEditBar {
                 id: editBar
                 cropOverlay: cropOverlay
-                anchors.right: ImageService.cropMode ? undefined : editFab.right
+                anchors.right: ImageService.cropMode ? undefined : parent.right
+                anchors.rightMargin: ImageService.cropMode ? 0 : Style.spacingM
                 anchors.horizontalCenter: ImageService.cropMode ? parent.horizontalCenter : undefined
-                anchors.bottom: ImageService.cropMode ? parent.bottom : editFab.top
+                anchors.bottom: parent.bottom
                 anchors.bottomMargin: ImageService.cropMode ? Style.spacingXL : Style.spacingM
                 z: 60
             }
 
-            // Material 3 Expressive Floating Action Button (FAB)
-            Rectangle {
+            // Edit Pill Button (bottom-right, matches History pill style)
+            DButton {
                 id: editFab
                 anchors.right: parent.right
                 anchors.rightMargin: 28
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 28
-                width: Style.buttonHeightM
-                height: Style.buttonHeightM
-                radius: fabMouse.pressed ? M3E.pressRadiusM : ((ImageService.editMode || fabMouse.containsMouse) ? height / 2 : Style.cornerRadiusL)
+                iconName: "edit"
+                text: "Edit"
+                shape: "square"
+                buttonHeight: Style.buttonHeightS
+                backgroundColor: Theme.surfaceContainerHighest
+                textColor: Theme.surfaceText
+                border.width: 1
+                border.color: Theme.outlineMedium ?? Theme.outlineVariant
                 z: 60
 
                 readonly property bool shouldShow: !ImageService.galleryMode &&
                                                    !ImageService.uiLocked &&
                                                    ImageService.currentFilePath !== "" &&
+                                                   !ImageService.editMode &&
                                                    !ImageService.cropMode &&
                                                    !ImageService.saveMode &&
                                                    !ImageService.inspectorOpen
-                readonly property bool isDimmed: ImageService.zoom > 1.05 && !fabMouse.containsMouse && !ImageService.editMode
+                readonly property bool isDimmed: ImageService.zoom > 1.05 && !hovered
 
                 visible: opacity > 0
                 opacity: shouldShow ? (isDimmed ? 0.35 : 1.0) : 0.0
-                scale: shouldShow ? (fabMouse.pressed ? M3E.iconBtnPressScale : (fabMouse.containsMouse ? 1.05 : 1.0)) : 0.8
-
-                color: ImageService.editMode
-                    ? Theme.surfaceContainerHighest
-                    : (fabMouse.pressed
-                        ? Qt.darker(Theme.primary, 1.15)
-                        : (fabMouse.containsMouse ? Qt.lighter(Theme.primary, 1.08) : Theme.primary))
-
-                border.color: ImageService.editMode
-                    ? Theme.primary
-                    : M3E.stroke(Theme.outlineVariant, M3E.strokeCard)
-                border.width: Style.outlineWidth
+                scale: shouldShow ? 1.0 : 0.8
+                tooltipText: "Edit (E)"
+                tooltipSide: "left"
+                onClicked: ImageService.toggleEditMode()
 
                 Behavior on opacity { DAnim { duration: M3E.effectsMs; easing.bezierCurve: M3E.curveEffects } }
                 Behavior on scale { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
-                Behavior on radius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
-                Behavior on color { DColorAnim { duration: M3E.effectsFastMs; easing.bezierCurve: M3E.curveFastEffects } }
-
-                DIcon {
-                    anchors.centerIn: parent
-                    name: ImageService.editMode ? "close" : "edit"
-                    size: Style.iconSize
-                    color: ImageService.editMode ? Theme.primary : (Theme.onPrimary || Theme.primaryText)
-
-                    Behavior on rotation {
-                        DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial }
-                    }
-                }
-
-                StateLayer {
-                    id: fabMouse
-                    cornerRadius: editFab.radius
-                    stateColor: ImageService.editMode ? Theme.primary : (Theme.onPrimary || Theme.primaryText)
-                    tooltipText: ImageService.editMode ? "Close Edit Menu (E / Esc)" : "Edit (E)"
-                    tooltipSide: "left"
-                    onClicked: ImageService.toggleEditMode()
-                }
             }
 
             // Material 3 Expressive Floating Actions Pill (Connected Button Group)
@@ -516,7 +594,8 @@ FloatingWindow {
                 radius: height / 2
                 z: 60
 
-                readonly property bool shouldShow: !ImageService.galleryMode &&
+                readonly property bool shouldShow: ImageService.isAnimated &&
+                                                   !ImageService.galleryMode &&
                                                    !ImageService.uiLocked &&
                                                    ImageService.currentFilePath !== "" &&
                                                    !ImageService.cropMode &&
@@ -565,7 +644,7 @@ FloatingWindow {
                     anchors.centerIn: parent
                     spacing: M3E.groupGap
 
-                    readonly property int totalCount: ImageService.isAnimated ? 3 : 2
+                    readonly property int totalCount: 1
 
                     ConnectedPillButton {
                         visible: ImageService.isAnimated
@@ -578,102 +657,139 @@ FloatingWindow {
                         tooltipSide: "top"
                         onClicked: ImageService.togglePlayback()
                     }
-
-                    ConnectedPillButton {
-                        readonly property bool isFav: ImageService.isFavorite(ImageService.currentFilePath)
-                        segIndex: ImageService.isAnimated ? 1 : 0
-                        segCount: actionRow.totalCount
-                        segActive: isFav
-                        iconName: isFav ? "favorite" : "favorite_border"
-                        iconFilled: isFav
-                        iconColor: isFav ? Theme.error : Theme.surfaceText
-                        backgroundColor: isFav ? Qt.rgba(Theme.error.r, Theme.error.g, Theme.error.b, 0.18) : (hovered ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh)
-                        tooltipText: isFav ? "Remove from Favorites (F)" : "Add to Favorites (F)"
-                        tooltipSide: "top"
-                        onClicked: ImageService.toggleFavorite(ImageService.currentFilePath)
-                    }
-
-                    ConnectedPillButton {
-                        segIndex: ImageService.isAnimated ? 2 : 1
-                        segCount: actionRow.totalCount
-                        segActive: ImageService.inspectorOpen
-                        iconName: "info"
-                        iconFilled: ImageService.inspectorOpen
-                        iconColor: ImageService.inspectorOpen ? Theme.primary : Theme.surfaceText
-                        tooltipText: "Image Info / EXIF (I)"
-                        tooltipSide: "top"
-                        onClicked: ImageService.toggleInspector()
-                    }
                 }
             }
 
-            // Material 3 Expressive Floating Zoom Action Button (M3 Extended FAB)
-            Rectangle {
+            // Grouped Zoom controls (-, Zoom %, +)
+            Item {
                 id: zoomFab
                 anchors.left: parent.left
                 anchors.leftMargin: 28
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 28
-                implicitWidth: zoomContentRow.implicitWidth + Style.spacingXL
-                implicitHeight: Style.buttonHeightM
-                radius: zoomMouse.pressed ? M3E.pressRadiusM : (zoomMouse.containsMouse ? height / 2 : Style.cornerRadiusL)
+                implicitWidth: zoomContentRow.implicitWidth
+                implicitHeight: Style.buttonHeightXS
                 z: 60
 
                 readonly property bool shouldShow: !ImageService.galleryMode &&
                                                    !ImageService.uiLocked &&
                                                    ImageService.currentFilePath !== "" &&
+                                                   !ImageService.editMode &&
                                                    !ImageService.cropMode &&
                                                    !ImageService.saveMode &&
                                                    !ImageService.inspectorOpen
-                readonly property bool isDimmed: ImageService.zoom > 1.05 && !zoomMouse.containsMouse
+                readonly property bool isDimmed: ImageService.zoom > 1.05 && !zoomHover.hovered
 
                 visible: opacity > 0
                 opacity: shouldShow ? (isDimmed ? 0.35 : 1.0) : 0.0
-                scale: shouldShow ? (zoomMouse.pressed ? M3E.iconBtnPressScale : (zoomMouse.containsMouse ? 1.05 : 1.0)) : 0.8
-
-                color: zoomMouse.pressed
-                    ? Qt.darker(Theme.chipSurface, 1.15)
-                    : (zoomMouse.containsMouse ? Qt.lighter(Theme.chipSurface, 1.08) : Theme.withAlpha(Theme.chipSurface, 0.95))
-
-                border.color: M3E.stroke(Theme.outlineVariant, M3E.strokeCard)
-                border.width: Style.outlineWidth
+                scale: shouldShow ? 1.0 : 0.8
 
                 Behavior on opacity { DAnim { duration: M3E.effectsMs; easing.bezierCurve: M3E.curveEffects } }
                 Behavior on scale { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
-                Behavior on radius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
-                Behavior on color { DColorAnim { duration: M3E.effectsFastMs; easing.bezierCurve: M3E.curveFastEffects } }
+
+                HoverHandler {
+                    id: zoomHover
+                }
 
                 RowLayout {
                     id: zoomContentRow
                     anchors.centerIn: parent
-                    spacing: Style.spacingS
+                    spacing: zoomHover.hovered ? 4 : 0
+                    readonly property real outerR: zoomFab.height / 2
+                    readonly property real innerR: Theme.cornerRadiusS ?? 8
 
-                    DIcon {
-                        name: "zoom_in"
-                        size: Style.iconSizeMedium
-                        color: Theme.surfaceText
+                    Behavior on spacing { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+
+                    // "-" button (shown when hovered)
+                    Rectangle {
+                        implicitWidth: zoomHover.hovered ? Style.buttonHeightXS : 0
+                        implicitHeight: Style.buttonHeightXS
+                        opacity: zoomHover.hovered ? 1.0 : 0.0
+                        visible: opacity > 0
+                        clip: true
+                        Behavior on implicitWidth { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                        Behavior on opacity { DAnim { duration: M3E.effectsFastMs; easing.bezierCurve: M3E.curveFastEffects } }
+                        topLeftRadius: zoomContentRow.outerR
+                        bottomLeftRadius: zoomContentRow.outerR
+                        topRightRadius: zoomOutMouse.containsMouse ? zoomContentRow.outerR : zoomContentRow.innerR
+                        bottomRightRadius: zoomOutMouse.containsMouse ? zoomContentRow.outerR : zoomContentRow.innerR
+                        color: zoomOutMouse.containsMouse ? Theme.withAlpha(Theme.primary, 0.22) : Theme.surfaceContainerHighest
+                        border.width: 1
+                        border.color: zoomOutMouse.containsMouse ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
+
+                        DIcon { anchors.centerIn: parent; name: "remove"; size: 16; color: Theme.surfaceText }
+                        MouseArea {
+                            id: zoomOutMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: ImageService.zoomOut()
+                        }
                     }
 
-                    StyledText {
-                        text: Math.round(ImageService.zoom * 100) + "%"
-                        font.pixelSize: Theme.fontSizeMedium
-                        font.weight: Theme.fontWeightMedium
-                        color: Theme.surfaceText
-                    }
-                }
+                    // Center Zoom % button
+                    Rectangle {
+                        id: zoomCenterBtn
+                        implicitWidth: zoomCenterRow.implicitWidth + Theme.spacingM * 2
+                        implicitHeight: Style.buttonHeightXS
+                        radius: zoomHover.hovered ? (zoomResetMouse.containsMouse ? zoomContentRow.outerR : zoomContentRow.innerR) : zoomContentRow.outerR
+                        color: zoomResetMouse.containsMouse ? Theme.withAlpha(Theme.primary, 0.22) : Theme.surfaceContainerHighest
+                        border.width: 1
+                        border.color: zoomResetMouse.containsMouse ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
 
-                StateLayer {
-                    id: zoomMouse
-                    cornerRadius: zoomFab.radius
-                    stateColor: Theme.surfaceText
-                    tooltipText: "Scroll to zoom • Click to reset"
-                    tooltipSide: "top"
-                    onClicked: ImageService.resetZoom()
-                    onWheel: wheel => {
-                        if (wheel.angleDelta.y > 0)
-                            ImageService.zoomIn();
-                        else if (wheel.angleDelta.y < 0)
-                            ImageService.zoomOut();
+                        Row {
+                            id: zoomCenterRow
+                            anchors.centerIn: parent
+                            spacing: Style.spacingXS
+                            DIcon { name: "zoom_in"; size: Style.iconSizeSmall; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                            StyledText { text: Math.round(ImageService.zoom * 100) + "%"; font.pixelSize: Theme.fontSizeSmall; font.weight: Theme.fontWeightMedium; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                        }
+
+                        MouseArea {
+                            id: zoomResetMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: ImageService.resetZoom()
+                            onWheel: wheel => {
+                                if (wheel.angleDelta.y > 0) ImageService.zoomIn();
+                                else if (wheel.angleDelta.y < 0) ImageService.zoomOut();
+                            }
+                        }
+
+                        DTooltipHost {
+                            target: zoomCenterBtn
+                            hoverArea: zoomResetMouse
+                            text: "Reset Zoom · Scroll to Zoom In / Out"
+                            side: "top"
+                        }
+                    }
+
+                    // "+" button (shown when hovered)
+                    Rectangle {
+                        implicitWidth: zoomHover.hovered ? Style.buttonHeightXS : 0
+                        implicitHeight: Style.buttonHeightXS
+                        opacity: zoomHover.hovered ? 1.0 : 0.0
+                        visible: opacity > 0
+                        clip: true
+                        Behavior on implicitWidth { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                        Behavior on opacity { DAnim { duration: M3E.effectsFastMs; easing.bezierCurve: M3E.curveFastEffects } }
+                        topLeftRadius: zoomInMouse.containsMouse ? zoomContentRow.outerR : zoomContentRow.innerR
+                        bottomLeftRadius: zoomInMouse.containsMouse ? zoomContentRow.outerR : zoomContentRow.innerR
+                        topRightRadius: zoomContentRow.outerR
+                        bottomRightRadius: zoomContentRow.outerR
+                        color: zoomInMouse.containsMouse ? Theme.withAlpha(Theme.primary, 0.22) : Theme.surfaceContainerHighest
+                        border.width: 1
+                        border.color: zoomInMouse.containsMouse ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
+
+                        DIcon { anchors.centerIn: parent; name: "add"; size: 16; color: Theme.surfaceText }
+                        MouseArea {
+                            id: zoomInMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: ImageService.zoomIn()
+                        }
                     }
                 }
             }

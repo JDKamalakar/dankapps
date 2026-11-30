@@ -129,6 +129,25 @@ Item {
         SettingsPage {
             SettingsCard {
                 title: "Controls & display"
+
+                SettingsToggleRow {
+                    iconName: "rounded_corner"
+                    text: "Rounded image corners"
+                    description: "Apply rounded corners to opened images in the viewer"
+                    checked: SettingsData.viewerRoundedCorners
+                    onToggled: chk => SettingsData.viewerRoundedCorners = chk
+                }
+
+                SettingsButtonGroupRow {
+                    iconName: "format_color_fill"
+                    text: "Viewer background"
+                    description: "Background color behind opened images"
+                    model: ["Theme", "Black", "White"]
+                    currentIndex: SettingsData.viewerBackgroundMode === "black" ? 1 : (SettingsData.viewerBackgroundMode === "white" ? 2 : 0)
+                    onSelectionChanged: (idx, sel) => {
+                        if (sel) SettingsData.viewerBackgroundMode = idx === 1 ? "black" : (idx === 2 ? "white" : "theme");
+                    }
+                }
                 iconName: "display_settings"
 
                 SettingsToggleRow {
@@ -190,6 +209,23 @@ Item {
 
             SettingsCard {
                 title: "Layout"
+
+                SettingsButtonGroupRow {
+                    iconName: "calendar_view_week"
+                    text: "Timeline view"
+                    description: "Group media by day, week, month, or year"
+                    model: ["Day", "Week", "Month", "Year"]
+                    currentIndex: {
+                        if (SettingsData.galleryTimelineGrouping === "week") return 1;
+                        if (SettingsData.galleryTimelineGrouping === "month") return 2;
+                        if (SettingsData.galleryTimelineGrouping === "year") return 3;
+                        return 0;
+                    }
+                    onSelectionChanged: (idx, sel) => {
+                        if (!sel) return;
+                        SettingsData.galleryTimelineGrouping = idx === 1 ? "week" : (idx === 2 ? "month" : (idx === 3 ? "year" : "day"));
+                    }
+                }
                 iconName: "grid_view"
 
                 SettingsToggleRow {

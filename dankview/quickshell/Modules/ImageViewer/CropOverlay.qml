@@ -13,7 +13,7 @@ Item {
     id: root
 
     signal cropped(int x, int y, int w, int h)
-    signal saveCopyRequested(int x, int y, int w, int h)
+    signal saveCopyRequested(int x, int y, int w, int h, string shape, int radius)
     signal saveAsRequested(int x, int y, int w, int h)
     signal copyRequested(int x, int y, int w, int h)
     signal cancelled()
@@ -47,6 +47,8 @@ Item {
     property real cropY: imageY + imageH * 0.1
     property real cropW: imageW * 0.8
     property real cropH: imageH * 0.8
+    property string cropShape: "rect" // "rect", "circle", "star"
+    property real shapeRadius: 16
 
     readonly property int handleSize: 14
 
@@ -307,7 +309,9 @@ Item {
             x: Math.max(0, px),
             y: Math.max(0, py),
             w: Math.min(pw, srcW - px),
-            h: Math.min(ph, srcH - py)
+            h: Math.min(ph, srcH - py),
+            shape: root.cropShape,
+            radius: Math.round(root.shapeRadius * scaleX)
         };
         promptVisible = true;
     }
@@ -332,12 +336,66 @@ Item {
         color: Qt.rgba(0, 0, 0, M3E.scrimOverlay)
     }
 
+    // Subtle outer shadow for crop rect border (keeps white border visible on white images)
+    Rectangle {
+        x: cropX - 1; y: cropY - 1; width: cropW + 2; height: cropH + 2
+        radius: SettingsData.viewerRoundedCorners ? Theme.cornerRadiusLarge + 1 : 0
+        color: "transparent"
+        border.color: Qt.rgba(0, 0, 0, 0.45)
+        border.width: 1
+    }
+
     // Crop rect border
     Rectangle {
         x: cropX; y: cropY; width: cropW; height: cropH
+        radius: {
+            if (root.cropShape === "circle") return Math.min(cropW, cropH) / 2;
+            if (root.cropShape === "star") return 0;
+            return root.shapeRadius;
+        }
+        clip: SettingsData.viewerRoundedCorners || root.cropShape !== "rect"
         color: "transparent"
-        border.color: "white"
+        border.color: root.cropShape === "star" ? "transparent" : "white"
         border.width: 1.5
+
+        // Star shape preview
+        Canvas {
+            id: starCanvas
+            anchors.fill: parent
+            visible: root.cropShape === "star"
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            Connections {
+                target: root
+                function onShapeRadiusChanged() { starCanvas.requestPaint(); }
+            }
+            onPaint: {
+                const ctx = getContext("2d");
+                ctx.clearRect(0, 0, width, height);
+                const cx = width / 2;
+                const cy = height / 2;
+                const outerR = Math.min(width, height) / 2 - 2;
+                const innerR = outerR * 0.45;
+                ctx.beginPath();
+                for (let i = 0; i < 10; i++) {
+                    const r = (i % 2 === 0) ? outerR : innerR;
+                    const angle = (Math.PI / 5) * i - Math.PI / 2;
+                    const px = cx + Math.cos(angle) * r;
+                    const py = cy + Math.sin(angle) * r;
+                    if (i === 0) ctx.moveTo(px, py);
+                    else ctx.lineTo(px, py);
+                }
+                ctx.closePath();
+                ctx.lineJoin = root.shapeRadius > 0 ? "round" : "miter";
+                ctx.lineCap = root.shapeRadius > 0 ? "round" : "butt";
+                ctx.strokeStyle = "rgba(0,0,0,0.45)";
+                ctx.lineWidth = 3 + Math.min(8, root.shapeRadius * 0.25);
+                ctx.stroke();
+                ctx.strokeStyle = "white";
+                ctx.lineWidth = 1.5 + Math.min(4, root.shapeRadius * 0.12);
+                ctx.stroke();
+            }
+        }
 
         // Rule-of-thirds grid lines
         Repeater {
@@ -388,8 +446,8 @@ Item {
 
         Rectangle {
             anchors.centerIn: parent
-            width: handleSize; height: handleSize
-            radius: 3
+            width: Math.max(8, handleSize - 4); height: Math.max(8, handleSize - 4)
+            radius: 2.5
             color: "white"
             border.color: Qt.rgba(0, 0, 0, 0.4)
             border.width: 1
@@ -397,6 +455,7 @@ Item {
 
         MouseArea {
             anchors.fill: parent
+            hoverEnabled: true
             cursorShape: ch.cursorShape
             property real offX: 0; property real offY: 0
             property real origX: 0; property real origY: 0
@@ -410,6 +469,7 @@ Item {
                 offY = p.y - anchorY;
             }
             onPositionChanged: mouse => {
+                if (!pressed) return;
                 const p = mapToItem(root, mouse.x, mouse.y);
                 root.resizeFromCorner(ch.corner, p.x, p.y, origX, origY, origW, origH, offX, offY);
             }
@@ -442,6 +502,7 @@ Item {
 
         MouseArea {
             anchors.fill: parent
+            hoverEnabled: true
             cursorShape: eh.isVertical ? Qt.SizeVerCursor : Qt.SizeHorCursor
             property real offX: 0; property real offY: 0
             property real origX: 0; property real origY: 0
@@ -453,6 +514,7 @@ Item {
                 offY = eh.edge === "s" ? p.y - (origY + origH) : (eh.edge === "n" ? p.y - origY : 0);
             }
             onPositionChanged: mouse => {
+                if (!pressed) return;
                 const p = mapToItem(root, mouse.x, mouse.y);
                 root.resizeFromEdge(eh.edge, p.x, p.y, origX, origY, origW, origH, offX, offY);
             }
@@ -607,7 +669,7 @@ Item {
                     iconName: "copy_all"
                     label: "Save Copy (_crop)"
                     isRecommended: true
-                    onActionTriggered: root.saveCopyRequested(root.pendingCrop.x, root.pendingCrop.y, root.pendingCrop.w, root.pendingCrop.h)
+                    onActionTriggered: root.saveCopyRequested(root.pendingCrop.x, root.pendingCrop.y, root.pendingCrop.w, root.pendingCrop.h, root.pendingCrop.shape, root.pendingCrop.radius)
                 }
 
                 ActionRow {

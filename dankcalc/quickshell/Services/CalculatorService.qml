@@ -329,11 +329,14 @@ Singleton {
         saveConverterState();
     }
 
+    property bool _stateLoaded: false
+
     FileView {
         id: converterStateFileView
         path: SettingsData.configDir + "/converter_state.json"
         blockLoading: false
         printErrors: false
+        onLoadFailed: root._stateLoaded = true
         onLoaded: {
             try {
                 const text = converterStateFileView.text();
@@ -351,6 +354,7 @@ Singleton {
             } catch (e) {
                 console.warn("Failed to parse converter_state.json:", e);
             }
+            root._stateLoaded = true;
         }
     }
 
@@ -361,7 +365,7 @@ Singleton {
 
     Timer {
         id: saveStateDebounce
-        interval: 250
+        interval: 50
         repeat: false
         onTriggered: {
             const payload = JSON.stringify({
@@ -375,6 +379,7 @@ Singleton {
     }
 
     function saveConverterState() {
+        if (!root._stateLoaded) return;
         saveStateDebounce.restart();
     }
 
@@ -432,6 +437,7 @@ Singleton {
     }
 
     function setConverterCategory(catKey) {
+        if (catKey === converterCategory) return;
         if (catKey === "currency") fetchCurrencyRates();
         converterCategory = catKey;
         const cat = ConvLogic.getCategory(catKey);

@@ -9,7 +9,7 @@ Item {
     id: root
 
     required property var windowControls
-    implicitHeight: header.implicitHeight
+    implicitHeight: ImageService.galleryMode ? header.implicitHeight : Math.max(header.implicitHeight, leadingRow.implicitHeight + header.verticalPadding * 2)
 
     signal closeRequested
 
@@ -22,21 +22,193 @@ Item {
     }
 
     // Leading item: Back to Gallery button / App icon
-    Row {
+    RowLayout {
         id: leadingRow
         anchors.left: parent.left
-        anchors.leftMargin: Style.spacingM
+        anchors.leftMargin: header.edgeInset
         anchors.verticalCenter: parent.verticalCenter
         spacing: Style.spacingS
 
-        DIconButton {
+        Rectangle {
             visible: !ImageService.galleryMode
-            iconName: "arrow_back"
-            size: "s"
-            variant: "standard"
-            tooltipText: "Back to Gallery (Esc)"
-            Accessible.name: "Back to Gallery"
-            onClicked: ImageService.backToGallery()
+            implicitWidth: backRow.implicitWidth + Theme.spacingM * 2
+            implicitHeight: Style.buttonHeightXS
+            readonly property bool isHovered: backHover.hovered || backMouse.containsMouse
+            radius: (isHovered || backMouse.pressed) ? height / 2 : 6
+            color: isHovered ? Theme.withAlpha(Theme.primary, 0.22) : Theme.surfaceContainerHighest
+            border.width: 1
+            border.color: isHovered ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
+            scale: backMouse.pressed ? 0.94 : (isHovered ? 1.05 : 1.0)
+
+            Behavior on radius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            Behavior on color { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on border.color { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+
+            Row {
+                id: backRow
+                anchors.centerIn: parent
+                spacing: Style.spacingXS
+                DIcon { name: "arrow_back"; size: 16; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                StyledText { text: "Back"; font.pixelSize: Theme.fontSizeSmall; font.weight: Theme.fontWeightMedium; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+            }
+
+            HoverHandler {
+                id: backHover
+            }
+
+            MouseArea {
+                id: backMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: ImageService.backToGallery()
+            }
+        }
+    }
+
+    // Trailing item: Favorite & Info grouped buttons
+    RowLayout {
+        id: trailingRow
+        visible: !ImageService.galleryMode && ImageService.currentFilePath !== ""
+        anchors.right: parent.right
+        anchors.rightMargin: header.buttonsReserve
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 4
+        readonly property real outerR: Style.buttonHeightXS / 2
+        readonly property real innerR: 6
+
+        Rectangle {
+            id: favBtn
+            readonly property bool isFav: ImageService.isFavorite(ImageService.currentFilePath)
+            readonly property bool isHovered: favHover.hovered || favMouse.containsMouse
+            implicitWidth: Style.buttonHeightXS
+            implicitHeight: Style.buttonHeightXS
+            topLeftRadius: trailingRow.outerR
+            bottomLeftRadius: trailingRow.outerR
+            topRightRadius: (isFav || isHovered || favMouse.pressed) ? trailingRow.outerR : trailingRow.innerR
+            bottomRightRadius: (isFav || isHovered || favMouse.pressed) ? trailingRow.outerR : trailingRow.innerR
+            color: isFav ? Qt.rgba(Theme.error.r, Theme.error.g, Theme.error.b, 0.18) : (isHovered ? Theme.withAlpha(Theme.primary, 0.22) : Theme.surfaceContainerHighest)
+            border.width: 1
+            border.color: isFav ? Theme.error : (isHovered ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant))
+            scale: favMouse.pressed ? 0.94 : (isHovered ? 1.05 : 1.0)
+
+            Behavior on topRightRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            Behavior on bottomRightRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            Behavior on color { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on border.color { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+
+            DIcon {
+                anchors.centerIn: parent
+                name: parent.isFav ? "favorite" : "favorite_border"
+                filled: parent.isFav
+                size: 16
+                color: parent.isFav ? Theme.error : Theme.surfaceText
+            }
+
+            HoverHandler {
+                id: favHover
+            }
+
+            MouseArea {
+                id: favMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: ImageService.toggleFavorite(ImageService.currentFilePath)
+            }
+
+            DTooltipHost {
+                target: favBtn
+                hoverArea: favMouse
+                text: favBtn.isFav ? "Remove from Favorites (F)" : "Add to Favorites (F)"
+                side: "bottom"
+            }
+        }
+
+        // Middle: Trash button
+        Rectangle {
+            id: trashBtn
+            readonly property bool isHovered: trashHover.hovered || trashMouse.containsMouse
+            implicitWidth: Style.buttonHeightXS
+            implicitHeight: Style.buttonHeightXS
+            radius: (isHovered || trashMouse.pressed) ? trailingRow.outerR : trailingRow.innerR
+            color: isHovered ? Qt.rgba(Theme.error.r, Theme.error.g, Theme.error.b, 0.18) : Theme.surfaceContainerHighest
+            border.width: 1
+            border.color: isHovered ? Theme.error : (Theme.outlineMedium ?? Theme.outlineVariant)
+            scale: trashMouse.pressed ? 0.94 : (isHovered ? 1.05 : 1.0)
+
+            Behavior on radius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            Behavior on color { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on border.color { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+
+            DIcon {
+                anchors.centerIn: parent
+                name: "delete"
+                size: 16
+                color: parent.isHovered ? Theme.error : Theme.surfaceText
+            }
+
+            HoverHandler {
+                id: trashHover
+            }
+
+            MouseArea {
+                id: trashMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: ImageService.trashSelected()
+            }
+
+            DTooltipHost {
+                target: trashBtn
+                hoverArea: trashMouse
+                text: "Move to Trash (Del)"
+                side: "bottom"
+            }
+        }
+
+        Rectangle {
+            readonly property bool isHovered: infoHover.hovered || infoMouse.containsMouse
+            implicitWidth: Style.buttonHeightXS
+            implicitHeight: Style.buttonHeightXS
+            topLeftRadius: (ImageService.inspectorOpen || isHovered || infoMouse.pressed) ? trailingRow.outerR : trailingRow.innerR
+            bottomLeftRadius: (ImageService.inspectorOpen || isHovered || infoMouse.pressed) ? trailingRow.outerR : trailingRow.innerR
+            topRightRadius: trailingRow.outerR
+            bottomRightRadius: trailingRow.outerR
+            color: ImageService.inspectorOpen ? Theme.withAlpha(Theme.primary, 0.22) : (isHovered ? Theme.withAlpha(Theme.primary, 0.22) : Theme.surfaceContainerHighest)
+            border.width: 1
+            border.color: (ImageService.inspectorOpen || isHovered) ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
+            scale: infoMouse.pressed ? 0.94 : (isHovered ? 1.05 : 1.0)
+
+            Behavior on topLeftRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            Behavior on bottomLeftRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            Behavior on color { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on border.color { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+
+            DIcon {
+                anchors.centerIn: parent
+                name: "info"
+                filled: ImageService.inspectorOpen
+                size: 16
+                color: ImageService.inspectorOpen ? Theme.primary : Theme.surfaceText
+            }
+
+            HoverHandler {
+                id: infoHover
+            }
+
+            MouseArea {
+                id: infoMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: ImageService.toggleInspector()
+            }
         }
     }
 }

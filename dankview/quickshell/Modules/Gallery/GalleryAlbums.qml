@@ -7,6 +7,13 @@ import qs.DCommon.Widgets
 
 Item {
     id: root
+    focus: root.editMode
+    Keys.onEscapePressed: event => {
+        if (root.editMode) {
+            ImageService.cancelEditAlbums();
+            event.accepted = true;
+        }
+    }
 
     readonly property string query: ImageService.searchQueryDebounced
     readonly property bool editMode: ImageService.albumsEditMode
@@ -256,6 +263,29 @@ Item {
             anchors.topMargin: 72
             spacing: Style.spacingXL
 
+            // Edit mode hint (below search bar, above Quick Access, animated push/pull)
+            Item {
+                Layout.fillWidth: true
+                implicitHeight: root.editMode ? editHintText.implicitHeight : 0
+                opacity: root.editMode ? 1.0 : 0.0
+                clip: true
+
+                Behavior on implicitHeight { DAnim { duration: Theme.shortDuration; easing.bezierCurve: Theme.expressiveCurves.standard } }
+                Behavior on opacity { DAnim { duration: Theme.shortDuration; easing.bezierCurve: Theme.expressiveCurves.standard } }
+
+                StyledText {
+                    id: editHintText
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Drag folders to reorder or move between Quick Access and Folders"
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.surfaceVariantText
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideRight
+                }
+            }
+
             // Top Header: Quick Access Title + Edit / Add Folder Controls
             RowLayout {
                 Layout.fillWidth: true
@@ -281,15 +311,6 @@ Item {
                             font.weight: Theme.fontWeightBold
                             color: Theme.surfaceText
                         }
-                    }
-
-                    StyledText {
-                        visible: root.editMode
-                        text: "Drag folders to reorder or move between Quick Access and Folders"
-                        font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.surfaceVariantText
-                        elide: Text.ElideRight
-                        Layout.fillWidth: true
                     }
                 }
 

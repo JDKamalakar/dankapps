@@ -25,6 +25,7 @@ type Metadata struct {
 	Format       string    `json:"format"`
 	Width        int       `json:"width"`
 	Height       int       `json:"height"`
+	HasAlpha     bool      `json:"hasAlpha"`
 	AspectRatio  string    `json:"aspectRatio"`
 	Megapixels   string    `json:"megapixels,omitempty"`
 	ModTime      time.Time `json:"modTime"`
@@ -75,6 +76,17 @@ func GetMetadata(filePath string) (*Metadata, error) {
 		format = strings.ToUpper(ext)
 	}
 
+	hasAlpha := strings.EqualFold(filepath.Ext(filePath), ".svg")
+	if !hasAlpha && err == nil {
+		if _, seekErr := file.Seek(0, 0); seekErr == nil {
+			if img, _, decErr := image.Decode(file); decErr == nil {
+				if oq, ok := img.(interface{ Opaque() bool }); ok {
+					hasAlpha = !oq.Opaque()
+				}
+			}
+		}
+	}
+
 	aspectRatio := ""
 	mp := ""
 	if cfg.Width > 0 && cfg.Height > 0 {
@@ -98,6 +110,7 @@ func GetMetadata(filePath string) (*Metadata, error) {
 		FilePath:     filePath,
 		FileName:     filepath.Base(filePath),
 		Directory:    filepath.Dir(filePath),
+		HasAlpha:     hasAlpha,
 		FileSize:     stat.Size(),
 		FileSizeText: formatBytes(stat.Size()),
 		Format:       strings.ToUpper(format),

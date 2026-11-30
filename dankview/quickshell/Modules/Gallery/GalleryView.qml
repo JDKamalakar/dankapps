@@ -488,6 +488,10 @@ Item {
             z: 50
         }
 
+        OpenWithDialog {
+            id: openWithDialog
+        }
+
         // Floating Contextual Actions Dock (Selection toolbar & Album edit actions)
         GalleryDock {
             id: dock

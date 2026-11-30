@@ -140,6 +140,9 @@ Singleton {
     property alias galleryScanVideos: adapter.galleryScanVideos
     property alias filterIncludeHidden: adapter.filterIncludeHidden
     property alias showQuickAccessInSidebar: adapter.showQuickAccessInSidebar
+    property alias galleryTimelineGrouping: adapter.galleryTimelineGrouping
+    property alias viewerBackgroundMode: adapter.viewerBackgroundMode
+    property alias viewerRoundedCorners: adapter.viewerRoundedCorners
     property string galleryThumbnailLayout: {
         const layout = adapter.galleryThumbnailLayout;
         if (layout === "crop" || layout === "fit" || layout === "masonry" || layout === "dynamic")
@@ -232,6 +235,9 @@ Singleton {
             property bool galleryScanVideos: false
             property bool filterIncludeHidden: false
             property bool showQuickAccessInSidebar: true
+            property string galleryTimelineGrouping: "day"
+            property string viewerBackgroundMode: "theme"
+            property bool viewerRoundedCorners: false
         }
     }
 
