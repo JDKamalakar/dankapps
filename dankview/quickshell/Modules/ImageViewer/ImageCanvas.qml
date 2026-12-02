@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Layouts
+import QtMultimedia
 import QtQuick.VectorImage
 import Quickshell
 import qs.Common
@@ -20,7 +21,50 @@ Item {
     }
     readonly property bool hasImage: ImageService.currentFilePath !== ""
     readonly property bool isSvg: /\.svg$/i.test(ImageService.currentFilePath)
+    readonly property bool isVideo: ImageService.isVideoFile(ImageService.currentFilePath)
+    property bool videoFillWindow: false
+
+    function toggleVideoPlayPause() {
+        if (!isVideo) return;
+        if (videoPlayer.playbackState === MediaPlayer.PlayingState) videoPlayer.pause();
+        else videoPlayer.play();
+    }
+
+    function seekVideo(deltaMs) {
+        if (!isVideo) return;
+        const dur = Math.max(0, videoPlayer.duration);
+        videoPlayer.position = Math.max(0, Math.min(dur, videoPlayer.position + deltaMs));
+    }
+
+    function toggleVideoMute() {
+        if (!isVideo) return;
+        videoAudio.muted = !videoAudio.muted;
+    }
+
+    function toggleVideoFill() {
+        if (!isVideo) return;
+        videoFillWindow = !videoFillWindow;
+    }
     readonly property bool hasAlpha: Boolean(ImageService.currentMeta && ImageService.currentMeta.filePath === ImageService.currentFilePath && ImageService.currentMeta.hasAlpha)
+    readonly property bool canSwitchMedia: !ImageService.uiLocked && !ImageService.cropMode && !ImageService.drawMode && !ImageService.editMode && !ImageService.inspectorOpen && !ImageService.resizeMode && !ImageService.saveMode
+    property int navDirection: 1
+    property real slideOffset: 0
+
+    onSourceChanged: {
+        if (hasImage) {
+            slideOffset = navDirection * 48;
+            slideInAnim.restart();
+        }
+    }
+
+    NumberAnimation {
+        id: slideInAnim
+        target: root
+        property: "slideOffset"
+        to: 0
+        duration: Theme.mediumDuration
+        easing.type: Easing.OutCubic
+    }
 
     DropArea {
         anchors.fill: parent
@@ -135,7 +179,7 @@ Item {
             id: container
             width: imageElement.paintedWidth > 0 ? imageElement.paintedWidth : imageElement.width
             height: imageElement.paintedHeight > 0 ? imageElement.paintedHeight : imageElement.height
-            x: (viewport.width - width) / 2 + ImageService.panX
+            x: (viewport.width - width) / 2 + ImageService.panX + root.slideOffset
             y: (viewport.height + root.topInset - root.effectiveBottomInset - height) / 2 + ImageService.panY
             scale: ImageService.zoom
             rotation: ImageService.rotation
@@ -206,7 +250,7 @@ Item {
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
                 cache: true
-                visible: opacity > 0
+                visible: !root.isVideo && opacity > 0
                 opacity: (imageElement.status === Image.Ready) ? 0.0 : 1.0
 
                 width: implicitWidth > 0 ? implicitWidth * fitScale : 400
@@ -232,6 +276,7 @@ Item {
                 smooth: true
                 mipmap: true
                 cache: true
+                visible: !root.isVideo
                 opacity: svgElement.visible ? 0.0 : (status === Image.Ready ? 1.0 : (previewImage.visible ? 0.0 : 1.0))
 
                 Behavior on opacity {
@@ -300,10 +345,61 @@ Item {
             VectorImage {
                 id: svgElement
                 anchors.fill: imageElement
-                visible: root.isSvg && implicitWidth > 0
+                visible: !root.isVideo && root.isSvg && implicitWidth > 0
                 source: root.isSvg ? root.source : ""
                 fillMode: VectorImage.PreserveAspectFit
                 preferredRendererType: VectorImage.CurveRenderer
+            }
+
+            // In-app Video Player
+            MediaPlayer {
+                id: videoPlayer
+                source: (root.isVideo && !ImageService.galleryMode) ? root.source : ""
+                audioOutput: AudioOutput { id: videoAudio; volume: 1.0; muted: false }
+                videoOutput: videoOutput
+                onSourceChanged: {
+                    if (root.isVideo && !ImageService.galleryMode) {
+                        position = 0;
+                        play();
+                    } else {
+                        stop();
+                    }
+                }
+            }
+
+            Connections {
+                target: ImageService
+                function onGalleryModeChanged() {
+                    if (ImageService.galleryMode) {
+                        videoPlayer.stop();
+                    } else if (root.isVideo) {
+                        videoPlayer.position = 0;
+                        videoPlayer.play();
+                    }
+                }
+            }
+
+            VideoOutput {
+                id: videoOutput
+                anchors.fill: parent
+                visible: root.isVideo
+                fillMode: root.videoFillWindow ? VideoOutput.PreserveAspectCrop : VideoOutput.PreserveAspectFit
+
+                layer.enabled: SettingsData.viewerRoundedCorners
+                layer.effect: MultiEffect {
+                    maskEnabled: true
+                    maskSource: videoMask
+                    maskThresholdMin: 0.5
+                    maskSpreadAtMin: 1.0
+                }
+            }
+
+            Rectangle {
+                id: videoMask
+                anchors.fill: videoOutput
+                radius: Theme.cornerRadiusLarge
+                visible: false
+                layer.enabled: true
             }
         }
 
@@ -311,7 +407,7 @@ Item {
         // Pinch handler for trackpad gestures
         PinchHandler {
             target: null
-            enabled: !ImageService.cropMode
+            enabled: !ImageService.cropMode && !ImageService.drawMode
             onScaleChanged: delta => {
                 ImageService.zoom = Math.max(ImageService.minZoom, Math.min(ImageService.maxZoom, ImageService.zoom * delta));
             }
@@ -320,7 +416,7 @@ Item {
         // Drag handler to pan when zoomed
         DragHandler {
             target: null
-            enabled: !ImageService.cropMode
+            enabled: !ImageService.cropMode && !ImageService.drawMode
             onTranslationChanged: delta => {
                 ImageService.panX += delta.x;
                 ImageService.panY += delta.y;
@@ -332,7 +428,7 @@ Item {
             anchors.fill: parent
             acceptedButtons: Qt.LeftButton | Qt.MiddleButton
             hoverEnabled: false
-            enabled: !ImageService.cropMode
+            enabled: !ImageService.cropMode && !ImageService.drawMode
 
             onWheel: wheel => {
                 const factor = wheel.angleDelta.y > 0 ? 1.25 : (1.0 / 1.25);
@@ -438,73 +534,179 @@ Item {
 
     // Previous / Next overlay edge buttons (hovering edges reveals subtle arrows)
     MouseArea {
+        id: prevArrowArea
         anchors.left: parent.left
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        width: 80
+        anchors.leftMargin: Style.spacingM
+        anchors.verticalCenter: parent.verticalCenter
+        width: 36
+        height: 64
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        visible: !ImageService.uiLocked && root.hasImage && ImageService.fileList.length > 1
-        onClicked: ImageService.prevImage()
+        visible: root.canSwitchMedia && root.hasImage && ImageService.fileList.length > 1
+        onClicked: { root.navDirection = -1; ImageService.prevImage(); }
 
         Rectangle {
-            anchors.left: parent.left
-            anchors.leftMargin: Style.spacingM
-            anchors.verticalCenter: parent.verticalCenter
-            width: Style.buttonHeightS
-            height: Style.buttonHeightS
-            radius: height / 2
-            color: parent.containsMouse ? Theme.surfaceContainerHigh : "transparent"
-            opacity: parent.containsMouse ? 0.9 : 0.0
+            anchors.fill: parent
+            radius: (prevArrowArea.containsMouse || prevArrowArea.pressed) ? width / 2 : 6
+            color: prevArrowArea.containsMouse ? Theme.withAlpha(Theme.primary, 0.22) : Theme.withAlpha(Theme.surfaceContainerHighest, 0.85)
+            border.width: 1
+            border.color: prevArrowArea.containsMouse ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
+            scale: prevArrowArea.pressed ? 0.94 : (prevArrowArea.containsMouse ? 1.05 : 1.0)
+            opacity: prevArrowArea.containsMouse ? 1.0 : 0.75
 
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: Theme.shorterDuration
-                    easing.type: Theme.standardEasing
-                }
-            }
+            Behavior on radius { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+            Behavior on color { ColorAnimation { duration: 150 } }
+            Behavior on border.color { ColorAnimation { duration: 150 } }
+            Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on opacity { NumberAnimation { duration: Theme.shorterDuration; easing.type: Theme.standardEasing } }
 
             DIcon {
                 anchors.centerIn: parent
                 name: "chevron_left"
                 size: Style.iconSize
-                color: Theme.surfaceText
+                color: prevArrowArea.containsMouse ? Theme.primary : Theme.surfaceText
             }
         }
     }
 
     MouseArea {
+        id: nextArrowArea
         anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.bottom: parent.bottom
-        width: 80
+        anchors.rightMargin: Style.spacingM
+        anchors.verticalCenter: parent.verticalCenter
+        width: 36
+        height: 64
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        visible: !ImageService.uiLocked && root.hasImage && ImageService.fileList.length > 1 && !ImageService.inspectorOpen
-        onClicked: ImageService.nextImage()
+        visible: root.canSwitchMedia && root.hasImage && ImageService.fileList.length > 1
+        onClicked: { root.navDirection = 1; ImageService.nextImage(); }
 
         Rectangle {
-            anchors.right: parent.right
-            anchors.rightMargin: Style.spacingM
-            anchors.verticalCenter: parent.verticalCenter
-            width: Style.buttonHeightS
-            height: Style.buttonHeightS
-            radius: height / 2
-            color: parent.containsMouse ? Theme.surfaceContainerHigh : "transparent"
-            opacity: parent.containsMouse ? 0.9 : 0.0
+            anchors.fill: parent
+            radius: (nextArrowArea.containsMouse || nextArrowArea.pressed) ? width / 2 : 6
+            color: nextArrowArea.containsMouse ? Theme.withAlpha(Theme.primary, 0.22) : Theme.withAlpha(Theme.surfaceContainerHighest, 0.85)
+            border.width: 1
+            border.color: nextArrowArea.containsMouse ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
+            scale: nextArrowArea.pressed ? 0.94 : (nextArrowArea.containsMouse ? 1.05 : 1.0)
+            opacity: nextArrowArea.containsMouse ? 1.0 : 0.75
 
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: Theme.shorterDuration
-                    easing.type: Theme.standardEasing
-                }
-            }
+            Behavior on radius { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+            Behavior on color { ColorAnimation { duration: 150 } }
+            Behavior on border.color { ColorAnimation { duration: 150 } }
+            Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on opacity { NumberAnimation { duration: Theme.shorterDuration; easing.type: Theme.standardEasing } }
 
             DIcon {
                 anchors.centerIn: parent
                 name: "chevron_right"
                 size: Style.iconSize
-                color: Theme.surfaceText
+                color: nextArrowArea.containsMouse ? Theme.primary : Theme.surfaceText
+            }
+        }
+    }
+
+    // Fixed Bottom-center Video Controls Dock (outside transformed container, auto-hides)
+    Item {
+        id: videoControlsArea
+        visible: root.isVideo && !ImageService.uiLocked && !ImageService.inspectorOpen
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: Style.spacingXL
+        width: Math.min(620, parent.width - 120)
+        height: Style.buttonHeightM
+        z: 60
+
+        property bool autoHidden: false
+
+        HoverHandler {
+            id: videoDockHover
+            onHoveredChanged: {
+                if (hovered) {
+                    videoControlsArea.autoHidden = false;
+                    videoHideTimer.stop();
+                } else if (videoPlayer.playbackState === MediaPlayer.PlayingState) {
+                    videoHideTimer.restart();
+                }
+            }
+        }
+
+        Timer {
+            id: videoHideTimer
+            interval: 2500
+            repeat: false
+            running: root.isVideo && videoPlayer.playbackState === MediaPlayer.PlayingState && !videoDockHover.hovered && !videoControlsArea.autoHidden
+            onTriggered: videoControlsArea.autoHidden = true
+        }
+
+        Rectangle {
+            id: videoControlsDock
+            anchors.fill: parent
+            radius: Style.cornerRadiusXL
+            color: Style.foregroundColor(Style.surfaceContainerHigh, false)
+            border.color: Style.withAlpha(Style.primary, 0.22)
+            border.width: 1
+            opacity: (!videoControlsArea.autoHidden || videoDockHover.hovered || videoPlayer.playbackState !== MediaPlayer.PlayingState) ? 1.0 : 0.0
+            Behavior on opacity { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+
+            function fmtTime(ms) {
+                const s = Math.max(0, Math.floor((ms || 0) / 1000));
+                const m = Math.floor(s / 60);
+                const r = s % 60;
+                return m + ":" + (r < 10 ? "0" : "") + r;
+            }
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: Style.spacingM
+                anchors.rightMargin: Style.spacingM
+                spacing: Style.spacingS
+
+                DActionButton {
+                    iconName: videoPlayer.playbackState === MediaPlayer.PlayingState ? "pause" : "play_arrow"
+                    iconSize: 18
+                    buttonSize: Style.buttonHeightXS
+                    onClicked: videoPlayer.playbackState === MediaPlayer.PlayingState ? videoPlayer.pause() : videoPlayer.play()
+                }
+
+                StyledText {
+                    text: videoControlsDock.fmtTime(videoPlayer.position)
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.surfaceText
+                }
+
+                DSlider {
+                    Layout.fillWidth: true
+                    minimum: 0
+                    maximum: Math.max(1, videoPlayer.duration)
+                    value: videoPlayer.position
+                    onSliderValueChanged: val => {
+                        if (Math.abs(val - videoPlayer.position) > 500) {
+                            videoPlayer.position = val;
+                        }
+                    }
+                }
+
+                StyledText {
+                    text: videoControlsDock.fmtTime(videoPlayer.duration)
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.surfaceVariantText
+                }
+
+                DActionButton {
+                    iconName: videoAudio.muted ? "volume_off" : "volume_up"
+                    iconSize: 18
+                    buttonSize: Style.buttonHeightXS
+                    onClicked: videoAudio.muted = !videoAudio.muted
+                }
+
+                DActionButton {
+                    iconName: root.videoFillWindow ? "fullscreen_exit" : "fullscreen"
+                    iconSize: 18
+                    buttonSize: Style.buttonHeightXS
+                    tooltipText: root.videoFillWindow ? "Fit to Window" : "Fill Window"
+                    tooltipSide: "top"
+                    onClicked: root.videoFillWindow = !root.videoFillWindow
+                }
             }
         }
     }

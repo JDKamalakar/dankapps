@@ -12,6 +12,9 @@ Item {
     implicitHeight: ImageService.galleryMode ? header.implicitHeight : Math.max(header.implicitHeight, leadingRow.implicitHeight + header.verticalPadding * 2)
 
     signal closeRequested
+    signal deleteRequested
+    signal restoreRequested
+    signal permanentDeleteRequested
 
     DWindowHeader {
         id: header
@@ -70,7 +73,7 @@ Item {
     // Trailing item: Favorite & Info grouped buttons
     RowLayout {
         id: trailingRow
-        visible: !ImageService.galleryMode && ImageService.currentFilePath !== ""
+        visible: !ImageService.galleryMode && ImageService.currentFilePath !== "" && !ImageService.inspectorOpen
         anchors.right: parent.right
         anchors.rightMargin: header.buttonsReserve
         anchors.verticalCenter: parent.verticalCenter
@@ -127,9 +130,35 @@ Item {
             }
         }
 
-        // Middle: Trash button
+        // Restore button (only when viewing trashed media)
+        Rectangle {
+            id: restoreBtn
+            readonly property bool isTrashed: ImageService.galleryTab === "trash" || ImageService.currentFilePath.indexOf("/Trash/files/") !== -1
+            visible: isTrashed
+            readonly property bool isHovered: restoreHover.hovered || restoreMouse.containsMouse
+            implicitWidth: Style.buttonHeightXS
+            implicitHeight: Style.buttonHeightXS
+            radius: (isHovered || restoreMouse.pressed) ? trailingRow.outerR : trailingRow.innerR
+            color: isHovered ? Theme.withAlpha(Theme.primary, 0.22) : Theme.surfaceContainerHighest
+            border.width: 1
+            border.color: isHovered ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
+            scale: restoreMouse.pressed ? 0.94 : (isHovered ? 1.05 : 1.0)
+
+            Behavior on radius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            Behavior on color { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on border.color { ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+
+            DIcon { anchors.centerIn: parent; name: "restore"; size: 16; color: parent.isHovered ? Theme.primary : Theme.surfaceText }
+            HoverHandler { id: restoreHover }
+            MouseArea { id: restoreMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.restoreRequested() }
+            DTooltipHost { target: restoreBtn; hoverArea: restoreMouse; text: "Restore from Trash"; side: "bottom" }
+        }
+
+        // Middle: Trash / Permanent Delete button (context-aware)
         Rectangle {
             id: trashBtn
+            readonly property bool isTrashed: ImageService.galleryTab === "trash" || ImageService.currentFilePath.indexOf("/Trash/files/") !== -1
             readonly property bool isHovered: trashHover.hovered || trashMouse.containsMouse
             implicitWidth: Style.buttonHeightXS
             implicitHeight: Style.buttonHeightXS
@@ -146,7 +175,7 @@ Item {
 
             DIcon {
                 anchors.centerIn: parent
-                name: "delete"
+                name: parent.isTrashed ? "delete_forever" : "delete"
                 size: 16
                 color: parent.isHovered ? Theme.error : Theme.surfaceText
             }
@@ -160,13 +189,19 @@ Item {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: ImageService.trashSelected()
+                onClicked: {
+                    if (trashBtn.isTrashed) {
+                        root.permanentDeleteRequested();
+                    } else {
+                        root.deleteRequested();
+                    }
+                }
             }
 
             DTooltipHost {
                 target: trashBtn
                 hoverArea: trashMouse
-                text: "Move to Trash (Del)"
+                text: trashBtn.isTrashed ? "Delete Permanently (Del)" : "Move to Trash (Del)"
                 side: "bottom"
             }
         }

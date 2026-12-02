@@ -12,10 +12,10 @@ import qs.DCommon.Widgets
 Item {
     id: root
 
-    signal cropped(int x, int y, int w, int h)
+    signal cropped(int x, int y, int w, int h, string shape, int radius)
     signal saveCopyRequested(int x, int y, int w, int h, string shape, int radius)
-    signal saveAsRequested(int x, int y, int w, int h)
-    signal copyRequested(int x, int y, int w, int h)
+    signal saveAsRequested(int x, int y, int w, int h, string shape, int radius)
+    signal copyRequested(int x, int y, int w, int h, string shape, int radius)
     signal cancelled()
 
     property bool promptVisible: false
@@ -47,8 +47,6 @@ Item {
     property real cropY: imageY + imageH * 0.1
     property real cropW: imageW * 0.8
     property real cropH: imageH * 0.8
-    property string cropShape: "rect" // "rect", "circle", "star"
-    property real shapeRadius: 16
 
     readonly property int handleSize: 14
 
@@ -310,8 +308,8 @@ Item {
             y: Math.max(0, py),
             w: Math.min(pw, srcW - px),
             h: Math.min(ph, srcH - py),
-            shape: root.cropShape,
-            radius: Math.round(root.shapeRadius * scaleX)
+            shape: "rect",
+            radius: 0
         };
         promptVisible = true;
     }
@@ -348,54 +346,11 @@ Item {
     // Crop rect border
     Rectangle {
         x: cropX; y: cropY; width: cropW; height: cropH
-        radius: {
-            if (root.cropShape === "circle") return Math.min(cropW, cropH) / 2;
-            if (root.cropShape === "star") return 0;
-            return root.shapeRadius;
-        }
-        clip: SettingsData.viewerRoundedCorners || root.cropShape !== "rect"
+        radius: SettingsData.viewerRoundedCorners ? Theme.cornerRadiusLarge : 0
+        clip: SettingsData.viewerRoundedCorners
         color: "transparent"
-        border.color: root.cropShape === "star" ? "transparent" : "white"
+        border.color: "white"
         border.width: 1.5
-
-        // Star shape preview
-        Canvas {
-            id: starCanvas
-            anchors.fill: parent
-            visible: root.cropShape === "star"
-            onWidthChanged: requestPaint()
-            onHeightChanged: requestPaint()
-            Connections {
-                target: root
-                function onShapeRadiusChanged() { starCanvas.requestPaint(); }
-            }
-            onPaint: {
-                const ctx = getContext("2d");
-                ctx.clearRect(0, 0, width, height);
-                const cx = width / 2;
-                const cy = height / 2;
-                const outerR = Math.min(width, height) / 2 - 2;
-                const innerR = outerR * 0.45;
-                ctx.beginPath();
-                for (let i = 0; i < 10; i++) {
-                    const r = (i % 2 === 0) ? outerR : innerR;
-                    const angle = (Math.PI / 5) * i - Math.PI / 2;
-                    const px = cx + Math.cos(angle) * r;
-                    const py = cy + Math.sin(angle) * r;
-                    if (i === 0) ctx.moveTo(px, py);
-                    else ctx.lineTo(px, py);
-                }
-                ctx.closePath();
-                ctx.lineJoin = root.shapeRadius > 0 ? "round" : "miter";
-                ctx.lineCap = root.shapeRadius > 0 ? "round" : "butt";
-                ctx.strokeStyle = "rgba(0,0,0,0.45)";
-                ctx.lineWidth = 3 + Math.min(8, root.shapeRadius * 0.25);
-                ctx.stroke();
-                ctx.strokeStyle = "white";
-                ctx.lineWidth = 1.5 + Math.min(4, root.shapeRadius * 0.12);
-                ctx.stroke();
-            }
-        }
 
         // Rule-of-thirds grid lines
         Repeater {
@@ -675,13 +630,13 @@ Item {
                 ActionRow {
                     iconName: "content_copy"
                     label: "Copy to Clipboard"
-                    onActionTriggered: root.copyRequested(root.pendingCrop.x, root.pendingCrop.y, root.pendingCrop.w, root.pendingCrop.h)
+                    onActionTriggered: root.copyRequested(root.pendingCrop.x, root.pendingCrop.y, root.pendingCrop.w, root.pendingCrop.h, root.pendingCrop.shape, root.pendingCrop.radius)
                 }
 
                 ActionRow {
                     iconName: "folder_open"
                     label: "Save As..."
-                    onActionTriggered: root.saveAsRequested(root.pendingCrop.x, root.pendingCrop.y, root.pendingCrop.w, root.pendingCrop.h)
+                    onActionTriggered: root.saveAsRequested(root.pendingCrop.x, root.pendingCrop.y, root.pendingCrop.w, root.pendingCrop.h, root.pendingCrop.shape, root.pendingCrop.radius)
                 }
 
                 Rectangle {
@@ -694,7 +649,7 @@ Item {
                 ActionRow {
                     iconName: "save"
                     label: "Overwrite Original"
-                    onActionTriggered: root.cropped(root.pendingCrop.x, root.pendingCrop.y, root.pendingCrop.w, root.pendingCrop.h)
+                    onActionTriggered: root.cropped(root.pendingCrop.x, root.pendingCrop.y, root.pendingCrop.w, root.pendingCrop.h, root.pendingCrop.shape, root.pendingCrop.radius)
                 }
 
                 // Cancel button

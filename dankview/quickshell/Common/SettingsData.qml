@@ -238,6 +238,8 @@ Singleton {
             property string galleryTimelineGrouping: "day"
             property string viewerBackgroundMode: "theme"
             property bool viewerRoundedCorners: false
+    property int undoTimeoutSeconds: 8
+    property int videoSeekStepSeconds: 10
         }
     }
 

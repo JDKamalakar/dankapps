@@ -319,6 +319,8 @@ Rectangle {
         if (root.cropRegion && root.cropRegion.w > 0 && root.cropRegion.h > 0) {
             cmd.push("-crop", root.cropRegion.w + "x" + root.cropRegion.h + "+" + root.cropRegion.x + "+" + root.cropRegion.y);
             cmd.push("+repage");
+            const maskArgs = ImageService.buildCropMaskArgs(root.cropRegion.w, root.cropRegion.h, root.cropRegion.shape || "rect", root.cropRegion.radius || 0);
+            for (let i = 0; i < maskArgs.length; i++) cmd.push(maskArgs[i]);
         }
         if (quality !== "") {
             cmd.push("-quality", quality);

@@ -39,6 +39,8 @@ Singleton {
     property bool inspectorOpen: false
     property bool editMode: false
     property bool cropMode: false
+    property bool drawMode: false
+    property bool resizeMode: false
     property bool saveMode: false
     property bool isFullscreen: Quickshell.env("DVIEW_FULLSCREEN") === "1"
     property bool uiLocked: false
@@ -147,7 +149,7 @@ Singleton {
 
     Timer {
         id: undoTimer
-        interval: 30000
+        interval: SettingsData.undoTimeoutSeconds * 1000
         repeat: false
         onTriggered: root.commitPendingUndo()
     }
@@ -1201,6 +1203,14 @@ Singleton {
     property bool _galleryReloadPending: false
 
     function rescan() {
+        if (galleryTab === "trash") {
+            loadTrash();
+            return;
+        }
+        if (galleryTab === "gallery") {
+            loadGallery("");
+            return;
+        }
         loadGallery(currentGalleryDir || "");
     }
 
@@ -1240,10 +1250,6 @@ Singleton {
     }
 
     function openImageFromGallery(filePath, thumbPath, navigationPaths) {
-        if (isVideoFile(filePath)) {
-            Quickshell.execDetached(["dplay", filePath]);
-            return;
-        }
         _navToken++;
         previewThumbnail = thumbPath || "";
         const galleryPaths = Array.isArray(navigationPaths) ? navigationPaths.filter(path => !!path) : [];
@@ -1264,6 +1270,8 @@ Singleton {
         galleryMode = true;
         editMode = false;
         cropMode = false;
+        drawMode = false;
+        resizeMode = false;
         previewThumbnail = "";
         if (!galleryData && !isGalleryLoading && !galleryProc.running) {
             loadGallery();
@@ -1318,6 +1326,8 @@ Singleton {
         resetTransform();
         editMode = false;
         cropMode = false;
+        drawMode = false;
+        resizeMode = false;
         if (currentFilePath) {
             galleryMode = false;
             fetchMetadata();
@@ -1571,12 +1581,39 @@ Singleton {
     }
 
     function restoreFromTrash(item) {
+        if (typeof item === "string") {
+            const name = item.split("/").pop();
+            if (!name) return;
+            const idx = item.indexOf("/files/");
+            const tDir = idx > 0 ? item.substring(0, idx) : "";
+            restoreItemProc.command = tDir
+                ? ["dms", "trash", "restore", "--trash-dir", tDir, name]
+                : ["dms", "trash", "restore", name];
+            restoreItemProc._restoringName = name;
+            restoreItemProc.running = true;
+            return;
+        }
         if (!item || !item.name) return;
         const cmd = item.trashDir
             ? ["dms", "trash", "restore", "--trash-dir", item.trashDir, item.name]
             : ["dms", "trash", "restore", item.name];
         restoreItemProc.command = cmd;
         restoreItemProc._restoringName = item.name;
+        restoreItemProc.running = true;
+    }
+
+    function deletePermanently(filePath) {
+        if (!filePath) return;
+        const name = filePath.split("/").pop();
+        if (!name) return;
+        const idx = filePath.indexOf("/files/");
+        const infoPath = idx > 0 ? (filePath.substring(0, idx) + "/info/" + name + ".trashinfo") : "";
+        if (infoPath) {
+            restoreItemProc.command = ["rm", "-f", filePath, infoPath];
+        } else {
+            restoreItemProc.command = ["rm", "-f", filePath];
+        }
+        restoreItemProc._restoringName = "";
         restoreItemProc.running = true;
     }
 
@@ -1854,6 +1891,8 @@ Singleton {
             editMode = false;
             cropMode = false;
         }
+        if (except !== "draw") drawMode = false;
+        if (except !== "resize") resizeMode = false;
         if (except !== "save") saveMode = false;
     }
 
@@ -1914,6 +1953,52 @@ Singleton {
         printProc.running = true;
     }
 
+    function toggleResizeMode() {
+        if (!currentFilePath) return;
+        resizeMode = !resizeMode;
+        if (resizeMode) closeOtherOverlays("resize");
+    }
+
+    function executeResize(newW, newH, overwrite) {
+        resizeMode = false;
+        if (!currentFilePath || newW <= 0 || newH <= 0) return;
+        if (overwrite) {
+            cropProc.targetDest = currentFilePath;
+            cropProc.command = ["magick", currentFilePath, "-resize", newW + "x" + newH + "!", currentFilePath];
+            cropProc.running = true;
+        } else {
+            const lastDot = currentFilePath.lastIndexOf(".");
+            const dest = lastDot > 0
+                ? currentFilePath.substring(0, lastDot) + "_" + newW + "x" + newH + currentFilePath.substring(lastDot)
+                : currentFilePath + "_" + newW + "x" + newH;
+            lastCropCopyDest = dest;
+            cropCopyProc.command = ["magick", currentFilePath, "-resize", newW + "x" + newH + "!", dest];
+            cropCopyProc.running = true;
+        }
+    }
+
+    function toggleDrawMode() {
+        if (!currentFilePath) return;
+        drawMode = !drawMode;
+        if (drawMode) closeOtherOverlays("draw");
+    }
+
+    function saveDrawing(overlayPngPath) {
+        drawMode = false;
+        if (!currentFilePath || !overlayPngPath) return;
+        const lastDot = currentFilePath.lastIndexOf(".");
+        const dest = lastDot > 0
+            ? currentFilePath.substring(0, lastDot) + "_draw.png"
+            : currentFilePath + "_draw.png";
+        lastCropCopyDest = dest;
+        cropCopyProc.command = [
+            "magick", currentFilePath,
+            "(", overlayPngPath, "-resize", (currentMeta.width || 1) + "x" + (currentMeta.height || 1) + "!", ")",
+            "-composite", dest
+        ];
+        cropCopyProc.running = true;
+    }
+
     function annotateImage() {
         if (!currentFilePath) return;
         annotateProc.command = ["dms", "ipc", "call", "quickCapture", "openImage", currentFilePath, "edit"];
@@ -1925,6 +2010,8 @@ Singleton {
         editMode = !editMode;
         if (!editMode && cropMode) {
             cropMode = false;
+        drawMode = false;
+        resizeMode = false;
         }
         if (editMode) closeOtherOverlays("edit");
     }
@@ -1947,23 +2034,89 @@ Singleton {
     property int reloadToken: 0
     property string lastCropCopyDest: ""
 
+    function buildCropDrawCmd(w, h, shape, radius) {
+        if (shape === "circle") {
+            return "ellipse " + (w / 2) + "," + (h / 2) + " " + (w / 2) + "," + (h / 2) + " 0,360";
+        }
+        if (shape === "star") {
+            const cx = w / 2, cy = h / 2;
+            const outerR = Math.min(w, h) / 2;
+            const innerR = outerR * 0.45;
+            const pts = [];
+            for (let i = 0; i < 10; i++) {
+                const r = (i % 2 === 0) ? outerR : innerR;
+                const angle = (Math.PI / 5) * i - Math.PI / 2;
+                pts.push({ x: cx + Math.cos(angle) * r, y: cy + Math.sin(angle) * r });
+            }
+            const cornerR = Math.max(0, Math.min(radius || 0, outerR * 0.25));
+            if (cornerR <= 0.5) {
+                return "polygon " + pts.map(p => p.x.toFixed(1) + "," + p.y.toFixed(1)).join(" ");
+            }
+            let d = [];
+            for (let i = 0; i < pts.length; i++) {
+                const prev = pts[(i - 1 + pts.length) % pts.length];
+                const curr = pts[i];
+                const next = pts[(i + 1) % pts.length];
+                const v1x = prev.x - curr.x, v1y = prev.y - curr.y;
+                const v2x = next.x - curr.x, v2y = next.y - curr.y;
+                const l1 = Math.hypot(v1x, v1y) || 1;
+                const l2 = Math.hypot(v2x, v2y) || 1;
+                const offset = Math.min(cornerR, l1 * 0.4, l2 * 0.4);
+                const p1x = curr.x + (v1x / l1) * offset;
+                const p1y = curr.y + (v1y / l1) * offset;
+                const p2x = curr.x + (v2x / l2) * offset;
+                const p2y = curr.y + (v2y / l2) * offset;
+                d.push((i === 0 ? "M " : "L ") + p1x.toFixed(1) + "," + p1y.toFixed(1));
+                d.push("Q " + curr.x.toFixed(1) + "," + curr.y.toFixed(1) + " " + p2x.toFixed(1) + "," + p2y.toFixed(1));
+            }
+            d.push("Z");
+            return "path '" + d.join(" ") + "'";
+        }
+        const r = Math.min(radius || 0, Math.min(w, h) / 2);
+        return "roundrectangle 0,0 " + Math.max(0, w - 1) + "," + Math.max(0, h - 1) + " " + r + "," + r;
+    }
+
+    function buildCropMaskArgs(w, h, shape, radius) {
+        if (!(shape === "circle" || shape === "star" || (shape === "rect" && radius > 0))) {
+            return [];
+        }
+        const drawCmd = buildCropDrawCmd(w, h, shape, radius);
+        return [
+            "(", "-size", w + "x" + h, "xc:black", "-fill", "white", "-draw", drawCmd, ")",
+            "-alpha", "off", "-compose", "CopyOpacity", "-composite"
+        ];
+    }
+
     // Called by CropOverlay to overwrite original image
-    function executeCrop(x, y, w, h) {
+    function executeCrop(x, y, w, h, shape, radius) {
         cropMode = false;
+        drawMode = false;
+        resizeMode = false;
+        if (!currentFilePath) return;
+        const maskArgs = buildCropMaskArgs(w, h, shape, radius);
+        let dest = currentFilePath;
+        if (maskArgs.length > 0 && !/\.(png|webp|avif)$/i.test(currentFilePath)) {
+            const lastDot = currentFilePath.lastIndexOf(".");
+            dest = (lastDot > 0 ? currentFilePath.substring(0, lastDot) : currentFilePath) + ".png";
+        }
+        cropProc.targetDest = dest;
         cropProc.command = [
             "magick", currentFilePath,
             "-crop", w + "x" + h + "+" + x + "+" + y,
-            "+repage", currentFilePath
-        ];
+            "+repage"
+        ].concat(maskArgs).concat([dest]);
         cropProc.running = true;
     }
 
     // Called by CropOverlay to save copy in same directory with _crop suffix
     function saveCropCopy(x, y, w, h, shape, radius) {
         cropMode = false;
+        drawMode = false;
+        resizeMode = false;
         if (!currentFilePath) return;
 
-        const useShape = (shape === "circle" || shape === "star" || (shape === "rect" && radius > 0));
+        const maskArgs = buildCropMaskArgs(w, h, shape, radius);
+        const useShape = maskArgs.length > 0;
         const lastDot = currentFilePath.lastIndexOf(".");
         let dest = "";
         if (lastDot > 0) {
@@ -1973,40 +2126,11 @@ Singleton {
         }
 
         lastCropCopyDest = dest;
-        if (useShape) {
-            let drawCmd = "";
-            if (shape === "circle") {
-                drawCmd = "ellipse " + (w / 2) + "," + (h / 2) + " " + (w / 2) + "," + (h / 2) + " 0,360";
-            } else if (shape === "star") {
-                const cx = w / 2, cy = h / 2;
-                const outerR = Math.min(w, h) / 2;
-                const innerR = outerR * 0.45;
-                let pts = [];
-                for (let i = 0; i < 10; i++) {
-                    const r = (i % 2 === 0) ? outerR : innerR;
-                    const angle = (Math.PI / 5) * i - Math.PI / 2;
-                    pts.push((cx + Math.cos(angle) * r).toFixed(1) + "," + (cy + Math.sin(angle) * r).toFixed(1));
-                }
-                drawCmd = "polygon " + pts.join(" ");
-            } else {
-                const r = Math.min(radius, Math.min(w, h) / 2);
-                drawCmd = "roundrectangle 0,0 " + w + "," + h + " " + r + "," + r;
-            }
-            cropCopyProc.command = [
-                "magick", currentFilePath,
-                "-crop", w + "x" + h + "+" + x + "+" + y,
-                "+repage", "-alpha", "set",
-                "(", "+clone", "-alpha", "extract", "-fill", "black", "-colorize", "100%", "-fill", "white", "-draw", drawCmd, ")",
-                "-compose", "CopyOpacity", "-composite",
-                dest
-            ];
-        } else {
-            cropCopyProc.command = [
-                "magick", currentFilePath,
-                "-crop", w + "x" + h + "+" + x + "+" + y,
-                "+repage", dest
-            ];
-        }
+        cropCopyProc.command = [
+            "magick", currentFilePath,
+            "-crop", w + "x" + h + "+" + x + "+" + y,
+            "+repage"
+        ].concat(maskArgs).concat([dest]);
         cropCopyProc.running = true;
     }
 
@@ -2026,17 +2150,19 @@ Singleton {
     }
 
     // Called by CropOverlay to copy cropped image to clipboard without saving a file
-    function copyCropToClipboard(x, y, w, h) {
+    function copyCropToClipboard(x, y, w, h, shape, radius) {
         cropMode = false;
+        drawMode = false;
+        resizeMode = false;
         if (!currentFilePath) return;
 
+        const maskArgs = buildCropMaskArgs(w, h, shape, radius);
         const cropGeom = `${Math.round(w)}x${Math.round(h)}+${Math.round(x)}+${Math.round(y)}`;
+        const magickArgs = ["magick", currentFilePath, "-crop", cropGeom, "+repage"].concat(maskArgs).concat(["png:-"]);
+        const shellEscaped = magickArgs.map(a => "'" + String(a).replace(/'/g, "'\\''") + "'").join(" ");
         copyCropProc.command = [
             "sh", "-c",
-            'exec magick "$1" -crop "$2" +repage png:- | dms cl copy -t image/png',
-            "copyCropProc",
-            currentFilePath,
-            cropGeom
+            "exec " + shellEscaped + " | dms cl copy -t image/png"
         ];
         copyCropProc.running = true;
     }
@@ -2056,12 +2182,17 @@ Singleton {
 
     Process {
         id: cropProc
+        property string targetDest: ""
         running: false
         command: []
         onExited: exitCode => {
             if (exitCode === 0) {
-                root.reloadToken++;
-                root.fetchMetadata();
+                if (targetDest && targetDest !== root.currentFilePath) {
+                    root.loadDirectoryFor(targetDest);
+                } else {
+                    root.reloadToken++;
+                    root.fetchMetadata();
+                }
                 root.showToast("Image cropped and saved");
             } else {
                 root.showToast("Crop failed", true);

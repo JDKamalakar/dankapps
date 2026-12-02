@@ -148,6 +148,40 @@ Item {
                         if (sel) SettingsData.viewerBackgroundMode = idx === 1 ? "black" : (idx === 2 ? "white" : "theme");
                     }
                 }
+
+                SettingsButtonGroupRow {
+                    iconName: "timer"
+                    text: "Undo delete timeout"
+                    description: "How long the undo bar stays visible after deleting"
+                    model: ["3s", "5s", "8s", "15s", "30s"]
+                    currentIndex: {
+                        const vals = [3, 5, 8, 15, 30];
+                        const idx = vals.indexOf(SettingsData.undoTimeoutSeconds);
+                        return idx >= 0 ? idx : 2;
+                    }
+                    onSelectionChanged: (idx, sel) => {
+                        if (!sel) return;
+                        const vals = [3, 5, 8, 15, 30];
+                        SettingsData.undoTimeoutSeconds = vals[idx];
+                    }
+                }
+
+                SettingsButtonGroupRow {
+                    iconName: "fast_forward"
+                    text: "Video seek step"
+                    description: "Seconds to jump on Shift+Left / Shift+Right"
+                    model: ["5s", "10s", "15s", "30s"]
+                    currentIndex: {
+                        const vals = [5, 10, 15, 30];
+                        const idx = vals.indexOf(SettingsData.videoSeekStepSeconds);
+                        return idx >= 0 ? idx : 1;
+                    }
+                    onSelectionChanged: (idx, sel) => {
+                        if (!sel) return;
+                        const vals = [5, 10, 15, 30];
+                        SettingsData.videoSeekStepSeconds = vals[idx];
+                    }
+                }
                 iconName: "display_settings"
 
                 SettingsToggleRow {

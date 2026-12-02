@@ -8,20 +8,26 @@ import qs.DCommon.Widgets
 
 Rectangle {
     id: root
+    signal deleteRequested()
 
     width: 760
     readonly property real contentHeight: headerRow.implicitHeight + Theme.spacingL + contentCol.implicitHeight + Theme.spacingL * 2
     implicitHeight: Math.min(540, contentHeight)
 
-    radius: Theme.cornerRadiusXL
-    color: Theme.withAlpha(Theme.surfaceContainerLow, 0.96)
-    border.color: M3E.stroke(Theme.outlineVariant, M3E.strokeCard)
-    border.width: Style.layerOutlineWidth
+    radius: Style.cornerRadiusXL
+    color: Style.withAlpha(Style.surfaceContainerHigh, 0.72)
+    border.color: Qt.rgba(Style.outlineVariant.r, Style.outlineVariant.g, Style.outlineVariant.b, 0.30)
+    border.width: Style.outlineWidth
 
     component M3Card: Rectangle {
         Layout.fillWidth: true
-        radius: Theme.cornerRadiusL
-        color: Theme.surfaceContainerHigh
+        property bool isFirst: false
+        property bool isLast: false
+        topLeftRadius: isFirst ? Theme.cornerRadiusL : 6
+        topRightRadius: isFirst ? Theme.cornerRadiusL : 6
+        bottomLeftRadius: isLast ? Theme.cornerRadiusL : 6
+        bottomRightRadius: isLast ? Theme.cornerRadiusL : 6
+        color: Theme.withAlpha(Theme.surfaceContainerHighest, 0.65)
         border.color: M3E.stroke(Theme.outlineVariant, M3E.strokeDivider)
         border.width: 1
     }
@@ -203,16 +209,76 @@ Rectangle {
                 color: Theme.surfaceText
             }
 
-            DActionButton {
-                iconName: "delete"
-                iconSize: Style.chipIconSize
-                buttonSize: Style.buttonHeightXS
-                iconColor: Theme.error
-                tooltipText: "Move to Trash (Delete)"
-                tooltipSide: "left"
-                onClicked: {
-                    ImageService.inspectorOpen = false;
-                    ImageService.moveToTrash();
+            RowLayout {
+                spacing: 4
+                readonly property real outerR: Style.buttonHeightXS / 2
+                readonly property real innerR: Theme.cornerRadiusS ?? 8
+
+                Rectangle {
+                    readonly property bool isFav: ImageService.isFavorite(ImageService.currentFilePath)
+                    implicitWidth: Style.buttonHeightXS
+                    implicitHeight: Style.buttonHeightXS
+                    topLeftRadius: parent.outerR; bottomLeftRadius: parent.outerR
+                    topRightRadius: (isFav || favInfoM.containsMouse) ? parent.outerR : parent.innerR
+                    bottomRightRadius: (isFav || favInfoM.containsMouse) ? parent.outerR : parent.innerR
+                    color: isFav ? Qt.rgba(Theme.error.r, Theme.error.g, Theme.error.b, 0.18) : (favInfoM.containsMouse ? Theme.withAlpha(Theme.primary, 0.22) : Theme.withAlpha(Theme.surfaceContainerHighest, 0.72))
+                    border.width: 1
+                    border.color: isFav ? Theme.error : (favInfoM.containsMouse ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant))
+                    DIcon { anchors.centerIn: parent; name: parent.isFav ? "favorite" : "favorite_border"; filled: parent.isFav; size: 16; color: parent.isFav ? Theme.error : Theme.surfaceText }
+                    MouseArea {
+                        id: favInfoM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: ImageService.toggleFavorite(ImageService.currentFilePath)
+                    }
+                }
+
+                Rectangle {
+                    implicitWidth: Style.buttonHeightXS
+                    implicitHeight: Style.buttonHeightXS
+                    radius: delInfoM.containsMouse ? parent.outerR : parent.innerR
+                    color: delInfoM.containsMouse ? Theme.withAlpha(Theme.error, 0.28) : Theme.withAlpha(Theme.surfaceContainerHighest, 0.72)
+                    border.width: 1
+                    border.color: delInfoM.containsMouse ? Theme.error : (Theme.outlineMedium ?? Theme.outlineVariant)
+                    DIcon { anchors.centerIn: parent; name: "delete"; size: 16; color: delInfoM.containsMouse ? Theme.error : Theme.surfaceText }
+                    MouseArea {
+                        id: delInfoM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: { ImageService.inspectorOpen = false; root.deleteRequested(); }
+                    }
+                }
+
+                Rectangle {
+                    id: closeInfoPill
+                    implicitWidth: closeInfoRow.implicitWidth + Style.spacingM * 2
+                    implicitHeight: Style.buttonHeightXS
+                    topLeftRadius: closeInfoMouse.containsMouse ? parent.outerR : parent.innerR
+                    bottomLeftRadius: closeInfoMouse.containsMouse ? parent.outerR : parent.innerR
+                    topRightRadius: parent.outerR; bottomRightRadius: parent.outerR
+                    color: closeInfoMouse.containsMouse ? Theme.withAlpha(Theme.primary, 0.24) : Theme.withAlpha(Theme.surfaceContainerHighest, 0.72)
+                    border.width: 1
+                    border.color: closeInfoMouse.containsMouse ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
+                    scale: closeInfoMouse.pressed ? 0.94 : (closeInfoMouse.containsMouse ? 1.04 : 1.0)
+                    Behavior on color { ColorAnimation { duration: 150 } }
+                    Behavior on scale { NumberAnimation { duration: 150 } }
+
+                    Row {
+                        id: closeInfoRow
+                        anchors.centerIn: parent
+                        spacing: Style.spacingXS
+                        Rectangle {
+                            width: 20; height: 20; radius: 10; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter
+                            DIcon { anchors.centerIn: parent; name: "close"; size: 13; color: Theme.onPrimary || Theme.primaryText }
+                        }
+                        StyledText {
+                            text: "Info"
+                            font.pixelSize: Theme.fontSizeSmall; font.weight: Theme.fontWeightMedium
+                            color: Theme.primary; anchors.verticalCenter: parent.verticalCenter
+                        }
+                    }
+
+                    MouseArea {
+                        id: closeInfoMouse
+                        anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: ImageService.inspectorOpen = false
+                    }
                 }
             }
         }
@@ -229,10 +295,11 @@ Rectangle {
                 anchors.right: parent.right
                 anchors.top: parent.top
                 anchors.margins: Theme.spacingL
-                spacing: Theme.spacingL
+                spacing: 4
 
                 // Hero File Card
                 M3Card {
+                    isFirst: true
                     implicitHeight: heroCol.implicitHeight + Theme.spacingL * 2
 
                     ColumnLayout {
@@ -478,6 +545,7 @@ Rectangle {
                     }
 
                     M3Card {
+                        isLast: true
                         implicitHeight: gpsCol.implicitHeight + Theme.spacingL * 2
 
                         ColumnLayout {

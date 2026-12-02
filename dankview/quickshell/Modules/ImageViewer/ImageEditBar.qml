@@ -213,8 +213,9 @@ Item {
                 }
             }
 
-            // Group 3: Creative Tools (Crop & Annotate)
+            // Group 3: Creative Tools (Crop & Annotate - Images only)
             RowLayout {
+                visible: !ImageService.isVideoFile(ImageService.currentFilePath)
                 Layout.alignment: Qt.AlignHCenter
                 spacing: M3E.groupGap
 
@@ -235,9 +236,26 @@ Item {
                     segCount: 2
                     editIconName: "draw"
                     label: "Draw"
-                    tooltipText: "Annotate in Quick Capture (A)"
+                    tooltipText: "Draw / Annotate (D / A)"
                     tooltipSide: "left"
-                    onClicked: ImageService.annotateImage()
+                    onClicked: root.runEditAction(() => ImageService.toggleDrawMode())
+                }
+            }
+
+            // Group 4: Resize (Images only)
+            RowLayout {
+                visible: !ImageService.isVideoFile(ImageService.currentFilePath)
+                Layout.alignment: Qt.AlignHCenter
+                spacing: M3E.groupGap
+
+                ConnectedEditBtn {
+                    segIndex: 0
+                    segCount: 1
+                    editIconName: "photo_size_select_large"
+                    label: "Resize"
+                    tooltipText: "Resize Image (S)"
+                    tooltipSide: "left"
+                    onClicked: root.runEditAction(() => ImageService.toggleResizeMode())
                 }
             }
 
@@ -388,10 +406,10 @@ Item {
         anchors.bottom: parent.bottom
         implicitHeight: Style.buttonHeightM
         implicitWidth: cropRow.implicitWidth + Style.spacingM * 2
-        radius: Style.fullRadius(height, height)
-        color: Style.withAlpha(Style.surfaceContainerHigh, 0.95)
-        border.color: Qt.rgba(Style.outlineVariant.r, Style.outlineVariant.g, Style.outlineVariant.b, 0.30)
-        border.width: Style.outlineWidth
+        radius: Style.cornerRadiusXL
+        color: Style.foregroundColor(Style.surfaceContainerHigh, false)
+        border.color: Style.withAlpha(Style.primary, 0.22)
+        border.width: 1
         clip: true
         visible: opacity > 0
         opacity: ImageService.cropMode ? 1.0 : 0.0
@@ -428,11 +446,13 @@ Item {
             opacity: 0.35
         }
 
-    // Crop controls — same pill background
+    // Crop controls — same pill & segmented look as GalleryDock
     RowLayout {
         id: cropRow
         anchors.centerIn: parent
-        spacing: Style.spacingXS
+        spacing: Style.spacingS
+        readonly property real outerR: Style.buttonHeightXS / 2
+        readonly property real innerR: Theme.cornerRadiusS ?? 8
         opacity: ImageService.cropMode ? 1.0 : 0.0
         visible: opacity > 0
 
@@ -443,146 +463,127 @@ Item {
             }
         }
 
-        // Ratio Dropdown (only enabled in Rectangle mode)
-        DButton {
-            id: ratioDropBtn
-            enabled: !root.cropOverlay || root.cropOverlay.cropShape === "rect"
-            opacity: enabled ? 1.0 : 0.45
-            text: "Ratio: " + root.aspectModel[root.aspectIndex].label
-            iconName: "aspect_ratio"
-            buttonHeight: Style.buttonHeightXS
-            backgroundColor: Style.surfaceContainerHighest
-            textColor: Style.onSurfaceVariant
-            tooltipText: "Aspect Ratio"
-            tooltipSide: "top"
-            onClicked: ratioMenu.open()
+        // 1. Cancel (First, error tinted)
+        Rectangle {
+            implicitWidth: cancelBtnRow.implicitWidth + Theme.spacingM * 2
+            implicitHeight: Style.buttonHeightXS
+            topLeftRadius: cropRow.outerR
+            bottomLeftRadius: cropRow.outerR
+            topRightRadius: (cancelCropMouse.containsMouse || cancelCropMouse.pressed) ? cropRow.outerR : cropRow.innerR
+            bottomRightRadius: (cancelCropMouse.containsMouse || cancelCropMouse.pressed) ? cropRow.outerR : cropRow.innerR
+            color: cancelCropMouse.containsMouse ? Theme.withAlpha(Theme.error, 0.28) : Theme.withAlpha(Theme.error, 0.14)
+            border.width: 1
+            border.color: Theme.error
 
-            Menu {
-                id: ratioMenu
-                y: -implicitHeight - 8
-                Repeater {
-                    model: root.aspectModel
-                    MenuItem {
-                        text: modelData.label
-                        onTriggered: {
-                            if (root.cropOverlay) {
-                                root.cropOverlay.aspectRatio = modelData.ar;
-                                root.cropOverlay._applyAspect();
-                            }
-                        }
+            Behavior on topRightRadius { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on bottomRightRadius { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on color { ColorAnimation { duration: 150 } }
+
+            Row {
+                id: cancelBtnRow
+                anchors.centerIn: parent
+                spacing: 4
+                DIcon { name: "close"; size: 16; color: Theme.error; anchors.verticalCenter: parent.verticalCenter }
+                StyledText { text: "Cancel"; font.pixelSize: Theme.fontSizeSmall; font.weight: Theme.fontWeightMedium; color: Theme.error; anchors.verticalCenter: parent.verticalCenter }
+            }
+
+            MouseArea {
+                id: cancelCropMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: if (root.cropOverlay) root.cropOverlay.cancelled()
+            }
+
+            DTooltipHost { target: parent; hoverArea: cancelCropMouse; text: "Cancel Crop (Esc)"; side: "top" }
+        }
+
+        // 2. Ratio DDropdown (Middle)
+        DDropdown {
+            id: ratioDropBtn
+            compactMode: true
+            openUpwards: true
+            dropdownWidth: 110
+            Layout.preferredHeight: Style.buttonHeightXS
+            Layout.maximumHeight: Style.buttonHeightXS
+            options: root.aspectModel.map(m => m.label)
+            optionValues: root.aspectModel.map(m => m.ar === "" ? "free" : m.ar)
+            currentValue: (root.cropOverlay && root.cropOverlay.aspectRatio !== "") ? root.cropOverlay.aspectRatio : "free"
+            onValueChanged: value => {
+                if (root.cropOverlay) {
+                    root.cropOverlay.aspectRatio = (value === "free" ? "" : value);
+                    root.cropOverlay._applyAspect();
+                }
+            }
+        }
+
+        // 3. Reset (Middle)
+        Rectangle {
+            implicitWidth: Style.buttonHeightXS
+            implicitHeight: Style.buttonHeightXS
+            radius: (resetCropMouse.containsMouse || resetCropMouse.pressed) ? cropRow.outerR : cropRow.innerR
+            color: resetCropMouse.containsMouse ? Theme.withAlpha(Theme.primary, 0.22) : Theme.surfaceContainerHighest
+            border.width: 1
+            border.color: resetCropMouse.containsMouse ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
+
+            Behavior on radius { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on color { ColorAnimation { duration: 150 } }
+            Behavior on border.color { ColorAnimation { duration: 150 } }
+
+            DIcon { anchors.centerIn: parent; name: "restart_alt"; size: 16; color: resetCropMouse.containsMouse ? Theme.primary : Theme.surfaceText }
+
+            MouseArea {
+                id: resetCropMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    if (root.cropOverlay) {
+                        root.cropOverlay.aspectRatio = ""
+                        root.cropOverlay.cropX = root.cropOverlay.imageX
+                        root.cropOverlay.cropY = root.cropOverlay.imageY
+                        root.cropOverlay.cropW = root.cropOverlay.imageW
+                        root.cropOverlay.cropH = root.cropOverlay.imageH
                     }
                 }
             }
+
+            DTooltipHost { target: parent; hoverArea: resetCropMouse; text: "Reset Crop Selection"; side: "top" }
         }
 
-        // Shape Dropdown
-        DButton {
-            id: shapeDropBtn
-            readonly property var shapeLabels: ({ "rect": "Rectangle", "circle": "Circle / Oval", "star": "Star" })
-            text: "Shape: " + (shapeLabels[root.cropOverlay ? root.cropOverlay.cropShape : "rect"] || "Rectangle")
-            iconName: "category"
-            buttonHeight: Style.buttonHeightXS
-            backgroundColor: Style.surfaceContainerHighest
-            textColor: Style.onSurfaceVariant
-            tooltipText: "Crop Shape"
-            tooltipSide: "top"
-            onClicked: shapeMenu.open()
+        // 4. Done (Last)
+        Rectangle {
+            implicitWidth: doneBtnRow.implicitWidth + Theme.spacingM * 2
+            implicitHeight: Style.buttonHeightXS
+            topLeftRadius: (doneMouse.containsMouse || doneMouse.pressed) ? cropRow.outerR : cropRow.innerR
+            bottomLeftRadius: (doneMouse.containsMouse || doneMouse.pressed) ? cropRow.outerR : cropRow.innerR
+            topRightRadius: cropRow.outerR
+            bottomRightRadius: cropRow.outerR
+            color: doneMouse.containsMouse ? Theme.withAlpha(Theme.primary, 0.45) : Theme.withAlpha(Theme.primary, 0.28)
+            border.width: 1
+            border.color: Theme.primary
 
-            Menu {
-                id: shapeMenu
-                y: -implicitHeight - 8
-                MenuItem {
-                    text: "Rectangle"
-                    onTriggered: if (root.cropOverlay) root.cropOverlay.cropShape = "rect"
-                }
-                MenuItem {
-                    text: "Circle / Oval"
-                    onTriggered: if (root.cropOverlay) root.cropOverlay.cropShape = "circle"
-                }
-                MenuItem {
-                    text: "Star"
-                    onTriggered: if (root.cropOverlay) root.cropOverlay.cropShape = "star"
-                }
-            }
-        }
+            Behavior on topLeftRadius { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on bottomLeftRadius { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on color { ColorAnimation { duration: 150 } }
 
-        // Rounded corners control (enabled when not using ratio)
-        RowLayout {
-            visible: root.cropOverlay && root.cropOverlay.aspectRatio === ""
-            spacing: 4
-
-            DActionButton {
-                iconName: "remove"
-                iconSize: Style.iconSizeSmall
-                buttonSize: Style.buttonHeightXS
-                tooltipText: "Decrease Corner Radius"
-                tooltipSide: "top"
-                onClicked: if (root.cropOverlay) root.cropOverlay.shapeRadius = Math.max(0, root.cropOverlay.shapeRadius - 4)
+            Row {
+                id: doneBtnRow
+                anchors.centerIn: parent
+                spacing: 4
+                DIcon { name: "check"; size: 16; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter }
+                StyledText { text: "Done"; font.pixelSize: Theme.fontSizeSmall; font.weight: Theme.fontWeightMedium; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter }
             }
 
-            StyledText {
-                text: (root.cropOverlay ? Math.round(root.cropOverlay.shapeRadius) : 0) + "px"
-                font.pixelSize: Theme.fontSizeSmall
-                color: Theme.surfaceText
+            MouseArea {
+                id: doneMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: if (root.cropOverlay) root.cropOverlay.applyCrop()
             }
 
-            DActionButton {
-                iconName: "add"
-                iconSize: Style.iconSizeSmall
-                buttonSize: Style.buttonHeightXS
-                tooltipText: "Increase Corner Radius"
-                tooltipSide: "top"
-                onClicked: if (root.cropOverlay) root.cropOverlay.shapeRadius = Math.min(64, root.cropOverlay.shapeRadius + 4)
-            }
-        }
-
-        BarSeparator {}
-
-        DActionButton {
-            iconName: "restart_alt"
-            iconSize: Style.iconSizeMedium
-            buttonSize: Style.buttonHeightXS
-            tooltipText: "Reset Crop Selection"
-            tooltipSide: "top"
-            onClicked: {
-                if (root.cropOverlay) {
-                    root.cropOverlay.aspectRatio = ""
-                    root.cropOverlay.cropX = root.cropOverlay.imageX
-                    root.cropOverlay.cropY = root.cropOverlay.imageY
-                    root.cropOverlay.cropW = root.cropOverlay.imageW
-                    root.cropOverlay.cropH = root.cropOverlay.imageH
-                }
-            }
-        }
-
-        BarSeparator {}
-
-        DButton {
-            text: "Cancel"
-            iconName: "close"
-            buttonHeight: Style.buttonHeightXS
-            backgroundColor: Style.surfaceContainerHighest
-            textColor: Style.onSurfaceVariant
-            tooltipText: "Cancel Crop (Esc)"
-            tooltipSide: "top"
-            onClicked: {
-                if (root.cropOverlay)
-                    root.cropOverlay.cancelled()
-            }
-        }
-
-        DButton {
-            text: "Done"
-            iconName: "check"
-            buttonHeight: Style.buttonHeightXS
-            backgroundColor: Style.primary
-            textColor: Style.onPrimary
-            tooltipText: "Apply Crop (Enter)"
-            tooltipSide: "top"
-            onClicked: {
-                if (root.cropOverlay)
-                    root.cropOverlay.applyCrop()
-            }
+            DTooltipHost { target: parent; hoverArea: doneMouse; text: "Apply Crop (Enter)"; side: "top" }
         }
     }
 }
