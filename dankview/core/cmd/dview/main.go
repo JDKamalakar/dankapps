@@ -13,6 +13,7 @@ import (
 
 	"github.com/hthienloc/dankview/core/internal/exif"
 	"github.com/hthienloc/dankview/core/internal/fs"
+	"github.com/hthienloc/dankview/core/internal/gphotos"
 	"github.com/hthienloc/dankview/core/internal/theme"
 )
 
@@ -80,6 +81,13 @@ func main() {
 	includeVideosFlag := flag.Bool("include-videos", false, "include videos in gallery scan")
 	excludeFlag := flag.String("exclude", "", "comma-separated directories to exclude from gallery scan")
 	restoreFlag := flag.Bool("restore", false, "restore trashed image and exit")
+	gphotosStatusFlag := flag.Bool("gphotos-status", false, "print Google Photos status as JSON")
+	gphotosAuthFlag := flag.Bool("gphotos-auth", false, "authenticate Google Photos via OAuth")
+	gphotosSyncFlag := flag.Bool("gphotos-sync", false, "sync Google Photos library")
+	gphotosPickFlag := flag.Bool("gphotos-pick", false, "open Google Photos Picker session")
+	gphotosLogoutFlag := flag.Bool("gphotos-logout", false, "sign out of Google Photos")
+	gphotosClientIDFlag := flag.String("gphotos-client-id", "", "Google OAuth Client ID")
+	gphotosClientSecretFlag := flag.String("gphotos-client-secret", "", "Google OAuth Client Secret")
 
 	flag.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: dview [options] [image-path]\n\n")
@@ -91,6 +99,24 @@ func main() {
 
 	if *showVersion {
 		fmt.Printf("dview version %s (built %s, commit %s)\n", Version, BuildTime, Commit)
+		return
+	}
+
+	if *gphotosStatusFlag || *gphotosAuthFlag || *gphotosSyncFlag || *gphotosPickFlag || *gphotosLogoutFlag {
+		var st gphotos.Status
+		switch {
+		case *gphotosAuthFlag:
+			st = gphotos.Authenticate(*gphotosClientIDFlag, *gphotosClientSecretFlag)
+		case *gphotosSyncFlag:
+			st = gphotos.SyncLibrary()
+		case *gphotosPickFlag:
+			st = gphotos.PickPhotos()
+		case *gphotosLogoutFlag:
+			st = gphotos.Logout()
+		default:
+			st = gphotos.GetStatus()
+		}
+		_ = json.NewEncoder(os.Stdout).Encode(st)
 		return
 	}
 
@@ -115,6 +141,57 @@ func main() {
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Error scanning gallery: %v\n", err)
 			os.Exit(1)
+		}
+		if gpState, gerr := gphotos.LoadState(); gerr == nil && len(gpState.Items) > 0 {
+			var gpImages []fs.GalleryImage
+			var gpPreviews []string
+			for _, it := range gpState.Items {
+				if it.LocalThumb == "" {
+					continue
+				}
+				if _, serr := os.Stat(it.LocalThumb); serr != nil {
+					continue
+				}
+				gi := fs.GalleryImage{
+					Path:      it.LocalThumb,
+					Thumbnail: it.LocalThumb,
+					Name:      it.Filename,
+					ModTime:   it.ModTime,
+					SortTime:  it.ModTime,
+					DateGroup: "Google Photos",
+					Category:  "Google Photos",
+					IsVideo:   strings.HasPrefix(it.MimeType, "video/"),
+				}
+				data.AllImages = append(data.AllImages, gi)
+				gpImages = append(gpImages, gi)
+				if len(gpPreviews) < 4 {
+					gpPreviews = append(gpPreviews, it.LocalThumb)
+				}
+			}
+			if len(gpImages) > 0 {
+				data.Groups = append([]fs.GalleryGroup{{DateGroup: "Google Photos", Images: gpImages}}, data.Groups...)
+				data.Albums = append([]fs.GalleryAlbum{{
+					Name:       "Google Photos",
+					Path:       filepath.Dir(gpImages[0].Path),
+					Previews:   gpPreviews,
+					TotalCount: len(gpImages),
+				}}, data.Albums...)
+			}
+			for _, alb := range gpState.Albums {
+				if len(alb.Items) == 0 {
+					continue
+				}
+				p := alb.Items
+				if len(p) > 4 {
+					p = p[:4]
+				}
+				data.Albums = append(data.Albums, fs.GalleryAlbum{
+					Name:       alb.Title,
+					Path:       filepath.Dir(alb.Items[0]),
+					Previews:   p,
+					TotalCount: alb.Count,
+				})
+			}
 		}
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetIndent("", "  ")

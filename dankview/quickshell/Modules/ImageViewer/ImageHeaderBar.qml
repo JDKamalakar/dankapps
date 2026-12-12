@@ -20,7 +20,7 @@ Item {
         id: header
         anchors.fill: parent
         controls: root.windowControls
-        title: ImageService.galleryMode ? "Gallery" : (ImageService.currentFileName || "DUX Galary")
+        title: ImageService.galleryMode ? "Gallery" : (ImageService.currentFileName || "DUX Gallery")
         onCloseRequested: root.closeRequested()
     }
 

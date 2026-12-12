@@ -92,7 +92,7 @@ func resolveXdgThumbnail(filePath string, thumbDir string) string {
 	hashStr := hex.EncodeToString(h[:])
 	fileName := hashStr + ".png"
 
-	for _, size := range []string{"large", "normal", "x-large"} {
+	for _, size := range []string{"xx-large", "x-large", "large", "normal"} {
 		cand := filepath.Join(thumbDir, size, fileName)
 		if fi, err := os.Stat(cand); err == nil && !fi.IsDir() && fi.Size() > 0 {
 			return cand

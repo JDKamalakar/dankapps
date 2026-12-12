@@ -100,13 +100,36 @@ FloatingWindow {
                         color: Theme.surfaceText
                     }
 
-                    DButton {
-                        text: "Reset"
-                        iconName: "restart_alt"
-                        buttonHeight: Style.buttonHeightXS
-                        backgroundColor: Theme.surfaceContainerHighest
-                        textColor: Theme.surfaceText
-                        onClicked: root.resetRequested()
+                    Rectangle {
+                        readonly property bool canReset: root.dateFilter !== "all" || root.sortOrder !== "newest" || root.gridItemSize !== 280 || root.groupByDate || root.includeHidden || SettingsData.thumbnailAspectRatio !== "rectangle"
+                        enabled: canReset
+                        opacity: canReset ? 1.0 : 0.4
+                        implicitWidth: resetBtnRow.implicitWidth + Theme.spacingM * 2
+                        implicitHeight: Style.buttonHeightXS
+                        radius: (canReset && (resetMouse.containsMouse || resetMouse.pressed)) ? height / 2 : (Theme.cornerRadiusS ?? 8)
+                        color: (canReset && resetMouse.containsMouse) ? Theme.withAlpha(Theme.primary, 0.2) : Theme.surfaceContainerHighest
+                        border.width: 1
+                        border.color: (canReset && resetMouse.containsMouse) ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
+
+                        Behavior on radius { DAnim { duration: Theme.shortDuration; easing.bezierCurve: Theme.expressiveCurves.standard } }
+                        Behavior on color { DColorAnim { duration: Theme.shortDuration } }
+
+                        Row {
+                            id: resetBtnRow
+                            anchors.centerIn: parent
+                            spacing: 4
+                            DIcon { name: "restart_alt"; size: 15; color: (parent.parent.canReset && resetMouse.containsMouse) ? Theme.primary : Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                            StyledText { text: "Reset"; font.pixelSize: Theme.fontSizeSmall; font.weight: Font.Medium; color: (parent.parent.canReset && resetMouse.containsMouse) ? Theme.primary : Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                        }
+
+                        MouseArea {
+                            id: resetMouse
+                            anchors.fill: parent
+                            enabled: parent.canReset
+                            hoverEnabled: parent.canReset
+                            cursorShape: parent.canReset ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: root.resetRequested()
+                        }
                     }
                 }
 
@@ -121,23 +144,12 @@ FloatingWindow {
                         title: "Filter"
                         iconName: "filter_alt"
 
-                        SettingsButtonGroupRow {
+                        SettingsDropdownRow {
                             iconName: "calendar_today"
                             text: "Date added"
-                            model: ["All", "Today", "7d", "30d"]
-                            currentIndex: {
-                                switch (root.dateFilter) {
-                                case "today": return 1;
-                                case "7d": return 2;
-                                case "30d": return 3;
-                                default: return 0;
-                                }
-                            }
-                            onSelectionChanged: (idx, sel) => {
-                                if (!sel) return;
-                                const opts = ["all", "today", "7d", "30d"];
-                                root.dateFilterSelected(opts[idx]);
-                            }
+                            options: ["All", "Today", "7d", "30d"]
+                            currentValue: root.dateFilter === "today" ? "Today" : (root.dateFilter === "7d" ? "7d" : (root.dateFilter === "30d" ? "30d" : "All"))
+                            onValueChanged: val => root.dateFilterSelected(val.toLowerCase())
                         }
 
                         SettingsToggleRow {
@@ -155,29 +167,23 @@ FloatingWindow {
                         title: "Sort & Layout"
                         iconName: "sort"
 
-                        SettingsButtonGroupRow {
+                        SettingsDropdownRow {
                             iconName: "swap_vert"
                             text: "Sort order"
-                            model: ["Newest", "Oldest", "A-Z", "Z-A"]
-                            currentIndex: {
-                                switch (root.sortOrder) {
-                                case "oldest": return 1;
-                                case "az": return 2;
-                                case "za": return 3;
-                                default: return 0;
-                                }
-                            }
-                            onSelectionChanged: (idx, sel) => {
-                                if (!sel) return;
-                                const opts = ["newest", "oldest", "az", "za"];
-                                root.sortOrderSelected(opts[idx]);
+                            options: ["Newest", "Oldest", "A-Z", "Z-A"]
+                            currentValue: root.sortOrder === "oldest" ? "Oldest" : (root.sortOrder === "az" ? "A-Z" : (root.sortOrder === "za" ? "Z-A" : "Newest"))
+                            onValueChanged: val => {
+                                const map = { "Newest": "newest", "Oldest": "oldest", "A-Z": "az", "Z-A": "za" };
+                                root.sortOrderSelected(map[val] || "newest");
                             }
                         }
 
                         SettingsSliderRow {
                             iconName: "photo_size_select_large"
                             text: "Thumbnail size"
-                            description: root.gridItemSize + " px"
+                            trailingBadge: root.gridItemSize + " px"
+                            showValuePill: false
+                            showStops: true
                             minimum: 120
                             maximum: 280
                             step: 16
@@ -190,6 +196,17 @@ FloatingWindow {
                             text: "Group by date"
                             checked: root.groupByDate
                             onToggled: val => root.groupByDateToggled(val)
+                        }
+
+                        SettingsButtonGroupRow {
+                            iconName: "aspect_ratio"
+                            text: "Aspect ratio"
+                            model: ["Square", "Rectangle"]
+                            currentIndex: SettingsData.thumbnailAspectRatio === "rectangle" ? 1 : 0
+                            onSelectionChanged: (idx, sel) => {
+                                if (!sel) return;
+                                SettingsData.thumbnailAspectRatio = idx === 1 ? "rectangle" : "square";
+                            }
                         }
                     }
                 }

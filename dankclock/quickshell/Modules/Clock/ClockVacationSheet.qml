@@ -706,6 +706,39 @@ Rectangle {
             }
         }
     }
+
+    DButton {
+        id: closeVacationFab
+        parent: root
+        visible: opacity > 0.01
+        opacity: ClockService.vacationSheetOpen ? 1.0 : 0.0
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.leftMargin: Theme.spacingM
+        anchors.rightMargin: Theme.spacingM
+        anchors.bottomMargin: Theme.spacingM
+        z: 50
+        text: "Vacation"
+        iconName: "cancel"
+        buttonHeight: 48
+        backgroundColor: Theme.onPrimary || "#ffffff"
+        textColor: Theme.primary
+        onClicked: ClockService.vacationSheetOpen = false
+
+        Behavior on opacity {
+            enabled: Theme.animationsEnabled
+            NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+        }
+
+        transform: Translate {
+            x: ClockService.vacationSheetOpen ? 0 : 48
+            Behavior on x {
+                enabled: Theme.animationsEnabled
+                NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+            }
+        }
+    }
 }
         }
     }

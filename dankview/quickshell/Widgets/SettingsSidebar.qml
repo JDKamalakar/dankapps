@@ -15,6 +15,7 @@ Item {
         "auto hide controls checkerboard transparency viewer",
         "landing page startup timeline favorites albums dynamic grid layout thumbnail size scan videos",
         "add folder library watched rescan clear thumbnail cache",
+        "account google photos login sign in sync picker oauth",
         "about version license github repository dux"
     ]
 
@@ -94,7 +95,7 @@ Item {
             {
                 accent: "blue",
                 index: 1,
-                label: "Image viewer",
+                label: "Media viewer",
                 hint: "Controls and backdrop",
                 icon: "visibility"
             }
@@ -117,6 +118,13 @@ Item {
             {
                 accent: "purple",
                 index: 4,
+                label: "Account",
+                hint: "Google Photos sync & login",
+                icon: "account_circle"
+            },
+            {
+                accent: "purple",
+                index: 5,
                 label: "About",
                 hint: "Version, license and links",
                 icon: "info"

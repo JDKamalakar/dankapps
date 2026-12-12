@@ -204,7 +204,7 @@ FloatingWindow {
     minimumSize: Qt.size(SettingsMetrics.windowMinWidth, SettingsMetrics.windowMinHeight)
     implicitWidth: screen ? Math.min(SettingsMetrics.windowWidth, screen.width - Theme.spacingXL * 2) : SettingsMetrics.windowWidth
     implicitHeight: screen ? Math.min(SettingsMetrics.windowHeight, screen.height - Theme.spacingXL * 2) : SettingsMetrics.windowHeight
-    color: Theme.windowSurface
+    color: Theme.surfaceContainerHigh
     surfaceFormat.opaque: false
     visible: false
 
@@ -215,6 +215,18 @@ FloatingWindow {
                 newAlarmModal.show();
             else
                 newAlarmModal.hide();
+        }
+    }
+
+    Shortcut {
+        sequence: "Escape"
+        enabled: newAlarmModal.visible
+        onActivated: {
+            if (newAlarmModal.editingTimeText) {
+                newAlarmModal.editingTimeText = false;
+            } else {
+                newAlarmModal.hide();
+            }
         }
     }
 
@@ -528,7 +540,19 @@ FloatingWindow {
                 }
 
                 // Right Panel: Settings-style Pane with All Other Details
-                FocusScope {
+                Shortcut {
+        sequence: "Escape"
+        enabled: newAlarmModal.visible
+        onActivated: {
+            if (newAlarmModal.editingTimeText) {
+                newAlarmModal.editingTimeText = false;
+            } else {
+                newAlarmModal.hide();
+            }
+        }
+    }
+
+    FocusScope {
                     id: contentScope
                     anchors.left: leftPanel.right
                     anchors.leftMargin: Theme.spacingS

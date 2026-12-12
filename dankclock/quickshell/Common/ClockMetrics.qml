@@ -32,8 +32,8 @@ Singleton {
     readonly property color rowHoverColor: Theme.surfaceContainerHighest
     readonly property color selectedRowColor: Theme.blend(rowColor, Theme.onSurface, Theme.stateLayerDrag)
     readonly property color elevatedCardColor: Theme.foregroundColor(Theme.surfaceContainerHigh, true)
-    readonly property int transitionDuration: Theme.expressiveDurations.expressiveFastSpatial
-    readonly property int fadeDuration: Theme.expressiveDurations.expressiveEffects
+    readonly property int transitionDuration: Theme.expressiveDurations.expressiveFastSpatial * (SettingsData.slowAnimations ? 20 : 1)
+    readonly property int fadeDuration: Theme.expressiveDurations.expressiveEffects * (SettingsData.slowAnimations ? 20 : 1)
     readonly property var curveFastSpatial: Style.expressiveCurves?.expressiveFastSpatial ?? [0.42, 1.67, 0.21, 0.9, 1, 1]
     readonly property var curveDefaultSpatial: Style.expressiveCurves?.expressiveDefaultSpatial ?? [0.38, 1.21, 0.22, 1, 1, 1]
     readonly property var curveEffects: Style.expressiveCurves?.expressiveEffects ?? [0.34, 0.8, 0.34, 1, 1, 1]

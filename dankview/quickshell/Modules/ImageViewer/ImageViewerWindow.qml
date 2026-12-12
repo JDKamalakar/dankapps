@@ -14,7 +14,7 @@ import "../Gallery"
 FloatingWindow {
     id: window
 
-    title: ImageService.galleryMode ? "Gallery — DUX Galary" : (ImageService.currentFileName ? (ImageService.currentFileName + " — DUX Galary") : "DUX Galary")
+    title: ImageService.galleryMode ? "Gallery — DUX Gallery" : (ImageService.currentFileName ? (ImageService.currentFileName + " — DUX Gallery") : "DUX Gallery")
     minimumSize: Qt.size(480, 360)
     implicitWidth: 1050
     implicitHeight: 720

@@ -72,6 +72,8 @@ Item {
             case 3:
                 return libraryPage;
             case 4:
+                return accountPage;
+            case 5:
                 return aboutPage;
             default:
                 return appearancePage;
@@ -367,13 +369,147 @@ Item {
     }
 
     Component {
+        id: accountPage
+
+        SettingsPage {
+            Component.onCompleted: ImageService.refreshGPhotosStatus()
+
+            SettingsCard {
+                title: "Google Photos"
+                iconName: "account_circle"
+
+                SettingsRow {
+                    iconName: ImageService.gphotosStatus.signedIn ? "verified_user" : "person_off"
+                    title: ImageService.gphotosStatus.signedIn ? (ImageService.gphotosStatus.name || ImageService.gphotosStatus.email || "Connected") : "Not signed in"
+                    subtitle: ImageService.gphotosStatus.signedIn
+                        ? ((ImageService.gphotosStatus.email ? ImageService.gphotosStatus.email + " • " : "") + (ImageService.gphotosStatus.itemCount || 0) + " photos, " + (ImageService.gphotosStatus.albumCount || 0) + " albums")
+                        : "Connect a Google account to show Google Photos in Timeline and Albums"
+                }
+
+                SettingsRow {
+                    iconName: "key"
+                    title: "OAuth Client ID"
+                    subtitle: "Google Cloud Desktop OAuth Client ID"
+
+                    DTextField {
+                        width: 240
+                        text: SettingsData.gphotosClientId
+                        placeholderText: "123456-abc.apps.googleusercontent.com"
+                        onTextChanged: SettingsData.gphotosClientId = text
+                    }
+                }
+
+                SettingsRow {
+                    iconName: "lock"
+                    title: "OAuth Client Secret"
+                    subtitle: "Google Cloud Desktop OAuth Client Secret"
+
+                    DTextField {
+                        width: 240
+                        text: SettingsData.gphotosClientSecret
+                        echoMode: TextInput.Password
+                        placeholderText: "GOCSPX-..."
+                        onTextChanged: SettingsData.gphotosClientSecret = text
+                    }
+                }
+
+                SettingsRow {
+                    iconName: "login"
+                    title: ImageService.gphotosStatus.signedIn ? "Account Actions" : "Sign in with Google"
+                    subtitle: ImageService.gphotosStatus.error ? ImageService.gphotosStatus.error : (ImageService.gphotosBusy ? "Working... check browser if prompted" : "Opens browser for Google Photos authorization")
+
+                    Row {
+                        spacing: 4
+                        readonly property real outerR: 18
+                        readonly property real innerR: 6
+
+                        DButton {
+                            visible: !ImageService.gphotosStatus.signedIn
+                            enabled: !ImageService.gphotosBusy && SettingsData.gphotosClientId.trim() !== "" && SettingsData.gphotosClientSecret.trim() !== ""
+                            text: "Login Photos"
+                            iconName: "login"
+                            buttonHeight: 36
+                            onClicked: ImageService.signInGPhotos(SettingsData.gphotosClientId, SettingsData.gphotosClientSecret)
+                        }
+
+                        Rectangle {
+                            visible: ImageService.gphotosStatus.signedIn
+                            implicitWidth: syncRow.implicitWidth + 24
+                            implicitHeight: 36
+                            topLeftRadius: parent.outerR
+                            bottomLeftRadius: parent.outerR
+                            topRightRadius: syncM.containsMouse ? parent.outerR : parent.innerR
+                            bottomRightRadius: syncM.containsMouse ? parent.outerR : parent.innerR
+                            opacity: !ImageService.gphotosBusy ? 1.0 : 0.45
+                            color: syncM.containsMouse ? Theme.withAlpha(Theme.primary, 0.22) : Theme.surfaceContainerHighest
+                            border.width: 1
+                            border.color: syncM.containsMouse ? Theme.primary : Theme.outlineVariant
+                            Row {
+                                id: syncRow; anchors.centerIn: parent; spacing: 6
+                                DIcon { name: "sync"; size: 16; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                                StyledText { text: "Sync Library"; font.pixelSize: Theme.fontSizeSmall; font.weight: Font.Medium; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                            }
+                            MouseArea {
+                                id: syncM; anchors.fill: parent; hoverEnabled: true; enabled: !ImageService.gphotosBusy
+                                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                onClicked: ImageService.syncGPhotosLibrary()
+                            }
+                        }
+
+                        Rectangle {
+                            visible: ImageService.gphotosStatus.signedIn
+                            implicitWidth: pickRow.implicitWidth + 24
+                            implicitHeight: 36
+                            radius: pickM.containsMouse ? parent.outerR : parent.innerR
+                            opacity: !ImageService.gphotosBusy ? 1.0 : 0.45
+                            color: pickM.containsMouse ? Theme.withAlpha(Theme.primary, 0.88) : Theme.primary
+                            Row {
+                                id: pickRow; anchors.centerIn: parent; spacing: 6
+                                DIcon { name: "add_photo_alternate"; size: 16; color: Theme.onPrimary || "#ffffff"; anchors.verticalCenter: parent.verticalCenter }
+                                StyledText { text: "Pick Photos"; font.pixelSize: Theme.fontSizeSmall; font.weight: Font.Medium; color: Theme.onPrimary || "#ffffff"; anchors.verticalCenter: parent.verticalCenter }
+                            }
+                            MouseArea {
+                                id: pickM; anchors.fill: parent; hoverEnabled: true; enabled: !ImageService.gphotosBusy
+                                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                onClicked: ImageService.pickGPhotos()
+                            }
+                        }
+
+                        Rectangle {
+                            visible: ImageService.gphotosStatus.signedIn
+                            implicitWidth: outRow.implicitWidth + 24
+                            implicitHeight: 36
+                            topLeftRadius: outM.containsMouse ? parent.outerR : parent.innerR
+                            bottomLeftRadius: outM.containsMouse ? parent.outerR : parent.innerR
+                            topRightRadius: parent.outerR
+                            bottomRightRadius: parent.outerR
+                            opacity: !ImageService.gphotosBusy ? 1.0 : 0.45
+                            color: outM.containsMouse ? Theme.withAlpha(Theme.error, 0.25) : Theme.errorContainer
+                            Row {
+                                id: outRow; anchors.centerIn: parent; spacing: 6
+                                DIcon { name: "logout"; size: 16; color: Theme.onErrorContainer; anchors.verticalCenter: parent.verticalCenter }
+                                StyledText { text: "Sign out"; font.pixelSize: Theme.fontSizeSmall; font.weight: Font.Medium; color: Theme.onErrorContainer; anchors.verticalCenter: parent.verticalCenter }
+                            }
+                            MouseArea {
+                                id: outM; anchors.fill: parent; hoverEnabled: true; enabled: !ImageService.gphotosBusy
+                                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                onClicked: ImageService.signOutGPhotos()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Component {
         id: aboutPage
 
         SettingsPage {
             spacing: Theme.spacingL
 
             DHeroCard {
-                brand: "DUX Galary"
+                brand: "DUX Gallery"
                 caption: "Part of the Dux Shell ecosystem."
 
                 DButton {
@@ -396,7 +532,7 @@ Item {
                 StyledText {
                     id: aboutText
                     width: parent.width
-                    text: 'DUX Galary is an image viewer and gallery for the modern Linux desktop with a <a href="https://m3.material.io/" style="text-decoration:none; color:%1;">material 3 inspired</a> design, featuring fast pan and zoom, gallery navigation, and album management.<br /><br />It is built with <a href="https://quickshell.org" style="text-decoration:none; color:%1;">Quickshell</a>, a QT6 framework for building desktop shells, and <a href="https://go.dev" style="text-decoration:none; color:%1;">Go</a>, a statically typed, compiled programming language.'.arg(Theme.primary)
+                    text: 'DUX Gallery is an image viewer and gallery for the modern Linux desktop with a <a href="https://m3.material.io/" style="text-decoration:none; color:%1;">material 3 inspired</a> design, featuring fast pan and zoom, gallery navigation, and album management.<br /><br />It is built with <a href="https://quickshell.org" style="text-decoration:none; color:%1;">Quickshell</a>, a QT6 framework for building desktop shells, and <a href="https://go.dev" style="text-decoration:none; color:%1;">Go</a>, a statically typed, compiled programming language.'.arg(Theme.primary)
                     textFormat: Text.RichText
                     font.pixelSize: Theme.fontSizeMedium
                     color: Theme.surfaceVariantText

@@ -291,10 +291,18 @@ Item {
             }
         }
 
+        DTooltipHost {
+            target: root
+            hoverArea: thumbMouse
+            text: root.imageItem ? (root.imageItem.name || "") : ""
+            side: "bottom"
+        }
+
         // Body Click to Open in Viewer or Toggle Selection
         MouseArea {
             id: thumbMouse
             anchors.fill: parent
+            hoverEnabled: true
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             cursorShape: Qt.PointingHandCursor
             z: -1

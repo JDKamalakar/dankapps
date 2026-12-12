@@ -69,6 +69,18 @@ Item {
     readonly property real panelPad: isSpacious ? Theme.spacingXL : (isCompact ? Theme.spacingM : Theme.spacingL)
     readonly property real panelGap: isSpacious ? Theme.spacingXL : (isCompact ? Theme.spacingM : Theme.spacingL)
 
+    property var hiddenCityKeys: ({})
+    property bool hideLocalHands: false
+    function cityKey(c) { return (c && (c.tz || c.city)) ? ((c.tz || "") + "|" + (c.city || "")) : ""; }
+    function isCityHidden(c) { return Boolean(hiddenCityKeys[cityKey(c)]); }
+    function toggleCityHidden(c) {
+        const k = cityKey(c);
+        if (!k) return;
+        const next = Object.assign({}, hiddenCityKeys);
+        next[k] = !next[k];
+        hiddenCityKeys = next;
+    }
+
     RowLayout {
         anchors.fill: parent
         anchors.margins: root.panelPad
@@ -82,6 +94,19 @@ Item {
 
             readonly property real cardPad: root.isSpacious ? Theme.spacingXL : (root.isCompact ? Theme.spacingM : Theme.spacingL)
             readonly property real dialSize: Math.min(540, Math.max(180, Math.min(width - cardPad * 2, height - cardPad * 2 - 44)))
+
+            DIconButton {
+                anchors.top: parent.top
+                anchors.right: parent.right
+                anchors.margins: Theme.spacingM
+                z: 30
+                iconName: root.hideLocalHands ? "visibility_off" : "visibility"
+                variant: "standard"
+                size: "s"
+                iconColor: root.hideLocalHands ? Theme.surfaceVariantText : Theme.primary
+                tooltipText: root.hideLocalHands ? "Show local time hands" : "Hide local time hands"
+                onClicked: root.hideLocalHands = !root.hideLocalHands
+            }
 
             radius: Theme.cornerRadiusXL
             color: dialCardHover.hovered ? Theme.surfaceContainerHighest : ClockMetrics.rowColor
@@ -145,6 +170,7 @@ Item {
             id: rightFlickable
             Layout.preferredWidth: Math.max(240, Math.round(root.width * 0.30))
             Layout.minimumWidth: 220
+            Layout.leftMargin: Theme.spacingM
             Layout.fillHeight: true
             clip: true
             interactive: root.draggingIndex < 0
@@ -177,64 +203,7 @@ Item {
                     }
                 }
 
-                // Add City Card
-                Rectangle {
-                    id: addCityCard
-                    width: parent.width
-                    height: root.isSpacious ? 72 : (root.isCompact ? 56 : 64)
-                    radius: Theme.cornerRadiusXL
-                    scale: addCityMouse.pressed ? 0.98 : 1.0
-                    color: addCityHover.hovered ? Theme.withAlpha(Theme.primary, 0.14) : Theme.foregroundColor(Theme.surfaceContainerLow, true)
-                    border.width: addCityHover.hovered ? 1.5 : 1
-                    border.color: addCityHover.hovered ? Theme.primary : Theme.outlineVariant
 
-                    Behavior on scale { enabled: Theme.animationsEnabled; NumberAnimation { duration: ClockMetrics.transitionDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: ClockMetrics.curveFastSpatial } }
-                    Behavior on color { enabled: Theme.animationsEnabled; ColorAnimation { duration: ClockMetrics.fadeDuration } }
-
-                    HoverHandler { id: addCityHover }
-
-                    MouseArea {
-                        id: addCityMouse
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: ClockService.citySheetOpen = true
-                    }
-
-                    Item {
-                        anchors.fill: parent
-                        anchors.leftMargin: Theme.spacingM
-                        anchors.rightMargin: Theme.spacingM
-
-                        Row {
-                            anchors.left: parent.left
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: Theme.spacingS
-
-                            DIcon {
-                                name: "add_location_alt"
-                                size: Theme.iconSizeSmall
-                                color: Theme.primary
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-
-                            StyledText {
-                                text: "Add City"
-                                font.pixelSize: Theme.fontSizeMedium
-                                font.weight: Font.DemiBold
-                                color: addCityHover.hovered ? Theme.primary : Theme.surfaceText
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-                        }
-
-                        DIcon {
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            name: "add"
-                            size: Theme.iconSize
-                            color: Theme.primary
-                        }
-                    }
-                }
             }
         }
     }
@@ -262,6 +231,29 @@ Item {
             color: dialScrubArea.pressed
                 ? Theme.surfaceContainerHighest
                 : (dialScrubArea.containsMouse ? Theme.surfaceContainer : Theme.surfaceContainerLow)
+            property int _lastSec: -1
+            property real _accumAngle: 0
+            readonly property int _curSec: root.effectiveNow.getSeconds()
+            on_CurSecChanged: {
+                if (_lastSec === -1) {
+                    _accumAngle = _curSec * 6;
+                } else {
+                    let delta = _curSec - _lastSec;
+                    if (delta < 0) delta += 60;
+                    _accumAngle += delta * 6;
+                }
+                _lastSec = _curSec;
+            }
+            Component.onCompleted: {
+                _lastSec = _curSec;
+                _accumAngle = _curSec * 6;
+            }
+            rotation: _accumAngle
+
+            Behavior on rotation {
+                enabled: Theme.animationsEnabled
+                NumberAnimation { duration: 1000; easing.type: Easing.Linear }
+            }
         }
 
         Rectangle {
@@ -397,6 +389,14 @@ Item {
 
             Item {
                 id: cityStemItem
+                readonly property bool isHidden: root.isCityHidden(modelData)
+                property bool appeared: false
+                Component.onCompleted: appeared = true
+                opacity: (!isHidden && appeared) ? 1.0 : 0.0
+                scale: (!isHidden && appeared) ? 1.0 : 0.8
+                visible: opacity > 0.01
+                Behavior on opacity { enabled: Theme.animationsEnabled; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                Behavior on scale { enabled: Theme.animationsEnabled; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
                 required property var modelData
                 required property int index
 
@@ -412,7 +412,7 @@ Item {
                     id: armStem
                     x: dialRoot.cx - width / 2
                     y: dialRoot.cy - cityStemItem.tipRadius
-                    width: cityStemItem.isHighlighted ? 4.5 : 3.2
+                    width: cityStemItem.isHighlighted ? Math.max(10, Math.round(dialRoot.outerRadius * 0.065)) : Math.max(8, Math.round(dialRoot.outerRadius * 0.05))
                     height: cityStemItem.tipRadius
                     radius: width / 2
                     color: cityStemItem.handColor
@@ -427,67 +427,20 @@ Item {
             }
         }
 
-        // Layer 2 (z: 20..22): Local Clock Hands (Hour, Minute, Second)
-        Rectangle {
-            id: localHourHand
-            readonly property real hourAngle: (root.effectiveNow.getHours() % 12 + root.effectiveNow.getMinutes() / 60) * 30
-            readonly property real len: dialRoot.outerRadius * 0.44
-            x: dialRoot.cx - width / 2
-            y: dialRoot.cy - len
-            width: 7
-            height: len
-            radius: 3.5
-            color: Theme.surfaceText
-            antialiasing: true
+        // Layer 2 (z: 20): DAnalogClock Hands from DCommon
+        DAnalogClock {
+            visible: !root.hideLocalHands
+            anchors.centerIn: parent
+            width: dialRoot.outerRadius * 2
+            height: dialRoot.outerRadius * 2
+            hours: root.effectiveNow.getHours()
+            minutes: root.effectiveNow.getMinutes()
+            seconds: root.effectiveNow.getSeconds()
+            showSeconds: SettingsData.showSeconds && !root.isScrubbing
+            showNumbers: false
+            color: Theme.primary
+            backgroundColor: "transparent"
             z: 20
-
-            transform: Rotation {
-                origin.x: localHourHand.width / 2
-                origin.y: localHourHand.len
-                angle: localHourHand.hourAngle
-            }
-        }
-
-        Rectangle {
-            id: localMinHand
-            readonly property real minAngle: (root.effectiveNow.getMinutes() + root.effectiveNow.getSeconds() / 60) * 6
-            readonly property real len: dialRoot.outerRadius * 0.68
-            x: dialRoot.cx - width / 2
-            y: dialRoot.cy - len
-            width: 5
-            height: len
-            radius: 2.5
-            color: Theme.surfaceText
-            antialiasing: true
-            z: 21
-
-            transform: Rotation {
-                origin.x: localMinHand.width / 2
-                origin.y: localMinHand.len
-                angle: localMinHand.minAngle
-            }
-        }
-
-        Rectangle {
-            id: localSecHand
-            visible: SettingsData.showSeconds && !root.isScrubbing
-            readonly property real secAngle: root.effectiveNow.getSeconds() * 6
-            readonly property real len: dialRoot.outerRadius * 0.76
-            readonly property real tail: 18
-            x: dialRoot.cx - width / 2
-            y: dialRoot.cy - len
-            width: 1.8
-            height: len + tail
-            radius: 0.9
-            color: Theme.withAlpha(Theme.surfaceText, 0.82)
-            antialiasing: true
-            z: 22
-
-            transform: Rotation {
-                origin.x: localSecHand.width / 2
-                origin.y: localSecHand.len
-                angle: localSecHand.secAngle
-            }
         }
 
         // Layer 3 (z: 30+): Upright Circular City Code Badges (Rendered ABOVE the white hands so text like LON is never cut through)
@@ -496,6 +449,7 @@ Item {
 
             Item {
                 id: cityBadgeItem
+                visible: false
                 required property var modelData
                 required property int index
 
@@ -727,8 +681,21 @@ Item {
                 readonly property bool isHovered: pillHover.hovered || root.hoveredCityIndex === index
                 readonly property bool isBeingDragged: root.draggingIndex === index
                 readonly property var timeInfo: ClockService.getCityTimeInfo(modelData, root.effectiveNow)
+                property bool isRemoving: false
+                property bool appeared: false
+                Component.onCompleted: appeared = true
                 property real dragDx: 0
                 property real dragDy: 0
+                opacity: isRemoving ? 0.0 : (appeared ? 1.0 : 0.0)
+                Behavior on opacity {
+                    enabled: Theme.animationsEnabled
+                    NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
+                }
+                Timer {
+                    id: removeTimer
+                    interval: 240
+                    onTriggered: ClockService.removeWorldClock(cityPill.index)
+                }
                 property real shiftX: {
                     const s = root.previewSlot(index);
                     const a = s !== index ? cityRepeater.itemAt(s) : null;
@@ -750,13 +717,25 @@ Item {
                 }
 
                 transform: Translate {
-                    x: cityPill.isBeingDragged ? cityPill.dragDx : cityPill.shiftX
+                    x: cityPill.isRemoving ? (cityPill.width + 24) : (cityPill.isBeingDragged ? cityPill.dragDx : cityPill.shiftX)
                     y: cityPill.isBeingDragged ? cityPill.dragDy : cityPill.shiftY
+                    Behavior on x {
+                        enabled: Theme.animationsEnabled && cityPill.isRemoving
+                        NumberAnimation { duration: 240; easing.type: Easing.InCubic }
+                    }
                 }
 
                 width: gridRoot.cardWidth
                 height: 76
-                radius: isBeingDragged ? Theme.cornerRadiusXL : (isHovered ? Theme.cornerRadiusXL : Theme.cornerRadiusL)
+                readonly property bool isFirst: index === 0
+                readonly property bool isLast: index === cityRepeater.count - 1
+                readonly property real outerR: Theme.cornerRadiusXL
+                readonly property real innerR: Theme.cornerRadiusS ?? 8
+                readonly property bool isPill: isBeingDragged || isHovered
+                topLeftRadius: isPill ? outerR : (isFirst ? outerR : innerR)
+                topRightRadius: isPill ? outerR : (isFirst ? outerR : innerR)
+                bottomLeftRadius: isPill ? outerR : (isLast ? outerR : innerR)
+                bottomRightRadius: isPill ? outerR : (isLast ? outerR : innerR)
                 scale: isBeingDragged ? 1.04 : (pillDragArea.pressed && pillDragArea.dragIntentEstablished ? 0.98 : 1.0)
                 z: isBeingDragged ? 100 : 1
                 color: isBeingDragged
@@ -765,7 +744,19 @@ Item {
                 border.width: (isHovered || ClockService.worldClockEditMode) ? 1.5 : 1
                 border.color: isHovered ? cityColor : Theme.outlineVariant
 
-                Behavior on radius {
+                Behavior on topLeftRadius {
+                    enabled: Theme.animationsEnabled
+                    NumberAnimation { duration: ClockMetrics.transitionDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: ClockMetrics.curveFastSpatial }
+                }
+                Behavior on topRightRadius {
+                    enabled: Theme.animationsEnabled
+                    NumberAnimation { duration: ClockMetrics.transitionDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: ClockMetrics.curveFastSpatial }
+                }
+                Behavior on bottomLeftRadius {
+                    enabled: Theme.animationsEnabled
+                    NumberAnimation { duration: ClockMetrics.transitionDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: ClockMetrics.curveFastSpatial }
+                }
+                Behavior on bottomRightRadius {
                     enabled: Theme.animationsEnabled
                     NumberAnimation { duration: ClockMetrics.transitionDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: ClockMetrics.curveFastSpatial }
                 }
@@ -861,55 +852,103 @@ Item {
                     anchors.leftMargin: Theme.spacingM
                     anchors.rightMargin: removeBtn.visible ? Theme.spacingS : Theme.spacingM
 
-                    // Colored Lollipop Pin Marker matching the Analog Clock Hand
+                    // M3 Cookie Time-of-Day Badge (Day / Afternoon / Night)
                     Item {
                         id: cityPin
-                        width: 10
-                        height: 38
+                        width: 44
+                        height: 44
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
 
-                        Rectangle {
-                            width: 10
-                            height: 10
-                            radius: 5
-                            color: cityPill.cityColor
-                            anchors.top: parent.top
-                            anchors.horizontalCenter: parent.horizontalCenter
+                        DMaterialShape {
+                            anchors.fill: parent
+                            visible: !cityPill.isHovered
+                            shape: "cookie12"
+                            respectThemeShape: false
+                            color: Theme.withAlpha(cityPill.cityColor, 0.22)
                         }
 
-                        Rectangle {
-                            width: 2
-                            anchors.top: parent.top
-                            anchors.topMargin: 8
-                            anchors.bottom: parent.bottom
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            radius: 1
+                        DLoadingIndicator {
+                            anchors.centerIn: parent
+                            size: 56
+                            visible: cityPill.isHovered
+                            running: cityPill.isHovered
                             color: cityPill.cityColor
+                            opacity: 0.22
+                        }
+
+                        DIcon {
+                            anchors.centerIn: parent
+                            size: 18
+                            color: cityPill.cityColor
+                            name: {
+                                const h = cityPill.timeInfo && cityPill.timeInfo.hour24 !== undefined ? cityPill.timeInfo.hour24 : 12;
+                                if (h >= 6 && h < 12) return "wb_sunny";
+                                if (h >= 12 && h < 18) return "light_mode";
+                                return "nights_stay";
+                            }
                         }
                     }
 
-                    // Delete / Close Button (Hidden unless in Edit Mode, uses Theme.error)
-                    DIconButton {
-                        id: removeBtn
-                        visible: ClockService.worldClockEditMode
-                        iconName: "close"
-                        variant: "standard"
-                        size: "s"
-                        iconColor: Theme.error
-                        tooltipText: "Remove city"
+                    // Delete & Hide Buttons (Slide in from right on hover)
+                    Row {
+                        id: cityActionRow
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
-                        onClicked: ClockService.removeWorldClock(cityPill.index)
+                        spacing: 2
+                        visible: opacity > 0.01
+                        opacity: cityPill.isHovered ? 1.0 : 0.0
+
+                        Behavior on opacity {
+                            enabled: Theme.animationsEnabled
+                            NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+                        }
+
+                        transform: Translate {
+                            x: cityPill.isHovered ? 0 : 28
+                            Behavior on x {
+                                enabled: Theme.animationsEnabled
+                                NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
+                            }
+                        }
+
+                        DIconButton {
+                            id: hideHandBtn
+                            readonly property bool isHidden: root.isCityHidden(cityPill.modelData)
+                            iconName: isHidden ? "visibility_off" : "visibility"
+                            variant: "standard"
+                            size: "s"
+                            iconColor: isHidden ? Theme.surfaceVariantText : Theme.primary
+                            tooltipText: isHidden ? "Show hand on clock" : "Hide hand on clock"
+                            onClicked: root.toggleCityHidden(cityPill.modelData)
+                        }
+
+                        DIconButton {
+                            id: removeBtn
+                            iconName: "close"
+                            variant: "standard"
+                            size: "s"
+                            iconColor: Theme.error
+                            tooltipText: "Remove city"
+                            onClicked: {
+                                cityPill.isRemoving = true;
+                                removeTimer.restart();
+                            }
+                        }
                     }
 
-                    // Digital Time (Flush with right edge)
+                    // Digital Time (Slides left on hover to make room for actions)
                     Row {
                         id: cityTimeRow
-                        anchors.right: removeBtn.visible ? removeBtn.left : parent.right
-                        anchors.rightMargin: removeBtn.visible ? 2 : 0
+                        anchors.right: parent.right
+                        anchors.rightMargin: cityPill.isHovered ? (cityActionRow.width + Theme.spacingS) : 0
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 3
+
+                        Behavior on anchors.rightMargin {
+                            enabled: Theme.animationsEnabled
+                            NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
+                        }
 
                         NumericText {
                             id: cityHmText
@@ -985,16 +1024,20 @@ Item {
         }
     }
 
-    // Official DCommon DFab Bar anchored to bottom-right
-    ClockEditFabBar {
-        editMode: ClockService.worldClockEditMode
-        hasItems: ClockService.worldClocks.length > 0
-        createIcon: "add"
-        createText: ClockService.worldClockEditMode ? "Add City" : ""
-        createTooltip: "Add a world clock city"
-        editTooltip: "Edit or remove cities"
-        doneTooltip: "Finish editing world clocks"
-        onCreateClicked: ClockService.citySheetOpen = true
-        onToggleEditClicked: ClockService.worldClockEditMode = !ClockService.worldClockEditMode
+
+
+    DButton {
+        id: addCityFab
+        visible: !ClockService.citySheetOpen
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.margins: Theme.spacingM
+        z: 50
+        text: "Add City"
+        iconName: "add_location_alt"
+        buttonHeight: 48
+        backgroundColor: Theme.primary
+        textColor: Theme.onPrimary || "#ffffff"
+        onClicked: ClockService.citySheetOpen = true
     }
 }

@@ -41,6 +41,7 @@ Singleton {
     property bool reminderTimePickerOpen: false
     property int reminderTimePickerHour: 9
     property int reminderTimePickerMinute: 0
+    property var activeAlert: null
     property bool reminderEditMode: false
 
     // Vacation Mode state
@@ -2109,7 +2110,31 @@ Singleton {
             snoozeMin: snoozeMin || 5,
             volume: typeof volumePct === "number" ? volumePct : 100
         };
+        root.activeAlert = alertObj;
         _playAlertNotification(alertObj);
+    }
+
+    function dismissActiveAlert() {
+        stopSound();
+        const a = root.activeAlert;
+        if (a && a.type === "timer" && typeof a.timerId === "number" && a.timerId >= 0) {
+            for (let i = 0; i < timers.length; i++) {
+                if (timers[i] && timers[i].id === a.timerId) {
+                    resetTimer(i);
+                    break;
+                }
+            }
+        }
+        root.activeAlert = null;
+    }
+
+    function snoozeActiveAlert() {
+        stopSound();
+        const a = root.activeAlert;
+        if (a && a.type === "alarm" && typeof a.alarmIndex === "number" && a.alarmIndex >= 0) {
+            snoozeAlarm(a.alarmIndex, a.snoozeMin || SettingsData.defaultSnoozeMin || 10);
+        }
+        root.activeAlert = null;
     }
 
     // Developer / Debug Trigger Helpers

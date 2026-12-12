@@ -10,6 +10,68 @@ Singleton {
     id: root
 
     property var fileList: []
+    property var gphotosStatus: ({ signedIn: false, email: "", name: "", itemCount: 0, albumCount: 0, lastSync: 0, error: "" })
+    property bool gphotosBusy: false
+    property string _gphotosAction: ""
+
+    Process {
+        id: gphotosProc
+        stdout: SplitParser {
+            splitMarker: ""
+            onRead: data => {
+                try {
+                    const st = JSON.parse(data);
+                    root.gphotosStatus = st;
+                    if ((root._gphotosAction === "sync" || root._gphotosAction === "pick" || root._gphotosAction === "logout") && !st.error) {
+                        if (typeof root.loadGallery === "function") root.loadGallery();
+                    }
+                } catch (e) {}
+            }
+        }
+        onExited: {
+            root.gphotosBusy = false;
+            root._gphotosAction = "";
+        }
+    }
+
+    function refreshGPhotosStatus() {
+        if (gphotosProc.running) return;
+        _gphotosAction = "status";
+        gphotosProc.command = [dviewBin, "-gphotos-status"];
+        gphotosProc.running = true;
+    }
+
+    function signInGPhotos(clientId, clientSecret) {
+        if (gphotosProc.running) return;
+        gphotosBusy = true;
+        _gphotosAction = "auth";
+        gphotosProc.command = [dviewBin, "-gphotos-auth", "-gphotos-client-id", clientId, "-gphotos-client-secret", clientSecret];
+        gphotosProc.running = true;
+    }
+
+    function syncGPhotosLibrary() {
+        if (gphotosProc.running) return;
+        gphotosBusy = true;
+        _gphotosAction = "sync";
+        gphotosProc.command = [dviewBin, "-gphotos-sync"];
+        gphotosProc.running = true;
+    }
+
+    function pickGPhotos() {
+        if (gphotosProc.running) return;
+        gphotosBusy = true;
+        _gphotosAction = "pick";
+        gphotosProc.command = [dviewBin, "-gphotos-pick"];
+        gphotosProc.running = true;
+    }
+
+    function signOutGPhotos() {
+        if (gphotosProc.running) return;
+        gphotosBusy = true;
+        _gphotosAction = "logout";
+        gphotosProc.command = [dviewBin, "-gphotos-logout"];
+        gphotosProc.running = true;
+    }
     property int currentIndex: 0
     readonly property string currentFilePath: fileList.length > 0 && currentIndex >= 0 && currentIndex < fileList.length ? fileList[currentIndex] : ""
     readonly property string currentFileName: {

@@ -10,11 +10,11 @@ Rectangle {
     id: root
 
     implicitHeight: Style.buttonHeightM
-    implicitWidth: contentRow.implicitWidth + Style.spacingL
-    radius: height / 2
-    color: Theme.foregroundColor(Theme.surfaceContainerHigh, true)
-    border.color: Theme.withAlpha(Theme.outlineVariant, 0.28)
-    border.width: Style.outlineWidth
+    implicitWidth: contentRow.implicitWidth + Style.spacingM * 2
+    radius: Style.cornerRadiusXL
+    color: Theme.withAlpha(Theme.surfaceContainerHigh, 0.72)
+    border.color: Style.withAlpha(Style.primary, 0.22)
+    border.width: 1
 
     ElevationShadow {
         anchors.fill: parent
@@ -24,65 +24,10 @@ Rectangle {
         level: Style.elevationLevel2
     }
 
-    component ConnectedActionBtn: DActionButton {
-        property int segIndex: 0
-        property int segCount: 3
-        property bool segActive: false
-        readonly property real pillR: height / 2
-        readonly property real leftR: M3E.leftRadius(segIndex, segCount, pillR, pressed, hovered, segActive, M3E.pressRadiusS)
-        readonly property real rightR: M3E.rightRadius(segIndex, segCount, pillR, pressed, hovered, segActive, M3E.pressRadiusS)
-
-        buttonSize: Style.buttonHeightS
-        iconSize: Style.iconSizeMedium
-        topLeftRadius: leftR
-        bottomLeftRadius: leftR
-        topRightRadius: rightR
-        bottomRightRadius: rightR
-        backgroundColor: segActive ? Theme.secondaryContainer : (hovered ? Theme.foregroundColor(Theme.surfaceContainerHighest, true) : "transparent")
-        iconColor: segActive ? Theme.primary : Theme.surfaceText
-
-        Behavior on topLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
-        Behavior on bottomLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
-        Behavior on topRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
-        Behavior on bottomRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
-    }
-
     RowLayout {
         id: contentRow
         anchors.centerIn: parent
         spacing: M3E.groupGap
-
-        // Open Video Action
-        ConnectedActionBtn {
-            segIndex: 0
-            segCount: 3
-            iconName: "folder_open"
-            tooltipText: "Open Video (O)"
-            tooltipSide: "bottom"
-            onClicked: VideoService.openFileDialog()
-        }
-
-        // Media Details / Inspector Toggle
-        ConnectedActionBtn {
-            segIndex: 1
-            segCount: 3
-            segActive: VideoService.inspectorOpen
-            iconName: "info"
-            iconFilled: VideoService.inspectorOpen
-            tooltipText: "Media Details (I)"
-            tooltipSide: "bottom"
-            onClicked: VideoService.toggleInspector()
-        }
-
-        // Lock UI Action
-        ConnectedActionBtn {
-            segIndex: 2
-            segCount: 3
-            iconName: "lock_open"
-            tooltipText: "Lock UI / Clean View (K)"
-            tooltipSide: "bottom"
-            onClicked: VideoService.toggleLockUI()
-        }
 
         // Counter badge e.g. "2 / 5" if playlist has multiple files - Click opens Playlist Drawer
         Rectangle {
@@ -95,7 +40,6 @@ Rectangle {
             border.color: counterMouse.containsMouse || VideoService.playlistDrawerOpen ? Theme.primary : Theme.withAlpha(Theme.outlineVariant, 0.2)
             border.width: Style.outlineWidth
             Layout.alignment: Qt.AlignVCenter
-            Layout.leftMargin: Style.spacingXS
 
             Behavior on color {
                 DColorAnim { duration: Theme.shortDuration }
@@ -125,8 +69,12 @@ Rectangle {
                 id: counterMouse
                 anchors.fill: parent
                 hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: VideoService.playlistDrawerOpen = !VideoService.playlistDrawerOpen
+                cursorShape: VideoService.uiLocked ? Qt.ArrowCursor : Qt.PointingHandCursor
+                onClicked: {
+                    if (!VideoService.uiLocked) {
+                        VideoService.playlistDrawerOpen = !VideoService.playlistDrawerOpen;
+                    }
+                }
             }
         }
     }

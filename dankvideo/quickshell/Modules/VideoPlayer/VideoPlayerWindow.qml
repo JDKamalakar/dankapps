@@ -1,4 +1,7 @@
 import QtQuick
+import QtCore
+import QtQuick.Controls
+import QtQuick.Layouts
 import Quickshell
 import qs.Common
 import qs.Services
@@ -14,18 +17,57 @@ FloatingWindow {
     minimumSize: Qt.size(480, 360)
     implicitWidth: 1050
     implicitHeight: 700
-    color: Theme.windowSurface
+    color: (!VideoService.galleryMode && (VideoService.uiLocked || !window.showOverlays)) ? "#000000" : Theme.windowSurface
+    Behavior on color { enabled: Theme.animationsEnabled; ColorAnimation { duration: 250 } }
     surfaceFormat.opaque: false
     visible: true
 
     property bool showOverlays: true
+    onShowOverlaysChanged: rootContent.forceActiveFocus()
+
+    Connections {
+        target: VideoService
+        function onGalleryModeChanged() {
+            if (!VideoService.galleryMode) {
+                window.showOverlays = true;
+                if (typeof hideTimer !== "undefined") hideTimer.restart();
+            }
+        }
+        function onIsFullscreenChanged() {
+            if (VideoService.isFullscreen) window.showFullScreen();
+            else window.showNormal();
+        }
+        function onCurrentFilePathChanged() {
+            if (!VideoService.galleryMode && VideoService.currentFilePath !== "") {
+                window.showOverlays = true;
+                if (typeof hideTimer !== "undefined") hideTimer.restart();
+            }
+        }
+    }
+    property string inAppToastText: ""
+    property bool inAppToastVisible: false
+
+    function showInAppToast(msg) {
+        inAppToastText = msg;
+        inAppToastVisible = true;
+        inAppToastTimer.restart();
+    }
+
+    Timer {
+        id: inAppToastTimer
+        interval: 1200
+        repeat: false
+        onTriggered: window.inAppToastVisible = false
+    }
 
     Timer {
         id: hideOverlaysTimer
-        interval: 1500
+        interval: (bottomBar.anyMenuOpen || VideoService.playlistDrawerOpen) ? 10000 : 1500
         repeat: false
         onTriggered: {
             if (!headerHover.hovered && !bottomHover.hovered && !pillHover.hovered && !VideoService.inspectorOpen && VideoService.isPlaying) {
+                bottomBar.closeAllMenus();
+                VideoService.playlistDrawerOpen = false;
                 window.showOverlays = false;
             }
         }
@@ -37,10 +79,56 @@ FloatingWindow {
         focus: true
 
         Keys.onPressed: event => {
+            if (!VideoService.galleryMode && (event.key === Qt.Key_Less || event.key === Qt.Key_Greater || ((event.modifiers & Qt.ShiftModifier) && (event.key === Qt.Key_Comma || event.key === Qt.Key_Period)))) {
+                const speeds = [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0];
+                let idx = speeds.indexOf(VideoService.playbackRate);
+                if (idx < 0) idx = 3;
+                const dec = (event.key === Qt.Key_Less || event.key === Qt.Key_Comma);
+                const nextIdx = Math.max(0, Math.min(speeds.length - 1, idx + (dec ? -1 : 1)));
+                VideoService.playbackRate = speeds[nextIdx];
+                if (!VideoService.uiLocked) showInAppToast("Speed: " + speeds[nextIdx] + "x");
+                event.accepted = true;
+                return;
+            }
             switch (event.key) {
             // Playback & Seeking
             case Qt.Key_Space:
                 VideoService.togglePlay();
+                event.accepted = true;
+                break;
+            case Qt.Key_C:
+                if (!VideoService.galleryMode) {
+                    const tracks = VideoService.subtitleTracks || [];
+                    const cur = VideoService.activeSubtitleTrack;
+                    const next = cur + 1 >= tracks.length ? -1 : cur + 1;
+                    VideoService.requestSubtitleTrack(next);
+                    const lbl = next < 0 ? "Off" : (tracks[next] ? tracks[next].label : ("Track " + (next + 1)));
+                    showInAppToast("Subtitles: " + lbl);
+                    event.accepted = true;
+                }
+                break;
+            case Qt.Key_X:
+                if (!VideoService.galleryMode) {
+                    const tracks = VideoService.audioTracks || [];
+                    if (tracks.length > 0) {
+                        const next = (VideoService.activeAudioTrack + 1) % tracks.length;
+                        VideoService.requestAudioTrack(next);
+                        showInAppToast("Audio: " + (tracks[next] ? tracks[next].label : ("Track " + (next + 1))));
+                    } else {
+                        showInAppToast("Audio: Default");
+                    }
+                    event.accepted = true;
+                }
+                break;
+            case Qt.Key_Z:
+                if (!VideoService.galleryMode) {
+                    VideoService.playlistLoopMode = VideoService.playlistLoopMode === 0 ? 2 : 0;
+                    showInAppToast("Loop: " + (VideoService.playlistLoopMode !== 0 ? "On" : "Off"));
+                    event.accepted = true;
+                }
+                break;
+            case Qt.Key_F:
+                VideoService.isFullscreen = !VideoService.isFullscreen;
                 event.accepted = true;
                 break;
             case Qt.Key_Left:
@@ -106,6 +194,7 @@ FloatingWindow {
                 event.accepted = true;
                 break;
             case Qt.Key_K:
+            case Qt.Key_L:
             case Qt.Key_Tab:
                 VideoService.toggleLockUI();
                 event.accepted = true;
@@ -167,13 +256,28 @@ FloatingWindow {
             id: windowFrame
             anchors.fill: parent
             radius: window.maximized ? 0 : Theme.windowRadius
-            color: Theme.windowSurface
+            color: (!VideoService.galleryMode && (VideoService.uiLocked || !window.showOverlays)) ? "#000000" : Theme.windowSurface
+    Behavior on color { enabled: Theme.animationsEnabled; ColorAnimation { duration: 250 } }
             border.color: Theme.withAlpha(Theme.outlineVariant, 0.4)
             border.width: window.maximized ? 0 : 1
             clip: !window.maximized
 
             // Main Video Canvas
             VideoCanvas {
+                id: videoCanvas
+                MouseArea {
+                    anchors.fill: parent
+                    visible: !VideoService.galleryMode && !VideoService.uiLocked
+                    acceptedButtons: Qt.RightButton
+                    onClicked: mouse => {
+                        if (mouse.button === Qt.RightButton) {
+                            VideoService.isPlaying = false;
+                            playerContextMenu.x = Math.min(mouse.x, parent.width - playerContextMenu.width - 12);
+                            playerContextMenu.y = Math.min(mouse.y, parent.height - playerContextMenu.height - 12);
+                            playerContextMenu.open();
+                        }
+                    }
+                }
                 anchors.fill: parent
                 visible: !VideoService.galleryMode
             }
@@ -204,9 +308,14 @@ FloatingWindow {
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                opacity: !VideoService.galleryMode && !VideoService.uiLocked && (window.showOverlays || VideoService.inspectorOpen) ? 1.0 : 0.0
+                opacity: !VideoService.galleryMode && !VideoService.uiLocked && !VideoService.playlistDrawerOpen && (window.showOverlays || VideoService.inspectorOpen) ? 1.0 : 0.0
                 visible: opacity > 0
                 z: 40
+
+                transform: Translate {
+                    y: (!VideoService.galleryMode && !VideoService.uiLocked && (window.showOverlays || VideoService.inspectorOpen)) ? 0 : -headerBar.height
+                    Behavior on y { DAnim { duration: 480; easing.bezierCurve: Style.expressiveCurves.standard } }
+                }
 
                 HoverHandler {
                     id: headerHover
@@ -214,22 +323,35 @@ FloatingWindow {
 
                 Behavior on opacity {
                     DAnim {
-                        duration: Style.shortDuration
+                        duration: 280
                         easing.bezierCurve: Style.expressiveCurves.standard
                     }
                 }
             }
 
-            // Floating Quick Actions Pill (Top-Right)
+            // Floating Playlist Pill (Top-Right below header, or top-right in locked mode)
             FloatingActionsPill {
                 id: floatingPill
-                anchors.top: headerBar.bottom
-                anchors.topMargin: 12
+                anchors.top: parent.top
+                anchors.topMargin: (VideoService.uiLocked || VideoService.playlistDrawerOpen) ? 16 : (headerBar.height + 12)
                 anchors.right: parent.right
                 anchors.rightMargin: 16
-                opacity: !VideoService.galleryMode && !VideoService.uiLocked && window.showOverlays && VideoService.currentFilePath !== "" && !VideoService.inspectorOpen ? 1.0 : 0.0
-                visible: opacity > 0
+                readonly property bool shouldShow: !VideoService.galleryMode && VideoService.currentFilePath !== "" && !VideoService.inspectorOpen && !VideoService.playlistDrawerOpen && VideoService.fileList.length > 1 && (VideoService.uiLocked || window.showOverlays)
+                opacity: shouldShow ? (VideoService.uiLocked ? (pillHover.hovered ? 1.0 : 0.10) : 1.0) : 0.0
+                visible: opacity > 0.01
                 z: 40
+
+                Behavior on anchors.topMargin {
+                    DAnim {
+                        duration: Style.shortDuration
+                        easing.bezierCurve: Style.expressiveCurves.standard
+                    }
+                }
+
+                transform: Translate {
+                    y: bottomBar.opacity > 0.01 ? 0 : (bottomBar.height + 32)
+                    Behavior on y { DAnim { duration: 480; easing.bezierCurve: Style.expressiveCurves.standard } }
+                }
 
                 HoverHandler {
                     id: pillHover
@@ -237,13 +359,44 @@ FloatingWindow {
 
                 Behavior on opacity {
                     DAnim {
-                        duration: Style.shortDuration
+                        duration: 280
                         easing.bezierCurve: Style.expressiveCurves.standard
                     }
                 }
             }
 
             // Bottom Tool Bar
+            // Subtitle Overlay (stays above bottomBar when controls are visible)
+            Rectangle {
+                id: subtitleOverlay
+                visible: !VideoService.galleryMode && VideoService.activeSubtitleTrack >= 0 && videoCanvas.subtitleText !== ""
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: bottomBar.opacity > 0.01 ? (bottomBar.height + 36) : 36
+                width: Math.min(parent.width - 80, subText.implicitWidth + 28)
+                height: subText.implicitHeight + 14
+                radius: SettingsData.subtitleCornerRadius
+                color: SettingsData.subtitleShowContainer ? Qt.alpha(SettingsData.subtitleContainerColor, SettingsData.subtitleContainerOpacity / 100.0) : "transparent"
+                z: 10
+
+                Behavior on anchors.bottomMargin {
+                    enabled: Theme.animationsEnabled
+                    NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+                }
+
+                StyledText {
+                    id: subText
+                    anchors.centerIn: parent
+                    width: Math.min(parent.parent.width - 108, implicitWidth)
+                    text: videoCanvas.subtitleText
+                    font.pixelSize: SettingsData.subtitleFontSize
+                    font.weight: Font.Medium
+                    color: SettingsData.subtitleTextColor
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                }
+            }
+
             VideoBottomBar {
                 id: bottomBar
                 anchors.bottom: parent.bottom
@@ -253,8 +406,42 @@ FloatingWindow {
                 visible: opacity > 0
                 z: 40
 
+                transform: Translate {
+                    y: bottomBar.opacity > 0.01 ? 0 : (bottomBar.height + 32)
+                    Behavior on y { DAnim { duration: 480; easing.bezierCurve: Style.expressiveCurves.standard } }
+                }
+
                 HoverHandler {
                     id: bottomHover
+                }
+
+                Behavior on opacity {
+                    DAnim {
+                        duration: 280
+                        easing.bezierCurve: Style.expressiveCurves.standard
+                    }
+                }
+            }
+
+            // Top-Left Locked Mode Pill (custom segmented group: current speed, locked)
+            Rectangle {
+                id: lockedStatusPill
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.topMargin: 16
+                anchors.leftMargin: 16
+                z: 90
+                visible: opacity > 0.01
+                opacity: (VideoService.uiLocked && !VideoService.galleryMode) ? (lockedPillHover.hovered ? 1.0 : 0.10) : 0.0
+                implicitWidth: lockedPillRow.implicitWidth + 8
+                implicitHeight: Style.buttonHeightXS + 8
+                radius: height / 2
+                color: Theme.withAlpha(Theme.surfaceContainerHigh, 0.72)
+                border.color: Theme.withAlpha(Theme.outlineVariant, 0.3)
+                border.width: Style.outlineWidth
+
+                HoverHandler {
+                    id: lockedPillHover
                 }
 
                 Behavior on opacity {
@@ -263,89 +450,179 @@ FloatingWindow {
                         easing.bezierCurve: Style.expressiveCurves.standard
                     }
                 }
-            }
 
-            // Floating Lock Badge (shown only when UI is locked and hovered nearby)
-            Item {
-                id: lockBadgeArea
-                anchors.top: parent.top
-                anchors.right: parent.right
-                width: 76
-                height: 76
-                z: 90
-                visible: VideoService.uiLocked
-
-                Rectangle {
-                    id: floatingLockBadge
+                Row {
+                    id: lockedPillRow
                     anchors.centerIn: parent
-                    width: Style.buttonHeightS
-                    height: Style.buttonHeightS
-                    radius: height / 2
-                    color: lockBadgeMouse.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh
-                    opacity: lockBadgeMouse.containsMouse ? 0.95 : 0.0
-                    border.color: Theme.withAlpha(Theme.outlineVariant, 0.3)
-                    border.width: Style.outlineWidth
+                    spacing: 4
+                    readonly property real outerR: Style.buttonHeightXS / 2
+                    readonly property real innerR: 6
 
-                    Behavior on opacity {
-                        DAnim {
-                            duration: Style.shortDuration
-                            easing.bezierCurve: Style.expressiveCurves.standard
+                    // First segment: Current speed
+                    Rectangle {
+                        id: lockedSpeedSeg
+                        implicitWidth: 72
+                        implicitHeight: Style.buttonHeightXS
+                        topLeftRadius: lockedPillRow.outerR
+                        bottomLeftRadius: lockedPillRow.outerR
+                        topRightRadius: lockedSpeedMouse.containsMouse ? lockedPillRow.outerR : lockedPillRow.innerR
+                        bottomRightRadius: lockedSpeedMouse.containsMouse ? lockedPillRow.outerR : lockedPillRow.innerR
+                        color: lockedSpeedMouse.containsMouse ? Theme.withAlpha(Theme.primary, 0.22) : Theme.withAlpha(Theme.surfaceContainerHighest, 0.72)
+                        border.width: 1
+                        border.color: lockedSpeedMouse.containsMouse ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
+
+                        Behavior on topRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                        Behavior on bottomRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                        Behavior on color { DColorAnim { duration: Style.shortDuration } }
+                        Behavior on border.color { DColorAnim { duration: Style.shortDuration } }
+
+                        Row {
+                            id: lockedSpeedRow
+                            anchors.centerIn: parent
+                            spacing: 6
+                            DIcon {
+                                anchors.verticalCenter: parent.verticalCenter
+                                name: "speed"
+                                size: 15
+                                color: lockedSpeedMouse.containsMouse ? Theme.primary : Theme.surfaceText
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: VideoService.playbackRate + "x"
+                                color: lockedSpeedMouse.containsMouse ? Theme.primary : Theme.surfaceText
+                                font.pixelSize: 12
+                                font.weight: Font.Medium
+                            }
                         }
+
+                        MouseArea {
+                            id: lockedSpeedMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                VideoService.playbackRate = 1.0;
+                                showInAppToast("Speed: 1x");
+                            }
+                        }
+                        DTooltipHost { target: lockedSpeedSeg; hoverArea: lockedSpeedMouse; text: "Reset Speed to 1x"; side: "bottom" }
                     }
 
-                    DIcon {
-                        anchors.centerIn: parent
-                        name: "lock_open"
-                        size: Style.iconSizeMedium
-                        color: Theme.primary
-                    }
-                }
+                    // Last segment: Locked / Unlock
+                    Rectangle {
+                        id: lockedUnlockSeg
+                        implicitWidth: lockedUnlockRow.implicitWidth + 16
+                        implicitHeight: Style.buttonHeightXS
+                        topLeftRadius: lockedUnlockMouse.containsMouse ? lockedPillRow.outerR : lockedPillRow.innerR
+                        bottomLeftRadius: lockedUnlockMouse.containsMouse ? lockedPillRow.outerR : lockedPillRow.innerR
+                        topRightRadius: lockedPillRow.outerR
+                        bottomRightRadius: lockedPillRow.outerR
+                        color: Theme.withAlpha(Theme.primary, lockedUnlockMouse.containsMouse ? 0.28 : 0.16)
+                        border.width: 1
+                        border.color: lockedUnlockMouse.containsMouse ? Theme.primary : Theme.withAlpha(Theme.primary, 0.6)
 
-                MouseArea {
-                    id: lockBadgeMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        VideoService.toggleLockUI();
-                        window.showOverlays = true;
-                        hideOverlaysTimer.restart();
+                        Behavior on topLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                        Behavior on bottomLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                        Behavior on color { DColorAnim { duration: Style.shortDuration } }
+                        Behavior on border.color { DColorAnim { duration: Style.shortDuration } }
+
+                        Row {
+                            id: lockedUnlockRow
+                            anchors.centerIn: parent
+                            spacing: 6
+                            DIcon {
+                                anchors.verticalCenter: parent.verticalCenter
+                                name: "lock"
+                                filled: true
+                                size: 15
+                                color: Theme.primary
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "Locked"
+                                color: Theme.primary
+                                font.pixelSize: 12
+                                font.weight: Font.Medium
+                            }
+                        }
+
+                        MouseArea {
+                            id: lockedUnlockMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                VideoService.toggleLockUI();
+                                window.showOverlays = true;
+                                hideOverlaysTimer.restart();
+                            }
+                        }
+                        DTooltipHost { target: lockedUnlockSeg; hoverArea: lockedUnlockMouse; text: "Unlock Controls (L)"; side: "bottom" }
                     }
                 }
             }
 
-            // Media Inspector Drawer
+            // Floating Media Inspector
             MediaInspector {
                 id: inspector
-                anchors.top: headerBar.bottom
-                anchors.bottom: parent.bottom
+                anchors.top: parent.top
+                anchors.topMargin: Style.spacingM
                 anchors.right: parent.right
-                anchors.rightMargin: VideoService.inspectorOpen ? 0 : -width
-                visible: anchors.rightMargin > -width || VideoService.inspectorOpen
-                z: 50
+                anchors.rightMargin: Style.spacingM
+                width: Math.min(440, parent.width - 32)
+                height: parent.height - (Style.spacingM * 2)
+                property real openProgress: VideoService.inspectorOpen ? 1.0 : 0.0
+                visible: openProgress > 0
+                opacity: openProgress
+                z: 95
 
-                Behavior on anchors.rightMargin {
-                    DAnim {
-                        duration: Style.shortDuration
-                        easing.bezierCurve: Style.expressiveCurves.standard
+                transform: Translate {
+                    x: (1.0 - inspector.openProgress) * (inspector.width + 32)
+                }
+
+                Behavior on openProgress {
+                    NumberAnimation {
+                        duration: 250
+                        easing.type: Easing.OutCubic
                     }
                 }
             }
 
-            // Playlist Drawer (Side drawer)
+            // Floating Playlist Panel
+            MouseArea {
+                anchors.fill: parent
+                z: 44
+                visible: VideoService.playlistDrawerOpen
+                onPressed: mouse => {
+                    if (mouse.x < playlistDrawer.x || mouse.y < playlistDrawer.y || mouse.y > playlistDrawer.y + playlistDrawer.height) {
+                        VideoService.playlistDrawerOpen = false;
+                    } else {
+                        mouse.accepted = false;
+                    }
+                }
+            }
+
             PlaylistDrawer {
                 id: playlistDrawer
-                anchors.top: headerBar.bottom
-                anchors.bottom: parent.bottom
+                anchors.top: parent.top
+                anchors.topMargin: Style.spacingM
                 anchors.right: parent.right
-                anchors.rightMargin: VideoService.playlistDrawerOpen ? 0 : -width
-                visible: anchors.rightMargin > -width || VideoService.playlistDrawerOpen
-                z: 51
+                anchors.rightMargin: Style.spacingM
+                width: Math.min(440, parent.width - 32)
+                height: parent.height - (Style.spacingM * 2)
+                property real openProgress: VideoService.playlistDrawerOpen ? 1.0 : 0.0
+                visible: openProgress > 0
+                opacity: openProgress
+                z: 95
 
-                Behavior on anchors.rightMargin {
-                    DAnim {
-                        duration: Style.shortDuration
-                        easing.bezierCurve: Style.expressiveCurves.standard
+                transform: Translate {
+                    x: (1.0 - playlistDrawer.openProgress) * (playlistDrawer.width + 32)
+                }
+
+                Behavior on openProgress {
+                    NumberAnimation {
+                        duration: 250
+                        easing.type: Easing.OutCubic
                     }
                 }
             }
@@ -353,6 +630,160 @@ FloatingWindow {
             // Folder Play Prompt Modal
             FolderPlayPrompt {
                 id: folderPlayPrompt
+            }
+        }
+    }
+
+    Rectangle {
+        id: inAppToastPill
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: parent.top
+        anchors.topMargin: 64
+        z: 200
+        visible: opacity > 0.01
+        opacity: window.inAppToastVisible ? 1.0 : 0.0
+        scale: window.inAppToastVisible ? 1.0 : 0.94
+        implicitWidth: toastRow.implicitWidth + 24
+        implicitHeight: 36
+        radius: 18
+        color: Theme.withAlpha(Theme.surfaceContainerHighest, 0.92)
+        border.width: 1
+        border.color: Theme.outlineMedium ?? Theme.outlineVariant
+
+        Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+
+        Row {
+            id: toastRow
+            anchors.centerIn: parent
+            spacing: 8
+            DIcon {
+                anchors.verticalCenter: parent.verticalCenter
+                name: "speed"
+                size: 16
+                color: Theme.primary
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: window.inAppToastText
+                color: Theme.surfaceText
+                font.pixelSize: 13
+                font.weight: Font.Medium
+            }
+        }
+    }
+
+    Popup {
+        id: playerContextMenu
+        modal: false
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        padding: 12
+        width: 240
+        background: Rectangle {
+            radius: Theme.cornerRadiusXL
+            color: Theme.withAlpha(Theme.surfaceContainerHigh, 0.94)
+            border.width: 1
+            border.color: Theme.withAlpha(Theme.outlineVariant, 0.45)
+        }
+        contentItem: ColumnLayout {
+            spacing: 4
+            Repeater {
+                model: [
+                    { label: "Use as Video Thumbnail", icon: "image", action: "video_thumb" },
+                    { label: "Set As Playlist Thumbnail", icon: "playlist_play", action: "playlist_thumb" },
+                    { label: "Export Frame", icon: "download", action: "export_frame" }
+                ]
+                delegate: Rectangle {
+                    required property var modelData
+                    required property int index
+                    Layout.fillWidth: true
+                    implicitHeight: 38
+                    radius: Theme.cornerRadiusL
+                    color: pMenuM.containsMouse ? Theme.withAlpha(Theme.surfaceContainerHighest, 0.65) : Theme.withAlpha(Theme.surfaceContainerHigh, 0.35)
+                    border.width: 1
+                    border.color: pMenuM.containsMouse ? Theme.primary : Theme.withAlpha(Theme.outlineVariant, 0.20)
+                    RowLayout {
+                        anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; spacing: 10
+                        DIcon { name: modelData.icon; size: 18; color: Theme.primary }
+                        StyledText { text: modelData.label; font.pixelSize: Theme.fontSizeSmall; font.weight: Font.Medium; color: Theme.surfaceText; Layout.fillWidth: true }
+                    }
+                    MouseArea {
+                        id: pMenuM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            const act = modelData.action;
+                            playerContextMenu.close();
+                            if (act === "video_thumb") {
+                                videoCanvas.grabFrame(res => {
+                                    if (res && VideoService.currentFilePath) {
+                                        const outPath = "/tmp/dankvideo_thumb_" + Date.now() + ".png";
+                                        res.saveToFile(outPath);
+                                        showInAppToast("Video thumbnail updated");
+                                    }
+                                });
+                            } else if (act === "playlist_thumb") {
+                                setPlaylistThumbPopup.open();
+                            } else if (act === "export_frame") {
+                                videoCanvas.grabFrame(res => {
+                                    if (res) {
+                                        const outPath = (StandardPaths.writableLocation(StandardPaths.PicturesLocation) || "/tmp") + "/frame_" + Date.now() + ".png";
+                                        res.saveToFile(outPath);
+                                        showInAppToast("Frame exported to " + outPath);
+                                    }
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Popup {
+        id: setPlaylistThumbPopup
+        modal: true
+        focus: true
+        anchors.centerIn: Overlay.overlay
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        padding: 20
+        width: 400
+        background: Rectangle { radius: Theme.cornerRadiusXL; color: Theme.withAlpha(Theme.surfaceContainerHigh, 0.92); border.width: 1; border.color: Theme.withAlpha(Theme.outlineVariant, 0.4) }
+        contentItem: ColumnLayout {
+            spacing: 12
+            RowLayout {
+                Layout.fillWidth: true; spacing: 10
+                DIcon { name: "playlist_play"; size: 22; color: Theme.primary }
+                StyledText { Layout.fillWidth: true; text: "Set As Playlist Thumbnail"; font.pixelSize: Theme.fontSizeLarge; font.weight: Font.DemiBold; color: Theme.surfaceText }
+            }
+            ListView {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(240, count * 48)
+                clip: true; spacing: 4
+                model: Object.keys(VideoService.customPlaylists).filter(k => (VideoService.customPlaylists[k] || []).indexOf(VideoService.currentFilePath) !== -1)
+                delegate: Rectangle {
+                    required property string modelData
+                    width: ListView.view.width; height: 44; radius: Theme.cornerRadiusL
+                    color: plThM.containsMouse ? Theme.withAlpha(Theme.primary, 0.18) : Theme.withAlpha(Theme.surfaceContainerHighest, 0.55)
+                    border.width: 1; border.color: plThM.containsMouse ? Theme.primary : Theme.withAlpha(Theme.outlineVariant, 0.25)
+                    RowLayout {
+                        anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; spacing: 10
+                        DIcon { name: "playlist_play"; size: 18; color: Theme.primary }
+                        StyledText { Layout.fillWidth: true; text: modelData; font.pixelSize: Theme.fontSizeSmall; font.weight: Font.Medium; color: Theme.surfaceText }
+                    }
+                    MouseArea {
+                        id: plThM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            videoCanvas.grabFrame(res => {
+                                if (res) {
+                                    const outPath = "/tmp/dankvideo_plthumb_" + Date.now() + ".png";
+                                    res.saveToFile(outPath);
+                                    showInAppToast("Playlist thumbnail set for " + modelData);
+                                }
+                            });
+                            setPlaylistThumbPopup.close();
+                        }
+                    }
+                }
             }
         }
     }
@@ -374,6 +805,19 @@ FloatingWindow {
     }
 
     FileBrowserModal {
+        id: openSubtitleModal
+        browserTitle: "Select Subtitle"
+        browserIcon: "subtitles"
+        parentModal: window
+        fileExtensions: ["*.srt", "*.vtt", "*.ass", "*.ssa", "*.sub"]
+        revealPath: VideoService.currentFilePath || ""
+        onFileSelected: path => {
+            VideoService.loadExternalSubtitle(path);
+            close();
+        }
+    }
+
+    FileBrowserModal {
         id: addFolderModal
         folderMode: true
         browserTitle: "Add Video Folder"
@@ -385,11 +829,54 @@ FloatingWindow {
         }
     }
 
+    Shortcut {
+        sequence: "Escape"
+        enabled: !VideoService.galleryMode && (VideoService.uiLocked || VideoService.inspectorOpen || VideoService.playlistDrawerOpen || VideoService.isFullscreen)
+        onActivated: {
+            if (VideoService.uiLocked) {
+                VideoService.uiLocked = false;
+                window.showOverlays = true;
+                hideOverlaysTimer.restart();
+            } else if (VideoService.inspectorOpen) {
+                VideoService.inspectorOpen = false;
+            } else if (VideoService.playlistDrawerOpen) {
+                VideoService.playlistDrawerOpen = false;
+            } else if (VideoService.isFullscreen) {
+                windowControls.tryToggleMaximize();
+            }
+        }
+    }
+
+    Shortcut {
+        sequence: "Space"
+        enabled: !VideoService.galleryMode
+        onActivated: VideoService.togglePlay()
+    }
+
     Connections {
         target: VideoService
+        function onUiLockedChanged() {
+            rootContent.forceActiveFocus();
+        }
+        function onInspectorOpenChanged() {
+            rootContent.forceActiveFocus();
+        }
+        function onPlaylistDrawerOpenChanged() {
+            rootContent.forceActiveFocus();
+        }
+        function onIsPlayingChanged() {
+            rootContent.forceActiveFocus();
+        }
+        function onPlaybackRateChanged() {
+            rootContent.forceActiveFocus();
+        }
         function onOpenFileDialogRequested() {
             openVideoModal.revealPath = VideoService.currentFilePath || "";
             openVideoModal.open();
+        }
+        function onOpenSubtitleDialogRequested() {
+            openSubtitleModal.revealPath = VideoService.currentFilePath || "";
+            openSubtitleModal.open();
         }
         function onOpenAddFolderDialogRequested() {
             addFolderModal.open();

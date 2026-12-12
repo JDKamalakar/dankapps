@@ -210,16 +210,18 @@ FloatingWindow {
 
                     SettingsSliderRow {
                         iconName: "photo_size_select_large"
-                        text: "Photo size"
-                        description: {
+                        text: "Thumbnail size"
+                        trailingBadge: {
                             const labels = ["Extra Small", "Small", "Medium", "Large", "Extra Large"];
                             return labels[Math.max(0, Math.min(4, (ImageService.galleryZoomLevel || 3) - 1))];
                         }
-                        minimum: 1
-                        maximum: 5
-                        step: 1
-                        value: ImageService.galleryZoomLevel || 3
-                        onSliderValueChanged: v => ImageService.galleryZoomLevel = v
+                        showValuePill: false
+                        showStops: true
+                        minimum: 10
+                        maximum: 50
+                        step: 10
+                        value: (ImageService.galleryZoomLevel || 3) * 10
+                        onSliderValueChanged: v => ImageService.galleryZoomLevel = Math.round(v / 10)
                     }
                     }
                 }

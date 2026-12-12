@@ -8,6 +8,24 @@ import qs.DCommon.Widgets
 
 Rectangle {
     id: root
+    property alias speedMenuOpen: speedDropdown.menuOpen
+    readonly property bool anyMenuOpen: speedDropdown.menuOpen || audioDropdown.menuOpen || subtitleDropdown.menuOpen
+    function closeAllMenus() {
+        speedDropdown.menuOpen = false;
+        audioDropdown.menuOpen = false;
+        subtitleDropdown.menuOpen = false;
+    }
+
+    onVisibleChanged: {
+        if (!visible && speedDropdown.menuOpen) {
+            speedDropdown.menuOpen = false;
+        }
+    }
+
+    // Block clicks from passing through the video controls bar to VideoCanvas
+    MouseArea {
+        anchors.fill: parent
+    }
 
     // Density layout: adjust controls width to cover almost entire width of the screen, proportional to density
     readonly property real densityScale: Theme.densityLevel < 0 ? 0.85 : (Theme.densityLevel > 0 ? 1.15 : 1.0)
@@ -29,7 +47,7 @@ Rectangle {
         }
     }
 
-    height: Math.round(92 * densityScale)
+    height: Math.round(104 * densityScale)
     width: Math.max(380, controlsWidth)
     radius: Style.cornerRadiusXL
     color: Theme.foregroundColor(Theme.surfaceContainerHigh, true)
@@ -57,7 +75,7 @@ Rectangle {
         anchors.bottomMargin: root.basePadV
         anchors.leftMargin: root.basePadH
         anchors.rightMargin: root.basePadH
-        spacing: 4 + Theme.densityStepXS
+        spacing: 8 + Theme.densityStepXS
 
         // Scrubber / Seek Bar (M3WaveProgress without dot)
         RowLayout {
@@ -75,7 +93,12 @@ Rectangle {
             Item {
                 id: trackArea
                 Layout.fillWidth: true
-                height: 24
+                height: 36
+                readonly property bool showSlider: trackHover.hovered || seekSlider.pressed || seekSlider.visualFocus
+
+                HoverHandler {
+                    id: trackHover
+                }
 
                 M3WaveProgress {
                     id: waveProgress
@@ -83,34 +106,63 @@ Rectangle {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     height: 20
+                    opacity: trackArea.showSlider ? 0.0 : 1.0
+                    scale: trackArea.showSlider ? 0.94 : 1.0
+                    visible: opacity > 0.01
                     value: VideoService.duration > 0 ? Math.max(0, Math.min(1, VideoService.position / VideoService.duration)) : 0
                     isPlaying: VideoService.isPlaying
-                    lineWidth: seekMouse.containsMouse || seekMouse.drag.active ? 4.0 : 3.0
+                    lineWidth: 3.0
                     wavelength: 22
                     amp: 2.2
                     fillColor: Theme.primary
                     playheadColor: Theme.primary
                     trackColor: Theme.surfaceContainerHighest
                     actualProgressColor: Theme.withAlpha(Theme.primary, 0.40)
+
+                    Behavior on opacity {
+                        DAnim {
+                            duration: 280
+                            easing.bezierCurve: Style.expressiveCurves.standard
+                        }
+                    }
+                    Behavior on scale {
+                        DAnim {
+                            duration: 280
+                            easing.bezierCurve: Style.expressiveCurves.standard
+                        }
+                    }
                 }
 
-                MouseArea {
-                    id: seekMouse
+                DSlider {
+                    id: seekSlider
                     anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-
-                    function updateSeek(mouse) {
-                        if (trackArea.width > 0 && VideoService.duration > 0) {
-                            const ratio = Math.max(0, Math.min(1, mouse.x / trackArea.width));
-                            VideoService.position = ratio * VideoService.duration;
+                    enabled: trackArea.showSlider
+                    opacity: trackArea.showSlider ? 1.0 : 0.0
+                    scale: trackArea.showSlider ? 1.0 : 0.92
+                    visible: opacity > 0.01
+                    minimum: 0
+                    maximum: 1000
+                    value: VideoService.duration > 0 ? Math.round(Math.max(0, Math.min(1, VideoService.position / VideoService.duration)) * 1000) : 0
+                    size: "s"
+                    showValue: false
+                    fillColor: Theme.primary
+                    trackColor: Theme.surfaceContainerHighest
+                    onSliderValueChanged: newValue => {
+                        if (VideoService.duration > 0) {
+                            VideoService.position = (newValue / 1000) * VideoService.duration;
                         }
                     }
 
-                    onPressed: mouse => updateSeek(mouse)
-                    onPositionChanged: mouse => {
-                        if (pressed) {
-                            updateSeek(mouse);
+                    Behavior on opacity {
+                        DAnim {
+                            duration: 280
+                            easing.bezierCurve: Style.expressiveCurves.standard
+                        }
+                    }
+                    Behavior on scale {
+                        DAnim {
+                            duration: 280
+                            easing.bezierCurve: Style.expressiveCurves.standard
                         }
                     }
                 }
@@ -122,6 +174,15 @@ Rectangle {
                 font.pixelSize: Style.fontSizeSmall
                 font.weight: Font.Medium
                 color: Theme.surfaceVariantText
+            }
+
+            DIconButton {
+                iconName: VideoService.isFullscreen ? "fullscreen_exit" : "fullscreen"
+                variant: "standard"
+                size: "xs"
+                tooltipText: VideoService.isFullscreen ? "Exit Fullscreen (F)" : "Fullscreen (F)"
+                Layout.alignment: Qt.AlignVCenter
+                onClicked: VideoService.isFullscreen = !VideoService.isFullscreen
             }
         }
 
@@ -135,24 +196,29 @@ Rectangle {
                 id: volumeCluster
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                width: volumeHoverArea.containsMouse || volSlider.visualFocus ? 190 : Style.iconButtonSize
+                width: volumeHover.hovered || volSlider.visualFocus ? 190 : Style.buttonHeightS
                 height: Style.buttonHeightS
-                clip: false
+                clip: true
+
+                HoverHandler {
+                    id: volumeHover
+                }
 
                 Behavior on width {
                     DAnim {
-                        duration: Style.shortDuration
+                        duration: 280
                         easing.bezierCurve: Style.expressiveCurves.standard
                     }
                 }
 
                 Rectangle {
                     anchors.fill: parent
-                    radius: height / 2
-                    color: volumeHoverArea.containsMouse ? Theme.surfaceContainerHighest : "transparent"
-                    border.color: volumeHoverArea.containsMouse ? Theme.withAlpha(Theme.outlineVariant, 0.3) : "transparent"
+                    radius: (volumeHover.hovered || volSlider.visualFocus) ? height / 2 : (Theme.cornerRadiusS ?? 8)
+                    color: (volumeHover.hovered || volSlider.visualFocus) ? Theme.withAlpha(Theme.primary, 0.28) : Theme.withAlpha(Theme.surfaceContainerHighest, 0.45)
+                    border.color: volumeHover.hovered ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
                     border.width: 1
 
+                    Behavior on radius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
                     Behavior on color {
                         DColorAnim { duration: Theme.shortDuration }
                     }
@@ -162,9 +228,9 @@ Rectangle {
 
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: 4
-                        anchors.rightMargin: 8
-                        spacing: 6
+                        anchors.leftMargin: (volumeHover.hovered || volSlider.visualFocus) ? 4 : 2
+                        anchors.rightMargin: (volumeHover.hovered || volSlider.visualFocus) ? 8 : 2
+                        spacing: (volumeHover.hovered || volSlider.visualFocus) ? 6 : 0
 
                         DActionButton {
                             id: volIconBtn
@@ -191,6 +257,8 @@ Rectangle {
                             DSlider {
                                 id: volSlider
                                 anchors.fill: parent
+                                anchors.leftMargin: 6
+                                anchors.rightMargin: 8
                                 minimum: 0
                                 maximum: 100
                                 value: VideoService.isMuted ? 0 : Math.round(VideoService.volume * 100)
@@ -229,29 +297,48 @@ Rectangle {
             // Playback cluster (strictly centered)
             RowLayout {
                 anchors.centerIn: parent
-                spacing: Style.spacingS + Theme.densityStepXS
+                spacing: 4
+                readonly property real outerR: Style.buttonHeightS / 2
+                readonly property real innerR: Theme.cornerRadiusS ?? 8
 
-                // Step Back 10s
-                DActionButton {
-                    iconName: "replay_10"
-                    iconSize: Style.iconSizeMedium
-                    buttonSize: Style.buttonHeightS
-                    iconColor: Theme.surfaceText
-                    tooltipText: "Back 10s (Left)"
-                    tooltipSide: "top"
-                    onClicked: VideoService.seekRelative(-10000)
+                // Step Back 10s (First)
+                Rectangle {
+                    id: back10Btn
+                    implicitWidth: Style.buttonHeightS
+                    implicitHeight: Style.buttonHeightS
+                    topLeftRadius: parent.outerR; bottomLeftRadius: parent.outerR
+                    topRightRadius: (back10M.containsMouse || back10M.pressed) ? parent.outerR : parent.innerR
+                    bottomRightRadius: (back10M.containsMouse || back10M.pressed) ? parent.outerR : parent.innerR
+                    color: back10M.containsMouse ? Theme.withAlpha(Theme.primary, 0.22) : Theme.surfaceContainerHighest
+                    border.width: 1
+                    border.color: back10M.containsMouse ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
+                    scale: back10M.pressed ? 0.94 : (back10M.containsMouse ? 1.04 : 1.0)
+                    Behavior on topRightRadius { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                    Behavior on bottomRightRadius { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                    Behavior on color { ColorAnimation { duration: 150 } }
+                    Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                    DIcon { anchors.centerIn: parent; name: "replay_10"; size: Style.iconSizeMedium; color: back10M.containsMouse ? Theme.primary : Theme.surfaceText }
+                    MouseArea { id: back10M; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: VideoService.seekRelative(-10000) }
+                    DTooltipHost { target: back10Btn; hoverArea: back10M; text: "Back 10s (Left)"; side: "top" }
                 }
 
-                // Prev Video
-                DActionButton {
-                    iconName: "skip_previous"
-                    iconSize: Style.iconSize
-                    buttonSize: Style.buttonHeightS
-                    iconColor: Theme.surfaceText
-                    tooltipText: "Previous Video (PageUp)"
-                    tooltipSide: "top"
+                // Prev Video (Mid)
+                Rectangle {
+                    id: prevVidBtn
                     visible: VideoService.fileList.length > 1
-                    onClicked: VideoService.prevVideo()
+                    implicitWidth: Style.buttonHeightS
+                    implicitHeight: Style.buttonHeightS
+                    radius: (prevVidM.containsMouse || prevVidM.pressed) ? parent.outerR : parent.innerR
+                    color: prevVidM.containsMouse ? Theme.withAlpha(Theme.primary, 0.22) : Theme.surfaceContainerHighest
+                    border.width: 1
+                    border.color: prevVidM.containsMouse ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
+                    scale: prevVidM.pressed ? 0.94 : (prevVidM.containsMouse ? 1.04 : 1.0)
+                    Behavior on radius { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                    Behavior on color { ColorAnimation { duration: 150 } }
+                    Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                    DIcon { anchors.centerIn: parent; name: "skip_previous"; size: Style.iconSize; color: prevVidM.containsMouse ? Theme.primary : Theme.surfaceText }
+                    MouseArea { id: prevVidM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: VideoService.prevVideo() }
+                    DTooltipHost { target: prevVidBtn; hoverArea: prevVidM; text: "Previous Video (PageUp)"; side: "top" }
                 }
 
                 // Play / Pause main button — M3E shape-morphing button
@@ -299,47 +386,114 @@ Rectangle {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: VideoService.togglePlay()
                     }
+
+                    DTooltipHost {
+                        target: parent
+                        hoverArea: playMouse
+                        text: VideoService.isPlaying ? "Pause (Space)" : "Play (Space)"
+                        side: "top"
+                    }
                 }
 
-                // Next Video
-                DActionButton {
-                    iconName: "skip_next"
-                    iconSize: Style.iconSize
-                    buttonSize: Style.buttonHeightS
-                    iconColor: Theme.surfaceText
-                    tooltipText: "Next Video (PageDown)"
-                    tooltipSide: "top"
+                // Next Video (Mid)
+                Rectangle {
+                    id: nextVidBtn
                     visible: VideoService.fileList.length > 1
-                    onClicked: VideoService.nextVideo()
+                    implicitWidth: Style.buttonHeightS
+                    implicitHeight: Style.buttonHeightS
+                    radius: (nextVidM.containsMouse || nextVidM.pressed) ? parent.outerR : parent.innerR
+                    color: nextVidM.containsMouse ? Theme.withAlpha(Theme.primary, 0.22) : Theme.surfaceContainerHighest
+                    border.width: 1
+                    border.color: nextVidM.containsMouse ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
+                    scale: nextVidM.pressed ? 0.94 : (nextVidM.containsMouse ? 1.04 : 1.0)
+                    Behavior on radius { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                    Behavior on color { ColorAnimation { duration: 150 } }
+                    Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                    DIcon { anchors.centerIn: parent; name: "skip_next"; size: Style.iconSize; color: nextVidM.containsMouse ? Theme.primary : Theme.surfaceText }
+                    MouseArea { id: nextVidM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: VideoService.nextVideo() }
+                    DTooltipHost { target: nextVidBtn; hoverArea: nextVidM; text: "Next Video (PageDown)"; side: "top" }
                 }
 
-                // Forward 10s
-                DActionButton {
-                    iconName: "forward_10"
-                    iconSize: Style.iconSizeMedium
-                    buttonSize: Style.buttonHeightS
-                    iconColor: Theme.surfaceText
-                    tooltipText: "Forward 10s (Right)"
-                    tooltipSide: "top"
-                    onClicked: VideoService.seekRelative(10000)
+                // Forward 10s (Last)
+                Rectangle {
+                    id: fwd10Btn
+                    implicitWidth: Style.buttonHeightS
+                    implicitHeight: Style.buttonHeightS
+                    topLeftRadius: (fwd10M.containsMouse || fwd10M.pressed) ? parent.outerR : parent.innerR
+                    bottomLeftRadius: (fwd10M.containsMouse || fwd10M.pressed) ? parent.outerR : parent.innerR
+                    topRightRadius: parent.outerR; bottomRightRadius: parent.outerR
+                    color: fwd10M.containsMouse ? Theme.withAlpha(Theme.primary, 0.22) : Theme.surfaceContainerHighest
+                    border.width: 1
+                    border.color: fwd10M.containsMouse ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
+                    scale: fwd10M.pressed ? 0.94 : (fwd10M.containsMouse ? 1.04 : 1.0)
+                    Behavior on topLeftRadius { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                    Behavior on bottomLeftRadius { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                    Behavior on color { ColorAnimation { duration: 150 } }
+                    Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                    DIcon { anchors.centerIn: parent; name: "forward_10"; size: Style.iconSizeMedium; color: fwd10M.containsMouse ? Theme.primary : Theme.surfaceText }
+                    MouseArea { id: fwd10M; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: VideoService.seekRelative(10000) }
+                    DTooltipHost { target: fwd10Btn; hoverArea: fwd10M; text: "Forward 10s (Right)"; side: "top" }
                 }
             }
 
-            // Right cluster: Speed indicator label + dropdown button without scroll
+            // Right cluster: Audio + Subtitle + Speed DDropdowns (First / Mid / Last)
             Row {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 4
+                readonly property real outerR: Style.buttonHeightS / 2
+                readonly property real innerR: Theme.cornerRadiusS ?? 8
+
+                DDropdown {
+                    id: audioDropdown
+                    visible: VideoService.audioTracks.length > 1
+                    showLabel: true
+                    dropdownWidth: 110
+                    popupWidth: 180
+                    openUpwards: true
+                    options: VideoService.audioTracks.length > 0 ? VideoService.audioTracks.map(t => t.label) : ["Default"]
+                    optionValues: VideoService.audioTracks.length > 0 ? VideoService.audioTracks.map(t => String(t.index)) : ["0"]
+                    optionIcons: options.map(() => "audiotrack")
+                    currentValue: (VideoService.audioTracks[VideoService.activeAudioTrack] && VideoService.audioTracks[VideoService.activeAudioTrack].label) ? VideoService.audioTracks[VideoService.activeAudioTrack].label : "Default"
+                    onValueChanged: val => {
+                        const i = optionValues.indexOf(val);
+                        if (i >= 0) VideoService.requestAudioTrack(parseInt(optionValues[i], 10));
+                    }
+                }
+
+                DDropdown {
+                    id: subtitleDropdown
+                    showLabel: true
+                    dropdownWidth: 110
+                    popupWidth: 180
+                    openUpwards: true
+                    options: ["Off"].concat(VideoService.subtitleTracks.map(t => t.label)).concat(["Select file..."])
+                    optionValues: ["-1"].concat(VideoService.subtitleTracks.map(t => String(t.index))).concat(["__select_file__"])
+                    optionIcons: ["subtitles_off"].concat(VideoService.subtitleTracks.map(() => "subtitles")).concat(["folder_open"])
+                    currentValue: VideoService.activeSubtitleTrack < 0 ? "Off" : ((VideoService.subtitleTracks[VideoService.activeSubtitleTrack] && VideoService.subtitleTracks[VideoService.activeSubtitleTrack].label) ? VideoService.subtitleTracks[VideoService.activeSubtitleTrack].label : "Off")
+                    onValueChanged: val => {
+                        const i = optionValues.indexOf(val);
+                        if (i >= 0) {
+                            if (optionValues[i] === "__select_file__") {
+                                VideoService.openSubtitleDialog();
+                            } else {
+                                VideoService.externalSubtitlePath = "";
+                                VideoService.requestSubtitleTrack(parseInt(optionValues[i], 10));
+                            }
+                        }
+                    }
+                }
 
                 DDropdown {
                     id: speedDropdown
                     showLabel: true
-                    dropdownWidth: 88
-                    popupWidth: 104
-                    maxPopupHeight: 600 // Large enough to fit all 11 speed items without scroll
+                    dropdownWidth: 120
+                    popupWidth: 130
+                    maxPopupHeight: 720 // Large enough to fit all 11 speed items without scroll fade
                     openUpwards: true
                     options: ["0.25x", "0.5x", "0.75x", "1.0x", "1.25x", "1.5x", "1.75x", "2.0x", "2.5x", "3.0x", "4.0x"]
                     optionValues: ["0.25", "0.5", "0.75", "1.0", "1.25", "1.5", "1.75", "2.0", "2.5", "3.0", "4.0"]
+                    optionIcons: ["speed", "speed", "speed", "speed", "speed", "speed", "speed", "speed", "speed", "speed", "speed"]
                     currentValue: {
                         const r = VideoService.playbackRate;
                         if (r === 0.25) return "0.25";

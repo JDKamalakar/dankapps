@@ -129,15 +129,28 @@ Singleton {
     property alias autoHideControls: adapter.autoHideControls
     property alias showCheckerboard: adapter.showCheckerboard
     property alias externalOpenFolderBehavior: adapter.externalOpenFolderBehavior
+    property alias dateGroupingMode: adapter.dateGroupingMode
     property alias libraryOpenBehavior: adapter.libraryOpenBehavior
     property alias libraryDefaultTab: adapter.libraryDefaultTab
     property alias videoPlayerRoundedCorners: adapter.videoPlayerRoundedCorners
     property alias showFavoriteAlbumsInSidebar: adapter.showFavoriteAlbumsInSidebar
     property alias quickAccessFolders: adapter.quickAccessFolders
+    property alias quickAccessPlaylists: adapter.quickAccessPlaylists
+    property alias autoPlaylistFolders: adapter.autoPlaylistFolders
+    property alias thumbnailAspectRatio: adapter.thumbnailAspectRatio
     property alias videoSortOrder: adapter.videoSortOrder
     property alias videoDateFilter: adapter.videoDateFilter
     property alias videoGridItemSize: adapter.videoGridItemSize
     property alias videoGroupByDate: adapter.videoGroupByDate
+    property alias videoIncludeHidden: adapter.videoIncludeHidden
+    property alias videoViewStates: adapter.videoViewStates
+    property alias playlistPlaybackStates: adapter.playlistPlaybackStates
+    property alias subtitleShowContainer: adapter.subtitleShowContainer
+    property alias subtitleContainerColor: adapter.subtitleContainerColor
+    property alias subtitleContainerOpacity: adapter.subtitleContainerOpacity
+    property alias subtitleCornerRadius: adapter.subtitleCornerRadius
+    property alias subtitleFontSize: adapter.subtitleFontSize
+    property alias subtitleTextColor: adapter.subtitleTextColor
 
     Component.onCompleted: {
         Paths.mkdir(configDir);
@@ -209,15 +222,28 @@ Singleton {
             property bool autoHideControls: true
             property bool showCheckerboard: true
             property string externalOpenFolderBehavior: "ask" // "ask", "all", "single"
+            property string dateGroupingMode: "monthYear" // "monthYear", "year", "relative"
             property string libraryOpenBehavior: "single" // "single", "all"
             property string libraryDefaultTab: "all" // "all", "playlists", "folders"
             property bool videoPlayerRoundedCorners: true
             property bool showFavoriteAlbumsInSidebar: false
             property var quickAccessFolders: []
+            property var quickAccessPlaylists: []
+            property var autoPlaylistFolders: []
+            property string thumbnailAspectRatio: "rectangle" // "square", "rectangle"
             property string videoSortOrder: "newest"
             property string videoDateFilter: "all"
-            property int videoGridItemSize: 184
+            property int videoGridItemSize: 280
             property bool videoGroupByDate: false
+            property bool videoIncludeHidden: false
+            property var videoViewStates: ({})
+            property var playlistPlaybackStates: ({})
+            property bool subtitleShowContainer: true
+            property string subtitleContainerColor: "#000000"
+            property int subtitleContainerOpacity: 72
+            property int subtitleCornerRadius: 12
+            property int subtitleFontSize: 18
+            property string subtitleTextColor: "#ffffff"
         }
     }
 

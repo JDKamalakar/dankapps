@@ -79,6 +79,80 @@ Item {
 
         SettingsPage {
             SettingsCard {
+                title: "Subtitles"
+                iconName: "subtitles"
+
+                SettingsToggleRow {
+                    iconName: "crop_16_9"
+                    text: "Show subtitle container"
+                    description: "Display a background box behind subtitle text"
+                    checked: SettingsData.subtitleShowContainer
+                    onToggled: val => SettingsData.subtitleShowContainer = val
+                }
+
+                SettingsButtonGroupRow {
+                    visible: SettingsData.subtitleShowContainer
+                    iconName: "palette"
+                    text: "Container color"
+                    model: ["Black", "Dark", "Primary"]
+                    currentIndex: SettingsData.subtitleContainerColor === "#1c1b1f" ? 1 : (SettingsData.subtitleContainerColor === Theme.primary.toString() ? 2 : 0)
+                    onSelectionChanged: (idx, sel) => {
+                        if (!sel) return;
+                        SettingsData.subtitleContainerColor = idx === 1 ? "#1c1b1f" : (idx === 2 ? Theme.primary.toString() : "#000000");
+                    }
+                }
+
+                SettingsSliderRow {
+                    visible: SettingsData.subtitleShowContainer
+                    iconName: "opacity"
+                    text: "Container opacity"
+                    trailingBadge: SettingsData.subtitleContainerOpacity + "%"
+                    showValuePill: false
+                    minimum: 0
+                    maximum: 100
+                    step: 5
+                    value: SettingsData.subtitleContainerOpacity
+                    onSliderValueChanged: v => SettingsData.subtitleContainerOpacity = v
+                }
+
+                SettingsSliderRow {
+                    visible: SettingsData.subtitleShowContainer
+                    iconName: "rounded_corner"
+                    text: "Container corner radius"
+                    trailingBadge: SettingsData.subtitleCornerRadius + " px"
+                    showValuePill: false
+                    minimum: 0
+                    maximum: 24
+                    step: 2
+                    value: SettingsData.subtitleCornerRadius
+                    onSliderValueChanged: v => SettingsData.subtitleCornerRadius = v
+                }
+
+                SettingsSliderRow {
+                    iconName: "format_size"
+                    text: "Font size"
+                    trailingBadge: SettingsData.subtitleFontSize + " px"
+                    showValuePill: false
+                    minimum: 12
+                    maximum: 36
+                    step: 2
+                    value: SettingsData.subtitleFontSize
+                    onSliderValueChanged: v => SettingsData.subtitleFontSize = v
+                }
+
+                SettingsButtonGroupRow {
+                    iconName: "format_color_text"
+                    text: "Text color"
+                    model: ["White", "Yellow", "Primary"]
+                    currentIndex: SettingsData.subtitleTextColor === "#ffeb3b" ? 1 : (SettingsData.subtitleTextColor === Theme.primary.toString() ? 2 : 0)
+                    onSelectionChanged: (idx, sel) => {
+                        if (!sel) return;
+                        SettingsData.subtitleTextColor = idx === 1 ? "#ffeb3b" : (idx === 2 ? Theme.primary.toString() : "#ffffff");
+                    }
+                }
+            }
+
+            SettingsCard {
                 title: "Controls & display"
                 iconName: "play_circle"
 
@@ -166,6 +240,80 @@ Item {
         id: libraryPage
 
         SettingsPage {
+            SettingsCard {
+                title: "Subtitles"
+                iconName: "subtitles"
+
+                SettingsToggleRow {
+                    iconName: "crop_16_9"
+                    text: "Show subtitle container"
+                    description: "Display a background box behind subtitle text"
+                    checked: SettingsData.subtitleShowContainer
+                    onToggled: val => SettingsData.subtitleShowContainer = val
+                }
+
+                SettingsButtonGroupRow {
+                    visible: SettingsData.subtitleShowContainer
+                    iconName: "palette"
+                    text: "Container color"
+                    model: ["Black", "Dark", "Primary"]
+                    currentIndex: SettingsData.subtitleContainerColor === "#1c1b1f" ? 1 : (SettingsData.subtitleContainerColor === Theme.primary.toString() ? 2 : 0)
+                    onSelectionChanged: (idx, sel) => {
+                        if (!sel) return;
+                        SettingsData.subtitleContainerColor = idx === 1 ? "#1c1b1f" : (idx === 2 ? Theme.primary.toString() : "#000000");
+                    }
+                }
+
+                SettingsSliderRow {
+                    visible: SettingsData.subtitleShowContainer
+                    iconName: "opacity"
+                    text: "Container opacity"
+                    trailingBadge: SettingsData.subtitleContainerOpacity + "%"
+                    showValuePill: false
+                    minimum: 0
+                    maximum: 100
+                    step: 5
+                    value: SettingsData.subtitleContainerOpacity
+                    onSliderValueChanged: v => SettingsData.subtitleContainerOpacity = v
+                }
+
+                SettingsSliderRow {
+                    visible: SettingsData.subtitleShowContainer
+                    iconName: "rounded_corner"
+                    text: "Container corner radius"
+                    trailingBadge: SettingsData.subtitleCornerRadius + " px"
+                    showValuePill: false
+                    minimum: 0
+                    maximum: 24
+                    step: 2
+                    value: SettingsData.subtitleCornerRadius
+                    onSliderValueChanged: v => SettingsData.subtitleCornerRadius = v
+                }
+
+                SettingsSliderRow {
+                    iconName: "format_size"
+                    text: "Font size"
+                    trailingBadge: SettingsData.subtitleFontSize + " px"
+                    showValuePill: false
+                    minimum: 12
+                    maximum: 36
+                    step: 2
+                    value: SettingsData.subtitleFontSize
+                    onSliderValueChanged: v => SettingsData.subtitleFontSize = v
+                }
+
+                SettingsButtonGroupRow {
+                    iconName: "format_color_text"
+                    text: "Text color"
+                    model: ["White", "Yellow", "Primary"]
+                    currentIndex: SettingsData.subtitleTextColor === "#ffeb3b" ? 1 : (SettingsData.subtitleTextColor === Theme.primary.toString() ? 2 : 0)
+                    onSelectionChanged: (idx, sel) => {
+                        if (!sel) return;
+                        SettingsData.subtitleTextColor = idx === 1 ? "#ffeb3b" : (idx === 2 ? Theme.primary.toString() : "#ffffff");
+                    }
+                }
+            }
+
             SettingsCard {
                 title: "Manage folders"
                 iconName: "folder_managed"

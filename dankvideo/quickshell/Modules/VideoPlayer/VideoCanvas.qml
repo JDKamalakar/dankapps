@@ -10,10 +10,12 @@ import qs.DCommon.Widgets
 
 Item {
     id: root
+    readonly property string subtitleText: videoOutput.videoSink && videoOutput.videoSink.subtitleText ? videoOutput.videoSink.subtitleText : ""
+    function grabFrame(cb) { videoOutput.grabToImage(cb); }
 
     clip: true
 
-    readonly property string source: VideoService.currentFilePath ? "file://" + VideoService.currentFilePath : ""
+    readonly property string source: VideoService.currentFilePath ? ("file://" + VideoService.currentFilePath.split("/").map(encodeURIComponent).join("/")) : ""
     readonly property bool hasVideo: VideoService.currentFilePath !== ""
 
     DropArea {
@@ -65,6 +67,46 @@ Item {
         onPlaybackStateChanged: {
             VideoService.isPlaying = (playbackState === MediaPlayer.PlayingState);
         }
+        onMediaStatusChanged: {
+            if (mediaStatus === MediaPlayer.LoadedMedia && VideoService.isPlaying && player.playbackState !== MediaPlayer.PlayingState) {
+                player.play();
+            } else if (mediaStatus === MediaPlayer.EndOfMedia) {
+                if (VideoService.playlistLoopMode === 2) {
+                    player.setPosition(0);
+                    player.play();
+                } else if (VideoService.fileList.length > 1) {
+                    if (VideoService.currentIndex + 1 < VideoService.fileList.length) {
+                        VideoService.nextVideo();
+                    } else if (VideoService.playlistLoopMode === 1) {
+                        VideoService.currentIndex = 0;
+                        VideoService.isPlaying = true;
+                    }
+                } else if (VideoService.playlistLoopMode !== 0) {
+                    player.setPosition(0);
+                    player.play();
+                }
+            }
+        }
+        onAudioTracksChanged: {
+            const list = [];
+            for (let i = 0; i < audioTracks.length; i++) {
+                const md = audioTracks[i];
+                const title = md && md.stringValue ? (md.stringValue(MediaMetaData.Title) || md.stringValue(MediaMetaData.Language) || "") : "";
+                list.push({ index: i, label: title || ("Track " + (i + 1)) });
+            }
+            VideoService.audioTracks = list;
+        }
+        onActiveAudioTrackChanged: VideoService.activeAudioTrack = activeAudioTrack
+        onSubtitleTracksChanged: {
+            const list = [];
+            for (let i = 0; i < subtitleTracks.length; i++) {
+                const md = subtitleTracks[i];
+                const title = md && md.stringValue ? (md.stringValue(MediaMetaData.Title) || md.stringValue(MediaMetaData.Language) || "") : "";
+                list.push({ index: i, label: title || ("Subtitle " + (i + 1)) });
+            }
+            VideoService.subtitleTracks = list;
+        }
+        onActiveSubtitleTrackChanged: VideoService.activeSubtitleTrack = activeSubtitleTrack
 
         Component.onCompleted: {
             if (root.hasVideo && !VideoService.folderPlayPromptOpen) {
@@ -77,6 +119,12 @@ Item {
 
     Connections {
         target: VideoService
+        function onRequestAudioTrack(idx) {
+            player.activeAudioTrack = idx;
+        }
+        function onRequestSubtitleTrack(idx) {
+            player.activeSubtitleTrack = idx;
+        }
         function onIsPlayingChanged() {
             if (VideoService.isPlaying && player.playbackState !== MediaPlayer.PlayingState) {
                 player.play();

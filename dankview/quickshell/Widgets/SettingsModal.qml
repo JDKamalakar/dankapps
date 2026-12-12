@@ -35,7 +35,7 @@ FloatingWindow {
         blurHeight: settingsModal.height
     }
 
-    title: "DUX Galary Settings"
+    title: "DUX Gallery Settings"
     minimumSize: Qt.size(SettingsMetrics.windowMinWidth, SettingsMetrics.windowMinHeight)
     implicitWidth: screen ? Math.min(SettingsMetrics.windowWidth, screen.width - Theme.spacingXL * 2) : SettingsMetrics.windowWidth
     implicitHeight: screen ? Math.min(SettingsMetrics.windowHeight, screen.height - Theme.spacingXL * 2) : SettingsMetrics.windowHeight

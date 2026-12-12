@@ -8,6 +8,10 @@ import qs.DCommon.Widgets
 
 Item {
     id: root
+    signal rightClicked(string filePath, string fileName, real winX, real winY)
+    property bool isMenuOpen: false
+    property var contextPaths: []
+    readonly property bool isSelected: VideoService.isSelected(root.filePath)
 
     required property var modelData
     required property int index
@@ -16,7 +20,7 @@ Item {
     property bool isLastInGroup: false
 
     width: itemSize
-    height: itemSize
+    height: SettingsData.thumbnailAspectRatio === "rectangle" ? Math.round(itemSize * 0.5625) : itemSize
 
     readonly property string filePath: modelData.path || ""
     readonly property string fileName: modelData.name || ""
@@ -25,10 +29,10 @@ Item {
     ClippingRectangle {
         id: card
         anchors.fill: parent
-        topLeftRadius: thumbnailMouse.containsMouse ? Style.cornerRadiusXL : (root.isFirstInGroup ? Style.cornerRadiusM : (Style.cornerRadiusXS ?? 4))
-        bottomLeftRadius: thumbnailMouse.containsMouse ? Style.cornerRadiusXL : (root.isFirstInGroup ? Style.cornerRadiusM : (Style.cornerRadiusXS ?? 4))
-        topRightRadius: thumbnailMouse.containsMouse ? Style.cornerRadiusXL : (root.isLastInGroup ? Style.cornerRadiusM : (Style.cornerRadiusXS ?? 4))
-        bottomRightRadius: thumbnailMouse.containsMouse ? Style.cornerRadiusXL : (root.isLastInGroup ? Style.cornerRadiusM : (Style.cornerRadiusXS ?? 4))
+        topLeftRadius: (thumbnailMouse.containsMouse || root.isMenuOpen) ? Style.cornerRadiusXL : (root.isFirstInGroup ? Style.cornerRadiusM : (Style.cornerRadiusXS ?? 4))
+        bottomLeftRadius: (thumbnailMouse.containsMouse || root.isMenuOpen) ? Style.cornerRadiusXL : (root.isFirstInGroup ? Style.cornerRadiusM : (Style.cornerRadiusXS ?? 4))
+        topRightRadius: (thumbnailMouse.containsMouse || root.isMenuOpen) ? Style.cornerRadiusXL : (root.isLastInGroup ? Style.cornerRadiusM : (Style.cornerRadiusXS ?? 4))
+        bottomRightRadius: (thumbnailMouse.containsMouse || root.isMenuOpen) ? Style.cornerRadiusXL : (root.isLastInGroup ? Style.cornerRadiusM : (Style.cornerRadiusXS ?? 4))
         color: thumbnailMouse.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh
         border.color: thumbnailMouse.containsMouse ? Theme.primary : Theme.withAlpha(Theme.outlineVariant, 0.2)
         border.width: 1
@@ -48,17 +52,44 @@ Item {
         Item {
             anchors.fill: parent
 
-            Image {
-                id: thumbImg
+            // Selection Frame Tint (behind inset thumbnail)
+            Rectangle {
                 anchors.fill: parent
-                source: root.thumbnailPath ? ("file://" + root.thumbnailPath) : ""
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                cache: true
-                readonly property int thumbTier: root.itemSize <= 128 ? 256 : (root.itemSize <= 256 ? 512 : 1024)
-                sourceSize.width: thumbTier
-                sourceSize.height: thumbTier
-                visible: status === Image.Ready
+                topLeftRadius: card.topLeftRadius
+                topRightRadius: card.topRightRadius
+                bottomLeftRadius: card.bottomLeftRadius
+                bottomRightRadius: card.bottomRightRadius
+                color: root.isSelected
+                    ? Theme.withAlpha(Theme.primary, thumbnailMouse.containsMouse ? 0.42 : 0.34)
+                    : (root.isMenuOpen ? Theme.withAlpha(Theme.primary, 0.42) : "transparent")
+                Behavior on color { DColorAnim { duration: Theme.shortDuration } }
+            }
+
+            ClippingRectangle {
+                anchors.fill: parent
+                anchors.margins: (root.isSelected || root.isMenuOpen) ? 10 : 0
+                radius: (root.isSelected || root.isMenuOpen) ? Style.cornerRadiusM : (Style.cornerRadiusXS ?? 4)
+                color: "transparent"
+
+                Behavior on anchors.margins {
+                    DAnim {
+                        duration: Theme.shortDuration
+                        easing.bezierCurve: Theme.expressiveCurves.standard
+                    }
+                }
+
+                Image {
+                    id: thumbImg
+                    anchors.fill: parent
+                    source: root.thumbnailPath ? ("file://" + root.thumbnailPath) : ""
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    cache: true
+                    readonly property int thumbTier: root.itemSize <= 128 ? 256 : (root.itemSize <= 256 ? 512 : 1024)
+                    sourceSize.width: thumbTier
+                    sourceSize.height: thumbTier
+                    visible: status === Image.Ready
+                }
             }
 
             Rectangle {
@@ -74,17 +105,40 @@ Item {
                 }
             }
 
-            // Bottom gradient overlay for name readability (visible on hover)
+            // Selection Check Badge (Top-left)
             Rectangle {
+                id: selectBadge
                 anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.bottom: parent.bottom
-                height: 48
-                opacity: thumbnailMouse.containsMouse ? 1.0 : 0.0
-                Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-                gradient: Gradient {
-                    GradientStop { position: 0.0; color: "transparent" }
-                    GradientStop { position: 1.0; color: Theme.withAlpha("#000000", 0.75) }
+                anchors.top: parent.top
+                anchors.margins: (root.isSelected || root.isMenuOpen) ? 14 : 8
+                width: 22
+                height: 22
+                radius: 11
+                visible: VideoService.selectionMode || thumbnailMouse.containsMouse
+                color: root.isSelected ? Theme.primary : Theme.withAlpha("#000000", 0.55)
+                border.color: root.isSelected ? Theme.primary : Theme.withAlpha("#ffffff", 0.7)
+                border.width: 1.5
+
+                Behavior on anchors.margins {
+                    DAnim {
+                        duration: Theme.shortDuration
+                        easing.bezierCurve: Theme.expressiveCurves.standard
+                    }
+                }
+
+                DIcon {
+                    anchors.centerIn: parent
+                    visible: root.isSelected
+                    name: "check"
+                    size: 13
+                    color: Theme.onPrimary || "#ffffff"
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: VideoService.toggleSelect(root.filePath)
                 }
             }
 
@@ -107,30 +161,25 @@ Item {
                     color: "#ffffff"
                 }
             }
-
-            // File Name Label (Bottom-left)
-            StyledText {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.rightMargin: 36
-                anchors.bottom: parent.bottom
-                anchors.margins: 6
-                text: root.fileName
-                font.pixelSize: Theme.fontSizeSmall
-                font.weight: Font.Medium
-                color: "#ffffff"
-                elide: Text.ElideMiddle
-                maximumLineCount: 1
-            }
         }
+
+        DTooltipHost { target: root; hoverArea: thumbnailMouse; text: root.fileName; side: "bottom" }
 
         MouseArea {
             id: thumbnailMouse
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: {
-                VideoService.openVideoFromGallery(root.filePath);
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onClicked: mouse => {
+                if (mouse.button === Qt.RightButton) {
+                    const pt = thumbnailMouse.mapToItem(null, mouse.x, mouse.y);
+                    root.rightClicked(root.filePath, root.fileName, pt.x, pt.y);
+                } else if (VideoService.selectionMode || (mouse.modifiers & Qt.ControlModifier)) {
+                    VideoService.toggleSelect(root.filePath);
+                } else {
+                    VideoService.openVideoFromGallery(root.filePath, root.contextPaths);
+                }
             }
         }
     }

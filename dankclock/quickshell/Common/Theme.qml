@@ -523,7 +523,7 @@ Singleton {
         return withAlpha(blended, Math.max(0.3, blended.a));
     }
 
-    readonly property int currentAnimationBaseDuration: SettingsData.animationDuration
+    readonly property int currentAnimationBaseDuration: SettingsData.animationDuration * (SettingsData.slowAnimations ? 20 : 1)
     readonly property int currentAnimationSpeed: (!SettingsData.reduceMotion && currentAnimationBaseDuration > 0) ? Style.AnimationSpeed.Custom : Style.AnimationSpeed.None
     readonly property int shorterDuration: Math.round(currentAnimationBaseDuration * 0.2)
     readonly property int shortDuration: Math.round(currentAnimationBaseDuration * 0.3)

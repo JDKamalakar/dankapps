@@ -48,11 +48,11 @@ FocusScope {
     Rectangle {
         id: card
         anchors.centerIn: parent
-        width: Math.min(440, parent.width - 32)
-        implicitHeight: contentCol.implicitHeight + Theme.spacingL * 2
+        width: Math.min(720, parent.width - 32)
+        implicitHeight: contentCol.implicitHeight + Theme.spacingXL * 2
         radius: Theme.cornerRadiusXL
-        color: Theme.foregroundColor(Theme.surfaceContainerHigh, true)
-        border.color: Theme.withAlpha(Theme.outlineVariant, 0.25)
+        color: Theme.surfaceContainer
+        border.color: Theme.outlineMedium ?? Theme.outlineVariant
         border.width: 1
 
         ElevationShadow {

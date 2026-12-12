@@ -27,16 +27,16 @@ FloatingWindow {
         { tabIndex: 0, icon: "alarm", text: "Alarms" },
         { tabIndex: 1, icon: "public", text: "World Clock" },
         {
-            tabIndex: 2,
-            icon: "notifications",
-            text: "Reminders",
-            badgeCount: ClockService.activeReminderCount
-        },
-        {
             tabIndex: 3,
             icon: "hourglass_empty",
             text: "Timers",
             badgeCount: ClockService.runningTimerCount
+        },
+        {
+            tabIndex: 5,
+            icon: "timer",
+            text: "Stopwatch",
+            badgeCount: ClockService.stopwatchRunning ? 1 : 0
         },
         {
             tabIndex: 4,
@@ -45,10 +45,10 @@ FloatingWindow {
             badgeCount: ClockService.pomodoroRunning ? 1 : 0
         },
         {
-            tabIndex: 5,
-            icon: "timer",
-            text: "Stopwatch",
-            badgeCount: ClockService.stopwatchRunning ? 1 : 0
+            tabIndex: 2,
+            icon: "notifications",
+            text: "Reminders",
+            badgeCount: ClockService.activeReminderCount
         }
     ]
 
@@ -131,6 +131,9 @@ FloatingWindow {
                 }
             }
 
+            if (ClockService.currentTabIndex === 3) {
+                if (timerView.handleCustomKey(event)) return;
+            }
             if (ClockService.currentTabIndex === 3 && !ClockService.timerSetupMode) {
                 if (event.key === Qt.Key_Space) {
                     ClockService.toggleTimer(ClockService.activeTimerIndex);
@@ -296,7 +299,7 @@ FloatingWindow {
             anchors.left: SettingsData.sidebarFloating ? parent.left : sidebar.right
             anchors.leftMargin: Theme.spacingXS
             anchors.top: header.bottom
-            anchors.right: vacationSheet.left
+            anchors.right: citySidebar.left
             anchors.rightMargin: Theme.spacingM
             anchors.bottom: parent.bottom
             anchors.bottomMargin: Theme.spacingM
@@ -496,6 +499,8 @@ FloatingWindow {
                 Connections {
                     target: ClockService
                     function onCurrentTabIndexChanged() {
+                        ClockService.vacationSheetOpen = false;
+                        ClockService.citySheetOpen = false;
                         tabContentStack.opacity = 0.0;
                         tabContentStack.y = 14;
                         tabAnimTimer.restart();
@@ -533,6 +538,7 @@ FloatingWindow {
                 }
 
                 TimerView {
+                    id: timerView
                     anchors.fill: parent
                     visible: ClockService.currentTabIndex === 3
                     enabled: ClockService.stateReady
@@ -588,68 +594,210 @@ FloatingWindow {
             }
         }
 
-        // Add World Clock City Bottom Sheet
-        DBottomSheet {
-            id: citySheet
-            opened: ClockService.citySheetOpen
-            title: "Add World Clock City"
-            sheetHeight: 440
-            onDismissRequested: {
-                ClockService.citySheetOpen = false;
-                citySearchInput.text = "";
-                rootContent.forceActiveFocus();
+        // Add World Clock City Sidebar (matches Vacation Sidebar)
+        Rectangle {
+            id: citySidebar
+            readonly property string densityMode: SettingsData.density || "comfortable"
+            readonly property bool isSpacious: densityMode === "spacious"
+            readonly property bool isCompact: densityMode === "compact" || densityMode === "dense"
+            anchors.top: header.bottom
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: Theme.spacingM
+            anchors.right: vacationSheet.left
+            anchors.rightMargin: width > 0 ? Theme.spacingM : 0
+            width: ClockService.citySheetOpen ? (isSpacious ? 400 : (isCompact ? 330 : 360)) : 0
+            visible: width > 0
+            clip: true
+            radius: Theme.cornerRadiusXL
+            color: ClockMetrics.paneColor
+            border.width: Theme.layerOutlineWidth
+            border.color: Theme.outlineMedium
+
+            Behavior on width {
+                enabled: Theme.animationsEnabled
+                NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
             }
 
-            DSearchField {
-                id: citySearchInput
-                width: parent.width
-                placeholderText: "Search city or country..."
+            Connections {
+                target: ClockService
+                function onCitySheetOpenChanged() {
+                    if (ClockService.citySheetOpen)
+                        citySearchInput.forceActiveFocus();
+                }
             }
 
-            DListView {
-                id: cityCatalogList
-                width: parent.width
-                height: 290
-                spacing: Style.groupedListGap
-                clip: true
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: Theme.spacingM
+                spacing: Theme.spacingM
 
-                readonly property var filteredCities: {
-                    const q = (citySearchInput.text || "").trim().toLowerCase();
-                    return ClockService.cityCatalog.filter(c => {
-                        if (!q)
-                            return true;
-                        return c.city.toLowerCase().indexOf(q) >= 0 || c.country.toLowerCase().indexOf(q) >= 0;
-                    });
+                Item {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 44
+
+                    Row {
+                        anchors.centerIn: parent
+                        spacing: Theme.spacingS
+
+                        DIcon {
+                            name: "location_on"
+                            size: Theme.iconSizeMedium
+                            color: Theme.primary
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+
+                        StyledText {
+                            text: "Add City"
+                            font.pixelSize: Theme.fontSizeLarge
+                            font.weight: Theme.fontWeightBold
+                            color: Theme.surfaceText
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                    }
                 }
 
-                model: filteredCities
-
-                delegate: ClockRow {
-                    id: cityItem
-                    required property var modelData
-                    required property int index
-
-                    width: cityCatalogList.width
-                    clickable: true
-                    iconName: "public"
-                    accent: "blue"
-                    title: modelData.city
-                    subtitle: modelData.country
-                    isFirstInGroup: index === 0
-                    isLastInGroup: index === cityCatalogList.filteredCities.length - 1
-                    onClicked: {
-                        ClockService.addWorldClock(modelData);
+                DSearchField {
+                    id: citySearchInput
+                    Layout.fillWidth: true
+                    placeholderText: "Search city or country..."
+                    Keys.onEscapePressed: {
                         ClockService.citySheetOpen = false;
                         citySearchInput.text = "";
                         rootContent.forceActiveFocus();
                     }
+                    Keys.onReturnPressed: {
+                        if (cityCatalogList.filteredCities.length > 0) {
+                            ClockService.addWorldClock(cityCatalogList.filteredCities[0]);
+                            ClockService.citySheetOpen = false;
+                            citySearchInput.text = "";
+                            rootContent.forceActiveFocus();
+                        }
+                    }
+                    Keys.onEnterPressed: {
+                        if (cityCatalogList.filteredCities.length > 0) {
+                            ClockService.addWorldClock(cityCatalogList.filteredCities[0]);
+                            ClockService.citySheetOpen = false;
+                            citySearchInput.text = "";
+                            rootContent.forceActiveFocus();
+                        }
+                    }
+                }
 
-                    NumericText {
-                        text: ClockService.getCityTimeInfo(cityItem.modelData, ClockService.now).timeText
-                        font.pixelSize: Theme.fontSizeMedium
-                        font.weight: Font.Bold
-                        color: Theme.primary
-                        anchors.verticalCenter: parent.verticalCenter
+                DListView {
+                    id: cityCatalogList
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: Style.groupedListGap
+                    clip: true
+
+                    add: Transition {
+                        NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 180; easing.type: Easing.OutCubic }
+                        NumberAnimation { property: "scale"; from: 0.95; to: 1.0; duration: 180; easing.type: Easing.OutCubic }
+                    }
+                    remove: Transition {
+                        NumberAnimation { property: "opacity"; to: 0; duration: 150; easing.type: Easing.InQuad }
+                        NumberAnimation { property: "scale"; to: 0.95; duration: 150; easing.type: Easing.InQuad }
+                    }
+                    displaced: Transition {
+                        NumberAnimation { property: "y"; duration: 220; easing.type: Easing.OutCubic }
+                        NumberAnimation { property: "opacity"; to: 1; duration: 180 }
+                    }
+
+                    readonly property var filteredCities: {
+                        const q = (citySearchInput.text || "").trim().toLowerCase();
+                        return ClockService.cityCatalog.filter(c => {
+                            if (!q)
+                                return true;
+                            return c.city.toLowerCase().indexOf(q) >= 0 || c.country.toLowerCase().indexOf(q) >= 0;
+                        });
+                    }
+
+                    model: filteredCities
+
+                    delegate: ClockRow {
+                        id: cityItem
+                        required property var modelData
+                        required property int index
+
+                        width: cityCatalogList.width
+                        clickable: true
+                        active: (citySearchInput.text || "").trim().length > 0 && index === 0
+                        iconName: "location_on"
+                        accent: "blue"
+                        title: modelData.city
+                        subtitle: modelData.country
+                        isFirstInGroup: index === 0
+                        isLastInGroup: index === cityCatalogList.filteredCities.length - 1
+                        onClicked: {
+                            ClockService.addWorldClock(modelData);
+                            ClockService.citySheetOpen = false;
+                            citySearchInput.text = "";
+                            rootContent.forceActiveFocus();
+                        }
+
+                        NumericText {
+                            text: ClockService.getCityTimeInfo(cityItem.modelData, ClockService.now).timeText
+                            font.pixelSize: Theme.fontSizeMedium
+                            font.weight: Font.Bold
+                            color: Theme.primary
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                    }
+
+                    Column {
+                        anchors.centerIn: parent
+                        spacing: Theme.spacingS
+                        visible: cityCatalogList.count === 0
+
+                        DIcon {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            name: "search_off"
+                            size: 48
+                            color: Theme.surfaceVariantText
+                        }
+
+                        StyledText {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: "No cities found"
+                            font.pixelSize: Theme.fontSizeSmall
+                            color: Theme.surfaceVariantText
+                        }
+                    }
+                }
+            }
+
+            DButton {
+                id: closeCityFab
+                visible: opacity > 0.01
+                opacity: ClockService.citySheetOpen ? 1.0 : 0.0
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.leftMargin: Theme.spacingM
+                anchors.rightMargin: Theme.spacingM
+                anchors.bottomMargin: Theme.spacingM
+                z: 50
+                text: "Add City"
+                iconName: "cancel"
+                buttonHeight: 48
+                backgroundColor: Theme.onPrimary || "#ffffff"
+                textColor: Theme.primary
+                onClicked: {
+                    ClockService.citySheetOpen = false;
+                    citySearchInput.text = "";
+                    rootContent.forceActiveFocus();
+                }
+
+                Behavior on opacity {
+                    enabled: Theme.animationsEnabled
+                    NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+                }
+
+                transform: Translate {
+                    x: ClockService.citySheetOpen ? 0 : 48
+                    Behavior on x {
+                        enabled: Theme.animationsEnabled
+                        NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
                     }
                 }
             }
@@ -660,8 +808,13 @@ FloatingWindow {
         MouseArea {
             anchors.fill: parent
             z: 40
-            visible: ClockService.vacationSheetOpen
+            visible: ClockService.vacationSheetOpen || ClockService.citySheetOpen
             onPressed: mouse => {
+                if (ClockService.citySheetOpen && mouse.x < citySidebar.x && mouse.y > (header.height + globalVacationBanner.height + Theme.spacingM)) {
+                    ClockService.citySheetOpen = false;
+                    citySearchInput.text = "";
+                    rootContent.forceActiveFocus();
+                }
                 if (mouse.x < vacationSheet.x && mouse.y > (header.height + globalVacationBanner.height + Theme.spacingM)) {
                     ClockService.vacationSheetOpen = false;
                 }
@@ -672,11 +825,218 @@ FloatingWindow {
         ClockVacationSheet {
             id: vacationSheet
             anchors.top: header.bottom
-            anchors.topMargin: Theme.spacingM
             anchors.bottom: parent.bottom
             anchors.bottomMargin: Theme.spacingM
             anchors.right: parent.right
             anchors.rightMargin: width > 0 ? Theme.spacingM : 0
+        }
+
+        // Fullscreen Android-style Alert Window (Alarms / Timers / Pomodoro)
+        PanelWindow {
+            id: fullscreenAlertWindow
+            readonly property var curAlert: ClockService.activeAlert
+            visible: SettingsData.fullscreenAlertEnabled && curAlert !== null && curAlert !== undefined
+            anchors {
+                top: true
+                bottom: true
+                left: true
+                right: true
+            }
+            exclusiveZone: -1
+            color: Theme.windowSurface
+            surfaceFormat.opaque: false
+
+            WindowBlur {
+                targetWindow: fullscreenAlertWindow
+                blurEnabled: Theme.translucentWindows
+                blurWidth: fullscreenAlertWindow.width
+                blurHeight: fullscreenAlertWindow.height
+            }
+
+            DMaterialShape {
+                anchors.left: parent.left
+                anchors.top: parent.top
+                anchors.margins: 64
+                width: 140
+                height: 140
+                shape: "sunny"
+                respectThemeShape: false
+                color: Theme.withAlpha(Theme.secondary, 0.28)
+                RotationAnimator on rotation {
+                    from: 0; to: 360; duration: 30000; loops: Animation.Infinite
+                    running: fullscreenAlertWindow.visible && Theme.animationsEnabled
+                }
+            }
+
+            DMaterialShape {
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 80
+                width: 120
+                height: 120
+                shape: "softBurst"
+                respectThemeShape: false
+                color: Theme.withAlpha(Theme.tertiary, 0.22)
+                RotationAnimator on rotation {
+                    from: 360; to: 0; duration: 26000; loops: Animation.Infinite
+                    running: fullscreenAlertWindow.visible && Theme.animationsEnabled
+                }
+            }
+
+            DMaterialShape {
+                anchors.left: parent.left
+                anchors.bottom: parent.bottom
+                anchors.margins: 72
+                width: 130
+                height: 130
+                shape: "pentagon"
+                respectThemeShape: false
+                color: Theme.withAlpha(Theme.primary, 0.16)
+                RotationAnimator on rotation {
+                    from: 360; to: 0; duration: 28000; loops: Animation.Infinite
+                    running: fullscreenAlertWindow.visible && Theme.animationsEnabled
+                }
+            }
+
+            DMaterialShape {
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.margins: 64
+                width: 150
+                height: 150
+                shape: "cookie9"
+                respectThemeShape: false
+                color: Theme.withAlpha(Theme.secondary, 0.28)
+                RotationAnimator on rotation {
+                    from: 0; to: 360; duration: 32000; loops: Animation.Infinite
+                    running: fullscreenAlertWindow.visible && Theme.animationsEnabled
+                }
+            }
+
+            DMaterialShape {
+                anchors.centerIn: parent
+                width: 440
+                height: 440
+                shape: "cookie12"
+                respectThemeShape: false
+                color: Theme.withAlpha(Theme.primary, 0.32)
+
+                RotationAnimator on rotation {
+                    from: 0
+                    to: 360
+                    duration: 24000
+                    loops: Animation.Infinite
+                    running: fullscreenAlertWindow.visible && Theme.animationsEnabled
+                }
+            }
+
+            ColumnLayout {
+                anchors.centerIn: parent
+                spacing: Theme.spacingL
+
+                DIcon {
+                    Layout.alignment: Qt.AlignHCenter
+                    name: fullscreenAlertWindow.curAlert && fullscreenAlertWindow.curAlert.type === "alarm" ? "alarm" : "hourglass_empty"
+                    size: 56
+                    color: Theme.primary
+                }
+
+                StyledText {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: fullscreenAlertWindow.curAlert ? (fullscreenAlertWindow.curAlert.title || "Alert") : ""
+                    font.pixelSize: Theme.fontSizeXXLarge
+                    font.weight: Font.Bold
+                    color: Theme.surfaceText
+                }
+
+                StyledText {
+                    Layout.alignment: Qt.AlignHCenter
+                    visible: text !== ""
+                    text: fullscreenAlertWindow.curAlert ? (fullscreenAlertWindow.curAlert.subtitle || "") : ""
+                    font.pixelSize: Theme.fontSizeLarge
+                    color: Theme.surfaceVariantText
+                }
+
+                RowLayout {
+                    Layout.alignment: Qt.AlignHCenter
+                    spacing: 4
+                    readonly property bool hasSnooze: fullscreenAlertOverlayVisible && fullscreenAlertWindow.curAlert && fullscreenAlertWindow.curAlert.type === "alarm"
+                    readonly property bool fullscreenAlertOverlayVisible: fullscreenAlertWindow.visible
+                    readonly property real outerR: 24
+                    readonly property real innerR: 6
+
+                    Rectangle {
+                        visible: parent.hasSnooze
+                        implicitWidth: snoozeRow.implicitWidth + 32
+                        implicitHeight: 48
+                        topLeftRadius: parent.outerR
+                        bottomLeftRadius: parent.outerR
+                        topRightRadius: (snoozeM.containsMouse || snoozeM.pressed) ? parent.outerR : parent.innerR
+                        bottomRightRadius: (snoozeM.containsMouse || snoozeM.pressed) ? parent.outerR : parent.innerR
+                        color: snoozeM.containsMouse ? Theme.blend(Theme.secondaryContainer, Theme.primary, 0.12) : Theme.secondaryContainer
+                        scale: snoozeM.pressed ? 0.96 : 1.0
+                        Behavior on topRightRadius { enabled: Theme.animationsEnabled; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                        Behavior on bottomRightRadius { enabled: Theme.animationsEnabled; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                        Behavior on scale { enabled: Theme.animationsEnabled; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+
+                        RowLayout {
+                            id: snoozeRow
+                            anchors.centerIn: parent
+                            spacing: Theme.spacingS
+                            DIcon { name: "snooze"; size: 18; color: Theme.onSecondaryContainer }
+                            StyledText { text: "Snooze"; font.pixelSize: Theme.fontSizeMedium; font.weight: Font.DemiBold; color: Theme.onSecondaryContainer }
+                        }
+
+                        MouseArea {
+                            id: snoozeM
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (fullscreenAlertWindow.curAlert && typeof ClockService.snoozeActiveAlert === "function")
+                                    ClockService.snoozeActiveAlert();
+                                else
+                                    ClockService.activeAlert = null;
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        implicitWidth: dismissRow.implicitWidth + 32
+                        implicitHeight: 48
+                        topLeftRadius: parent.hasSnooze ? ((dismissM.containsMouse || dismissM.pressed) ? parent.outerR : parent.innerR) : parent.outerR
+                        bottomLeftRadius: parent.hasSnooze ? ((dismissM.containsMouse || dismissM.pressed) ? parent.outerR : parent.innerR) : parent.outerR
+                        topRightRadius: parent.outerR
+                        bottomRightRadius: parent.outerR
+                        color: dismissM.containsMouse ? Theme.withAlpha(Theme.primary, 0.88) : Theme.primary
+                        scale: dismissM.pressed ? 0.96 : 1.0
+                        Behavior on topLeftRadius { enabled: Theme.animationsEnabled; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                        Behavior on bottomLeftRadius { enabled: Theme.animationsEnabled; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                        Behavior on scale { enabled: Theme.animationsEnabled; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+
+                        RowLayout {
+                            id: dismissRow
+                            anchors.centerIn: parent
+                            spacing: Theme.spacingS
+                            DIcon { name: "close"; size: 18; color: Theme.onPrimary || "#ffffff" }
+                            StyledText { text: "Dismiss"; font.pixelSize: Theme.fontSizeMedium; font.weight: Font.DemiBold; color: Theme.onPrimary || "#ffffff" }
+                        }
+
+                        MouseArea {
+                            id: dismissM
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (typeof ClockService.dismissActiveAlert === "function")
+                                    ClockService.dismissActiveAlert();
+                                else
+                                    ClockService.activeAlert = null;
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         // Dedicated TimePicker Modal for Reminder Time

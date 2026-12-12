@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Effects
 import Quickshell.Widgets
@@ -15,10 +16,21 @@ Item {
     property var targetWindow: null
 
     property string currentSection: SettingsData.libraryDefaultTab || "all" // "all", "playlists", "folders"
+    onCurrentSectionChanged: { VideoService.clearSelection(); VideoService.clearPlaylistSelection(); }
     property string selectedFolderName: ""
+    onSelectedFolderNameChanged: { VideoService.clearSelection(); VideoService.clearPlaylistSelection(); }
     property var selectedPlaylistObj: null
+    onSelectedPlaylistObjChanged: { VideoService.clearSelection(); VideoService.clearPlaylistSelection(); }
     readonly property var quickAccessFolders: SettingsData.quickAccessFolders || []
-    property bool includeHidden: SettingsData.videoIncludeHidden || false
+    readonly property var quickAccessPlaylists: SettingsData.quickAccessPlaylists || []
+    function toggleQuickAccessPlaylist(plName) {
+        const list = (SettingsData.quickAccessPlaylists || []).slice();
+        const idx = list.indexOf(plName);
+        if (idx >= 0) list.splice(idx, 1);
+        else list.push(plName);
+        SettingsData.quickAccessPlaylists = list;
+    }
+    readonly property bool includeHidden: currentViewState.includeHidden !== undefined ? currentViewState.includeHidden : (SettingsData.videoIncludeHidden || false)
     function toggleQuickAccessFolder(folderName) {
         const list = (SettingsData.quickAccessFolders || []).slice();
         const idx = list.indexOf(folderName);
@@ -26,12 +38,11 @@ Item {
         else list.splice(idx, 1);
         SettingsData.quickAccessFolders = list;
     }
-    property string sortOrder: "newest" // "newest", "oldest", "az", "za"
-    property string dateFilter: "all" // "all", "today", "7d", "30d"
-    property int gridItemSize: 184
-    property bool groupByDate: SettingsData.videoGroupByDate
+    readonly property string sortOrder: currentViewState.sortOrder !== undefined ? currentViewState.sortOrder : SettingsData.videoSortOrder // "newest", "oldest", "az", "za"
+    readonly property string dateFilter: currentViewState.dateFilter !== undefined ? currentViewState.dateFilter : SettingsData.videoDateFilter // "all", "today", "7d", "30d"
+    readonly property int gridItemSize: currentViewState.gridItemSize !== undefined ? currentViewState.gridItemSize : SettingsData.videoGridItemSize
+    readonly property bool groupByDate: currentViewState.groupByDate !== undefined ? currentViewState.groupByDate : SettingsData.videoGroupByDate
     property bool filterPopupOpen: false
-    property var viewStates: ({})
 
     readonly property string currentViewKey: {
         if (root.currentSection === "folders") return "folder:" + root.selectedFolderName;
@@ -39,29 +50,15 @@ Item {
         return "all";
     }
 
-    onCurrentViewKeyChanged: {
-        const st = viewStates[currentViewKey];
-        if (st) {
-            sortOrder = st.sortOrder || "newest";
-            dateFilter = st.dateFilter || "all";
-            gridItemSize = st.gridItemSize || 184;
-        } else {
-            sortOrder = "newest";
-            dateFilter = "all";
-            gridItemSize = 184;
-        }
-    }
+    readonly property var currentViewState: (SettingsData.videoViewStates && SettingsData.videoViewStates[currentViewKey]) ? SettingsData.videoViewStates[currentViewKey] : ({})
 
-    function _saveViewState() {
-        const copy = Object.assign({}, viewStates);
-        copy[currentViewKey] = { sortOrder: sortOrder, dateFilter: dateFilter, gridItemSize: gridItemSize };
-        viewStates = copy;
-        SettingsData.videoSortOrder = sortOrder;
-        SettingsData.videoDateFilter = dateFilter;
-        SettingsData.videoGridItemSize = gridItemSize;
+    function setViewState(patch) {
+        const all = Object.assign({}, SettingsData.videoViewStates || {});
+        const cur = Object.assign({}, all[currentViewKey] || {});
+        for (const k in patch) cur[k] = patch[k];
+        all[currentViewKey] = cur;
+        SettingsData.videoViewStates = all;
     }
-
-    onSortOrderChanged: _saveViewState()
     onDateFilterChanged: _saveViewState()
     onGridItemSizeChanged: _saveViewState()
 
@@ -111,21 +108,35 @@ Item {
     readonly property var groupedVideos: {
         if (!root.groupByDate) return [];
         const list = root.filteredVideos;
+        const mode = SettingsData.dateGroupingMode || "monthYear";
         const now = new Date();
         const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000;
         const yesterdayStart = todayStart - 86400;
         const weekStart = todayStart - 7 * 86400;
-        const groups = { "Today": [], "Yesterday": [], "This Week": [], "Earlier": [] };
+        const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+        const groups = {};
+        const order = [];
+        function addItem(key, item) {
+            if (!groups[key]) {
+                groups[key] = [];
+                order.push(key);
+            }
+            groups[key].push(item);
+        }
         for (let i = 0; i < list.length; i++) {
             const v = list[i];
             const t = v.modTime || 0;
-            if (t >= todayStart) groups["Today"].push(v);
-            else if (t >= yesterdayStart) groups["Yesterday"].push(v);
-            else if (t >= weekStart) groups["This Week"].push(v);
-            else groups["Earlier"].push(v);
+            if (t >= todayStart) addItem("Today", v);
+            else if (t >= yesterdayStart) addItem("Yesterday", v);
+            else if (t >= weekStart) addItem("This Week", v);
+            else if (mode === "relative") addItem("Earlier", v);
+            else {
+                const d = new Date(t * 1000);
+                const key = mode === "year" ? String(d.getFullYear()) : (months[d.getMonth()] + " " + d.getFullYear());
+                addItem(key, v);
+            }
         }
         const res = [];
-        const order = ["Today", "Yesterday", "This Week", "Earlier"];
         for (let j = 0; j < order.length; j++) {
             const k = order[j];
             if (groups[k].length > 0) res.push({ title: k, items: groups[k] });
@@ -268,7 +279,13 @@ Item {
                         { icon: "playlist_play", text: "Playlists" },
                         { icon: "collections_bookmark", text: "Albums" }
                     ]
-                    currentIndex: root.currentSection === "all" ? 0 : (root.currentSection === "playlists" ? 1 : 2)
+                    currentIndex: {
+                        if (SettingsData.showFavoriteAlbumsInSidebar) {
+                            if (root.currentSection === "folders" && root.selectedFolderName && root.quickAccessFolders.indexOf(root.selectedFolderName) !== -1) return -1;
+                            if (root.currentSection === "playlists" && root.selectedPlaylistObj && root.quickAccessPlaylists.indexOf(root.selectedPlaylistObj.name) !== -1) return -1;
+                        }
+                        return root.currentSection === "all" ? 0 : (root.currentSection === "playlists" ? 1 : 2);
+                    }
                     onActivated: index => {
                         if (index === 0) {
                             root.currentSection = "all";
@@ -277,31 +294,51 @@ Item {
                         } else if (index === 1) {
                             root.currentSection = "playlists";
                             root.selectedFolderName = "";
+                            root.selectedPlaylistObj = null;
                         } else if (index === 2) {
                             root.currentSection = "folders";
+                            root.selectedFolderName = "";
                             root.selectedPlaylistObj = null;
                         }
                     }
                 }
 
                 Item {
+                    id: qaSidebarHeader
+                    readonly property bool showQa: SettingsData.showFavoriteAlbumsInSidebar && (root.quickAccessFolders.length > 0 || root.quickAccessPlaylists.length > 0)
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 24
-                    visible: SettingsData.showFavoriteAlbumsInSidebar && root.quickAccessFolders.length > 0
+                    Layout.preferredHeight: showQa ? 24 : 0
+                    opacity: showQa ? 1.0 : 0.0
+                    visible: Layout.preferredHeight > 0.5
+                    clip: true
 
-                    StyledText {
+                    Behavior on Layout.preferredHeight { DAnim { duration: 180; easing.type: Easing.OutCubic } }
+                    Behavior on opacity { DAnim { duration: 160; easing.type: Easing.OutCubic } }
+
+                    RowLayout {
                         anchors.left: parent.left
                         anchors.leftMargin: Theme.spacingS
                         anchors.right: parent.right
                         anchors.rightMargin: Theme.spacingS
                         anchors.verticalCenter: parent.verticalCenter
                         visible: (SettingsData.sidebarStyle || "beside") !== "icons_only"
-                        text: "Quick access"
-                        font.pixelSize: Theme.fontSizeSmall - 1
-                        font.weight: Theme.fontWeightBold
-                        color: Theme.surfaceVariantText
-                        horizontalAlignment: (SettingsData.sidebarStyle || "beside") === "below" ? Text.AlignHCenter : Text.AlignLeft
-                        elide: Text.ElideRight
+                        spacing: 4
+
+                        DIcon {
+                            name: "bolt"
+                            size: 13
+                            color: Theme.primary
+                        }
+
+                        StyledText {
+                            Layout.fillWidth: true
+                            text: "Quick access"
+                            font.pixelSize: Theme.fontSizeSmall - 1
+                            font.weight: Theme.fontWeightBold
+                            color: Theme.surfaceVariantText
+                            horizontalAlignment: (SettingsData.sidebarStyle || "beside") === "below" ? Text.AlignHCenter : Text.AlignLeft
+                            elide: Text.ElideRight
+                        }
                     }
 
                     Rectangle {
@@ -317,15 +354,45 @@ Item {
                 AppSidebarRail {
                     Layout.fillWidth: true
                     Layout.preferredHeight: implicitHeight
-                    visible: SettingsData.showFavoriteAlbumsInSidebar && root.quickAccessFolders.length > 0
-                    model: root.quickAccessFolders.map(name => ({ icon: "folder", text: name }))
-                    currentIndex: root.currentSection === "folders" ? root.quickAccessFolders.indexOf(root.selectedFolderName) : -1
+                    opacity: qaSidebarHeader.showQa ? 1.0 : 0.0
+                    visible: qaSidebarHeader.showQa
+
+                    Behavior on opacity { DAnim { duration: 160; easing.type: Easing.OutCubic } }
+                    model: {
+                        const items = [];
+                        for (let i = 0; i < root.quickAccessFolders.length; i++) {
+                            items.push({ icon: "folder", text: root.quickAccessFolders[i] });
+                        }
+                        for (let j = 0; j < root.quickAccessPlaylists.length; j++) {
+                            items.push({ icon: "playlist_play", text: root.quickAccessPlaylists[j] });
+                        }
+                        return items;
+                    }
+                    currentIndex: {
+                        if (root.currentSection === "folders" && root.selectedFolderName) {
+                            return root.quickAccessFolders.indexOf(root.selectedFolderName);
+                        }
+                        if (root.currentSection === "playlists" && root.selectedPlaylistObj) {
+                            const idx = root.quickAccessPlaylists.indexOf(root.selectedPlaylistObj.name);
+                            return idx >= 0 ? (root.quickAccessFolders.length + idx) : -1;
+                        }
+                        return -1;
+                    }
                     onActivated: index => {
-                        const name = root.quickAccessFolders[index];
-                        if (!name) return;
-                        root.currentSection = "folders";
-                        root.selectedPlaylistObj = null;
-                        root.selectedFolderName = name;
+                        if (index < root.quickAccessFolders.length) {
+                            const name = root.quickAccessFolders[index];
+                            if (!name) return;
+                            root.currentSection = "folders";
+                            root.selectedPlaylistObj = null;
+                            root.selectedFolderName = name;
+                        } else {
+                            const pIdx = index - root.quickAccessFolders.length;
+                            const pName = root.quickAccessPlaylists[pIdx];
+                            if (!pName) return;
+                            root.currentSection = "playlists";
+                            root.selectedFolderName = "";
+                            root.selectedPlaylistObj = { name: pName, items: VideoService.customPlaylists[pName] || [] };
+                        }
                     }
                 }
 
@@ -350,7 +417,7 @@ Item {
         // Main Content Card
         Rectangle {
             id: mainContentCard
-            anchors.left: SettingsData.sidebarFloating ? parent.left : sidebar.right
+            anchors.left: (SettingsData.sidebarFloating && sidebar._isHidden) ? parent.left : sidebar.right
             anchors.leftMargin: Theme.spacingM
             anchors.top: parent.top
             anchors.topMargin: Theme.spacingM
@@ -364,153 +431,432 @@ Item {
             border.color: Theme.withAlpha(Theme.outlineVariant, 0.25)
             clip: true
 
-            // Sub-header for playlists / folders navigation
-            Rectangle {
-                id: sectionHeaderBar
+            // Sub-view: Playlists Grid (matches Albums Grid)
+            GridView {
+                id: playlistsListView
+                readonly property real gridGap: Theme.spacingM
+                readonly property real availW: Math.max(100, mainContentCard.width - Theme.spacingM * 2)
+                readonly property int cols: Math.max(1, Math.floor((availW + gridGap) / (root.gridItemSize + gridGap)))
+                readonly property real cardW: (availW - (cols - 1) * gridGap) / cols
+                readonly property real cardH: SettingsData.thumbnailAspectRatio === "rectangle" ? Math.round(cardW * 0.5625) : cardW
                 anchors.left: parent.left
-                anchors.right: parent.right
+                anchors.leftMargin: Theme.spacingM
                 anchors.top: parent.top
-                height: 48
-                visible: (root.currentSection !== "all" && !(root.currentSection === "folders" && root.selectedFolderName === "")) || (root.selectedFolderName !== "" || root.selectedPlaylistObj !== null)
-                color: Theme.surfaceContainerHigh
-                topLeftRadius: Theme.cornerRadiusXL
-                topRightRadius: Theme.cornerRadiusXL
-                z: 10
+                anchors.topMargin: Theme.spacingM
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: Theme.spacingM
+                width: availW + gridGap
+                topMargin: 68
+                cellWidth: cardW + gridGap
+                cellHeight: cardH + 36 + gridGap
+                clip: true
+                visible: root.currentSection === "playlists" && !root.selectedPlaylistObj
+                model: {
+                    const q = (VideoService.searchQuery || "").trim().toLowerCase();
+                    return Object.keys(VideoService.customPlaylists)
+                        .filter(k => !q || k.toLowerCase().indexOf(q) !== -1)
+                        .map(k => ({ name: k, items: VideoService.customPlaylists[k] || [] }));
+                }
 
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: Theme.spacingM
-                    anchors.rightMargin: Theme.spacingM
-                    spacing: Theme.spacingS
+                header: Column {
+                    width: playlistsListView.width - playlistsListView.gridGap
+                    spacing: Style.spacingL
+                    bottomPadding: Style.spacingM
 
-                    DIconButton {
-                        visible: root.selectedFolderName !== "" || root.selectedPlaylistObj !== null
-                        iconName: "arrow_back"
-                        size: "s"
-                        variant: "standard"
-                        tooltipText: "Back"
-                        onClicked: {
-                            root.selectedFolderName = "";
-                            root.selectedPlaylistObj = null;
+                    Column {
+                        width: parent.width
+                        spacing: Style.spacingM
+                        clip: true
+                        opacity: root.quickAccessPlaylists.length > 0 ? 1.0 : 0.0
+                        height: root.quickAccessPlaylists.length > 0 ? implicitHeight : 0
+                        visible: height > 0.5
+
+                        Behavior on opacity { DAnim { duration: 180; easing.type: Easing.OutCubic } }
+                        Behavior on height { DAnim { duration: 200; easing.type: Easing.OutCubic } }
+
+                        RowLayout {
+                            spacing: Style.spacingS
+                            DIcon { name: "bolt"; size: Theme.iconSizeMedium; color: Theme.primary }
+                            StyledText { text: "Quick Access"; font.pixelSize: Theme.fontSizeLarge; font.weight: Theme.fontWeightBold; color: Theme.surfaceText }
                         }
-                    }
 
-                    StyledText {
-                        Layout.fillWidth: true
-                        text: {
-                            if (root.selectedPlaylistObj) return "Playlist: " + root.selectedPlaylistObj.name;
-                            if (root.selectedFolderName) return "Album: " + root.selectedFolderName;
-                            if (root.currentSection === "playlists") return "Custom Playlists";
-                            if (root.currentSection === "folders") return "Video Albums";
-                            if (root.currentSection === "favorites") return "Favorites";
-                            return "Videos";
-                        }
-                        font.pixelSize: Theme.fontSizeMedium
-                        font.weight: Font.DemiBold
-                        color: Theme.surfaceText
-                    }
+                        Flow {
+                            width: parent.width
+                            spacing: playlistsListView.gridGap
+                            add: Transition {
+                                NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 180; easing.type: Easing.OutCubic }
+                                NumberAnimation { property: "scale"; from: 0.88; to: 1.0; duration: 180; easing.type: Easing.OutCubic }
+                            }
+                            move: Transition {
+                                NumberAnimation { properties: "x,y"; duration: 200; easing.type: Easing.OutCubic }
+                            }
+                            Repeater {
+                                model: root.quickAccessPlaylists.map(k => ({ name: k, items: VideoService.customPlaylists[k] || [] }))
+                                delegate: Item {
+                                    id: qaPlDelegate
+                                    required property var modelData
+                                    width: playlistsListView.cardW
+                                    height: playlistsListView.cardH + 36
+                                    opacity: 0.0
+                                    scale: 0.90
+                                    Component.onCompleted: {
+                                        opacity = 1.0;
+                                        scale = 1.0;
+                                    }
+                                    Behavior on opacity { DAnim { duration: 200; easing.type: Easing.OutCubic } }
+                                    Behavior on scale { DAnim { duration: 200; easing.type: Easing.OutCubic } }
 
-                    // Create New Playlist button
-                    DButton {
-                        visible: root.currentSection === "playlists" && !root.selectedPlaylistObj
-                        text: "New Playlist"
-                        iconName: "playlist_add"
-                        onClicked: newPlaylistDialog.open()
-                    }
+                                    readonly property var plVideos: {
+                                        const paths = qaPlDelegate.modelData.items || [];
+                                        const vids = (VideoService.galleryData && VideoService.galleryData.allVideos) ? VideoService.galleryData.allVideos : [];
+                                        const found = [];
+                                        for (let i = paths.length - 1; i >= 0; i--) {
+                                            for (let j = 0; j < vids.length; j++) {
+                                                if (vids[j] && vids[j].path === paths[i]) {
+                                                    found.push(vids[j]);
+                                                    break;
+                                                }
+                                            }
+                                        }
+                                        found.sort((a, b) => (b.modTime || 0) - (a.modTime || 0));
+                                        return found.slice(0, 1);
+                                    }
 
-                    // Play all in this folder/playlist button
-                    DButton {
-                        visible: (root.selectedPlaylistObj || root.selectedFolderName) && root.filteredVideos.length > 0
-                        text: "Play All"
-                        iconName: "play_arrow"
-                        onClicked: {
-                            if (root.selectedPlaylistObj) {
-                                VideoService.playCustomPlaylist(root.selectedPlaylistObj.name);
-                            } else if (root.selectedFolderName) {
-                                VideoService.playVideoList(root.filteredVideos.map(v => v.path), 0);
+                                    Column {
+                                        anchors.fill: parent
+                                        spacing: 6
+
+                                        ClippingRectangle {
+                                            width: parent.width
+                                            height: playlistsListView.cardH
+                                            radius: Theme.cornerRadiusL
+                                            color: qaPlCardMouse.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh
+                                            border.color: qaPlCardMouse.containsMouse ? Theme.primary : Theme.withAlpha(Theme.outlineVariant, 0.25)
+                                            border.width: qaPlCardMouse.containsMouse ? 1.5 : 1
+
+                                            Image {
+                                                anchors.fill: parent
+                                                visible: qaPlDelegate.plVideos.length > 0 && !!qaPlDelegate.plVideos[0].thumbnail
+                                                source: (qaPlDelegate.plVideos.length > 0 && qaPlDelegate.plVideos[0].thumbnail) ? ("file://" + qaPlDelegate.plVideos[0].thumbnail) : ""
+                                                fillMode: Image.PreserveAspectCrop
+                                                asynchronous: true
+                                            }
+
+                                            DIcon {
+                                                anchors.centerIn: parent
+                                                visible: qaPlDelegate.plVideos.length === 0 || !qaPlDelegate.plVideos[0].thumbnail
+                                                name: "playlist_play"
+                                                size: 36
+                                                color: Theme.withAlpha(Theme.primary, 0.7)
+                                            }
+
+                                            Rectangle {
+                                                anchors.top: parent.top
+                                                anchors.right: parent.right
+                                                anchors.margins: 6
+                                                width: 28; height: 28; radius: 14
+                                                color: Theme.primary
+                                                border.width: 1.5; border.color: "#ffffff"
+                                                DIcon { anchors.centerIn: parent; name: "keep"; size: 16; color: "#ffffff" }
+                                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.toggleQuickAccessPlaylist(qaPlDelegate.modelData.name) }
+                                            }
+
+                                            Rectangle {
+                                                anchors.right: parent.right
+                                                anchors.bottom: parent.bottom
+                                                anchors.margins: 6
+                                                width: 28; height: 28
+                                                radius: qaPlPlayMouse.containsMouse ? 14 : (Theme.cornerRadiusS ?? 8)
+                                                opacity: ((qaPlDelegate.modelData.items && qaPlDelegate.modelData.items.length > 0) && (qaPlCardMouse.containsMouse || qaPlPlayMouse.containsMouse)) ? 1.0 : 0.0
+                                                visible: opacity > 0.01
+                                                color: qaPlPlayMouse.containsMouse ? Qt.rgba(0, 0, 0, 0.85) : Qt.rgba(0, 0, 0, 0.72)
+                                                border.width: 1.5; border.color: Qt.rgba(1, 1, 1, 0.75)
+                                                Behavior on opacity { DAnim { duration: 150; easing.type: Easing.OutCubic } }
+                                                Behavior on radius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                                                DIcon { anchors.centerIn: parent; name: "play_arrow"; size: 16; color: "#ffffff" }
+                                                MouseArea { id: qaPlPlayMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: VideoService.playCustomPlaylist(qaPlDelegate.modelData.name) }
+                                            }
+                                        }
+
+                                        RowLayout {
+                                            width: parent.width
+                                            spacing: 6
+                                            DIcon { name: "playlist_play"; size: 15; color: Theme.primary }
+                                            Item {
+                                                Layout.fillWidth: true
+                                                height: qaPlTitle.implicitHeight
+                                                clip: true
+                                                StyledText {
+                                                    id: qaPlTitle
+                                                    text: qaPlDelegate.modelData.name || "Untitled Playlist"
+                                                    font.pixelSize: Theme.fontSizeSmall
+                                                    font.weight: Font.Medium
+                                                    color: Theme.surfaceText
+                                                    maximumLineCount: 1
+                                                    elide: (qaPlCardMouse.containsMouse && implicitWidth > parent.width) ? Text.ElideNone : Text.ElideRight
+                                                    width: (qaPlCardMouse.containsMouse && implicitWidth > parent.width) ? implicitWidth : parent.width
+                                                    SequentialAnimation on x {
+                                                        running: qaPlCardMouse.containsMouse && qaPlTitle.implicitWidth > qaPlTitle.parent.width
+                                                        loops: Animation.Infinite
+                                                        onRunningChanged: if (!running) qaPlTitle.x = 0
+                                                        PauseAnimation { duration: 350 }
+                                                        NumberAnimation { to: -(qaPlTitle.implicitWidth - qaPlTitle.parent.width + 8); duration: Math.max(1200, (qaPlTitle.implicitWidth - qaPlTitle.parent.width) * 25); easing.type: Easing.Linear }
+                                                        PauseAnimation { duration: 600 }
+                                                        NumberAnimation { to: 0; duration: 300; easing.type: Easing.OutCubic }
+                                                    }
+                                                }
+                                            }
+                                            DIcon { name: "movie"; size: 13; color: Theme.surfaceVariantText }
+                                            StyledText { text: (qaPlDelegate.modelData.items ? qaPlDelegate.modelData.items.length : 0); font.pixelSize: Theme.fontSizeSmall - 1; color: Theme.surfaceVariantText }
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        id: qaPlCardMouse
+                                        anchors.fill: parent
+                                        z: -1
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                        onClicked: mouse => {
+                                            if (mouse.button === Qt.RightButton) {
+                                                const pt = qaPlCardMouse.mapToItem(null, mouse.x, mouse.y);
+                                                playlistContextMenu.openAt(qaPlDelegate.modelData.name, pt.x, pt.y);
+                                            } else {
+                                                root.selectedPlaylistObj = qaPlDelegate.modelData;
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
+
+                    RowLayout {
+                        spacing: Style.spacingS
+                        DIcon { name: "playlist_play"; size: Theme.iconSizeMedium; color: Theme.primary }
+                        StyledText { text: "Playlists"; font.pixelSize: Theme.fontSizeLarge; font.weight: Theme.fontWeightBold; color: Theme.surfaceText }
+                    }
                 }
-            }
 
-            // Sub-view: Playlists List (when no playlist selected)
-            ListView {
-                id: playlistsListView
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: sectionHeaderBar.bottom
-                anchors.bottom: parent.bottom
-                anchors.margins: Theme.spacingM
-                spacing: Theme.spacingS
-                clip: true
-                visible: root.currentSection === "playlists" && !root.selectedPlaylistObj
-                model: VideoService.customPlaylists
-
-                delegate: Rectangle {
+                delegate: Item {
                     id: plDelegate
                     required property var modelData
                     required property int index
-                    width: playlistsListView.width
-                    height: 56
-                    radius: Style.cornerRadiusM
-                    color: plMouse.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh
-                    border.color: Theme.withAlpha(Theme.outlineVariant, 0.2)
-                    border.width: 1
+                    width: playlistsListView.cardW
+                    height: playlistsListView.cardH + 36
+                    readonly property bool isPlSelected: VideoService.isPlaylistSelected(plDelegate.modelData.name)
+                    readonly property bool isPlMenuOpen: playlistContextMenu.visible && playlistContextMenu.targetPlaylist === plDelegate.modelData.name
 
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: Theme.spacingM
-                        anchors.rightMargin: Theme.spacingM
-                        spacing: Theme.spacingM
-
-                        DIcon {
-                            name: "playlist_play"
-                            size: 24
-                            color: Theme.primary
+                    readonly property var plVideos: {
+                        const paths = plDelegate.modelData.items || [];
+                        const vids = (VideoService.galleryData && VideoService.galleryData.allVideos) ? VideoService.galleryData.allVideos : [];
+                        const found = [];
+                        for (let i = paths.length - 1; i >= 0; i--) {
+                            for (let j = 0; j < vids.length; j++) {
+                                if (vids[j] && vids[j].path === paths[i]) {
+                                    found.push(vids[j]);
+                                    break;
+                                }
+                            }
                         }
+                        found.sort((a, b) => (b.modTime || 0) - (a.modTime || 0));
+                        return found.slice(0, 4);
+                    }
 
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 2
+                    Column {
+                        anchors.fill: parent
+                        spacing: 6
 
-                            StyledText {
-                                text: plDelegate.modelData.name || "Untitled Playlist"
-                                font.pixelSize: Theme.fontSizeMedium
-                                font.weight: Font.Medium
-                                color: Theme.surfaceText
+                        ClippingRectangle {
+                            width: parent.width
+                            height: playlistsListView.cardH
+                            radius: Theme.cornerRadiusL
+                            color: plDelegate.isPlSelected
+                                ? Theme.withAlpha(Theme.primary, plMouse.containsMouse ? 0.42 : 0.34)
+                                : (plDelegate.isPlMenuOpen ? Theme.withAlpha(Theme.primary, 0.42) : (plMouse.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh))
+                            border.color: (plMouse.containsMouse || plDelegate.isPlSelected || plDelegate.isPlMenuOpen) ? Theme.primary : Theme.withAlpha(Theme.outlineVariant, 0.25)
+                            border.width: (plMouse.containsMouse || plDelegate.isPlSelected || plDelegate.isPlMenuOpen) ? 1.5 : 1
+
+                            ClippingRectangle {
+                                anchors.fill: parent
+                                anchors.margins: (plDelegate.isPlSelected || plDelegate.isPlMenuOpen) ? 10 : 0
+                                radius: (plDelegate.isPlSelected || plDelegate.isPlMenuOpen) ? Style.cornerRadiusM : Theme.cornerRadiusL
+                                color: "transparent"
+                                Behavior on anchors.margins { DAnim { duration: Theme.shortDuration; easing.bezierCurve: Theme.expressiveCurves.standard } }
+
+                                Image {
+                                    anchors.fill: parent
+                                    visible: plDelegate.plVideos.length > 0 && !!plDelegate.plVideos[0].thumbnail
+                                    source: (plDelegate.plVideos.length > 0 && plDelegate.plVideos[0].thumbnail) ? ("file://" + plDelegate.plVideos[0].thumbnail) : ""
+                                    fillMode: Image.PreserveAspectCrop
+                                    asynchronous: true
+                                }
+
+                                DIcon {
+                                    anchors.centerIn: parent
+                                    visible: plDelegate.plVideos.length === 0 || !plDelegate.plVideos[0].thumbnail
+                                    name: "playlist_play"
+                                    size: 36
+                                    color: Theme.withAlpha(Theme.primary, 0.7)
+                                }
                             }
 
-                            StyledText {
-                                text: (plDelegate.modelData.items ? plDelegate.modelData.items.length : 0) + " videos"
-                                font.pixelSize: Theme.fontSizeSmall
+                            // Top-left Selection Check Badge
+                            Rectangle {
+                                anchors.left: parent.left
+                                anchors.top: parent.top
+                                anchors.margins: (plDelegate.isPlSelected || plDelegate.isPlMenuOpen) ? 14 : 8
+                                width: 22; height: 22; radius: 11
+                                visible: VideoService.playlistSelectionMode || plMouse.containsMouse
+                                color: plDelegate.isPlSelected ? Theme.primary : Qt.rgba(0, 0, 0, 0.55)
+                                border.color: plDelegate.isPlSelected ? Theme.primary : Qt.rgba(1, 1, 1, 0.7)
+                                border.width: 1.5
+                                Behavior on anchors.margins { DAnim { duration: Theme.shortDuration; easing.bezierCurve: Theme.expressiveCurves.standard } }
+                                DIcon { anchors.centerIn: parent; visible: plDelegate.isPlSelected; name: "check"; size: 13; color: Theme.onPrimary || "#ffffff" }
+                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: VideoService.toggleSelectPlaylist(plDelegate.modelData.name) }
+                            }
+
+                            // Top-right Pin to Sidebar button (matches Album pin UI)
+                            Rectangle {
+                                id: plPinBtn
+                                readonly property bool isPinned: root.quickAccessPlaylists.indexOf(plDelegate.modelData.name) !== -1
+                                anchors.top: parent.top
+                                anchors.right: parent.right
+                                anchors.margins: 6
+                                width: 28
+                                height: 28
+                                radius: (isPinned || plPinMouse.containsMouse || plPinMouse.pressed) ? height / 2 : (Theme.cornerRadiusS ?? 8)
+                                opacity: (plMouse.containsMouse || isPinned || plPinMouse.containsMouse) ? 1.0 : 0.0
+                                visible: opacity > 0.01
+                                color: isPinned ? Theme.primary : (plPinMouse.containsMouse ? Qt.rgba(0, 0, 0, 0.85) : Qt.rgba(0, 0, 0, 0.72))
+                                border.width: 1.5
+                                border.color: isPinned ? "#ffffff" : Qt.rgba(1, 1, 1, 0.75)
+                                scale: plPinMouse.pressed ? 0.92 : (plPinMouse.containsMouse ? 1.06 : 1.0)
+
+                                Behavior on opacity { DAnim { duration: 150; easing.type: Easing.OutCubic } }
+                                Behavior on radius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                                Behavior on scale { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                                Behavior on color { DColorAnim { duration: Style.shortDuration } }
+
+                                DIcon {
+                                    anchors.centerIn: parent
+                                    name: "keep"
+                                    size: 16
+                                    color: "#ffffff"
+                                }
+
+                                MouseArea {
+                                    id: plPinMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.toggleQuickAccessPlaylist(plDelegate.modelData.name)
+                                }
+                                DTooltipHost { target: plPinBtn; hoverArea: plPinMouse; text: plPinBtn.isPinned ? "Unpin from sidebar" : "Pin to sidebar"; side: "bottom" }
+                            }
+
+                            // Bottom-right Instant Play button (matches Album pin UI)
+                            Rectangle {
+                                id: plPlayBtn
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                anchors.margins: 6
+                                width: 28
+                                height: 28
+                                radius: (plPlayMouse.containsMouse || plPlayMouse.pressed) ? height / 2 : (Theme.cornerRadiusS ?? 8)
+                                opacity: ((plDelegate.modelData.items && plDelegate.modelData.items.length > 0) && (plMouse.containsMouse || plPlayMouse.containsMouse)) ? 1.0 : 0.0
+                                visible: opacity > 0.01
+                                color: plPlayMouse.containsMouse ? Qt.rgba(0, 0, 0, 0.85) : Qt.rgba(0, 0, 0, 0.72)
+                                border.width: 1.5
+                                border.color: Qt.rgba(1, 1, 1, 0.75)
+                                scale: plPlayMouse.pressed ? 0.92 : (plPlayMouse.containsMouse ? 1.06 : 1.0)
+
+                                Behavior on opacity { DAnim { duration: 150; easing.type: Easing.OutCubic } }
+                                Behavior on radius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                                Behavior on scale { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                                Behavior on color { DColorAnim { duration: Style.shortDuration } }
+
+                                DIcon {
+                                    anchors.centerIn: parent
+                                    name: "play_arrow"
+                                    size: 16
+                                    color: "#ffffff"
+                                }
+
+                                MouseArea {
+                                    id: plPlayMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: VideoService.playCustomPlaylist(plDelegate.modelData.name)
+                                }
+                                DTooltipHost { target: plPlayBtn; hoverArea: plPlayMouse; text: "Play playlist"; side: "top" }
+                            }
+                        }
+
+                        RowLayout {
+                            width: parent.width
+                            spacing: 6
+                            DIcon {
+                                name: "playlist_play"
+                                size: 15
+                                color: Theme.primary
+                            }
+                            Item {
+                                Layout.fillWidth: true
+                                height: plTitleText.implicitHeight
+                                clip: true
+                                StyledText {
+                                    id: plTitleText
+                                    text: plDelegate.modelData.name || "Untitled Playlist"
+                                    font.pixelSize: Theme.fontSizeSmall
+                                    font.weight: Font.Medium
+                                    color: Theme.surfaceText
+                                    maximumLineCount: 1
+                                    elide: (plMouse.containsMouse && implicitWidth > parent.width) ? Text.ElideNone : Text.ElideRight
+                                    width: (plMouse.containsMouse && implicitWidth > parent.width) ? implicitWidth : parent.width
+                                    SequentialAnimation on x {
+                                        running: plMouse.containsMouse && plTitleText.implicitWidth > plTitleText.parent.width
+                                        loops: Animation.Infinite
+                                        onRunningChanged: if (!running) plTitleText.x = 0
+                                        PauseAnimation { duration: 350 }
+                                        NumberAnimation { to: -(plTitleText.implicitWidth - plTitleText.parent.width + 8); duration: Math.max(1200, (plTitleText.implicitWidth - plTitleText.parent.width) * 25); easing.type: Easing.Linear }
+                                        PauseAnimation { duration: 600 }
+                                        NumberAnimation { to: 0; duration: 300; easing.type: Easing.OutCubic }
+                                    }
+                                }
+                            }
+                            DIcon {
+                                name: "movie"
+                                size: 13
                                 color: Theme.surfaceVariantText
                             }
-                        }
-
-                        DIconButton {
-                            iconName: "play_arrow"
-                            size: "s"
-                            variant: "filled"
-                            tooltipText: "Play all"
-                            onClicked: VideoService.playCustomPlaylist(plDelegate.modelData)
-                        }
-
-                        DIconButton {
-                            iconName: "delete"
-                            size: "s"
-                            variant: "standard"
-                            tooltipText: "Delete playlist"
-                            onClicked: VideoService.deleteCustomPlaylist(plDelegate.modelData.id)
+                            StyledText {
+                                text: (plDelegate.modelData.items ? plDelegate.modelData.items.length : 0)
+                                font.pixelSize: Theme.fontSizeSmall - 1
+                                color: Theme.surfaceVariantText
+                            }
                         }
                     }
 
                     MouseArea {
                         id: plMouse
                         anchors.fill: parent
+                        z: -1
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: root.selectedPlaylistObj = plDelegate.modelData
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        onClicked: mouse => {
+                            if (mouse.button === Qt.RightButton) {
+                                const pt = plMouse.mapToItem(null, mouse.x, mouse.y);
+                                playlistContextMenu.openAt(plDelegate.modelData.name, pt.x, pt.y);
+                            } else if (VideoService.playlistSelectionMode || (mouse.modifiers & Qt.ControlModifier)) {
+                                VideoService.toggleSelectPlaylist(plDelegate.modelData.name);
+                            } else {
+                                root.selectedPlaylistObj = plDelegate.modelData;
+                            }
+                        }
                     }
                 }
             }
@@ -1055,7 +1401,7 @@ Item {
                 id: videoGridContainer
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.top: (sectionHeaderBar.visible ? sectionHeaderBar.bottom : parent.top)
+                anchors.top: parent.top
                 anchors.bottom: parent.bottom
                 visible: root.currentSection === "all" || root.selectedFolderName !== "" || root.selectedPlaylistObj !== null
 
@@ -1068,11 +1414,9 @@ Item {
                         anchors.centerIn: parent
                         spacing: Theme.spacingM
 
-                        DIcon {
+                        DLoadingIndicator {
+                            contained: true
                             anchors.horizontalCenter: parent.horizontalCenter
-                            name: "hourglass_empty"
-                            size: 48
-                            color: Theme.primary
                         }
 
                         StyledText {
@@ -1136,16 +1480,6 @@ Item {
                         }
                     }
                 }
-                // Top-center floating refresh indicator (Android Chrome style)
-                DLoadingIndicator {
-                    contained: true
-                    visible: VideoService.isGalleryLoading
-                    anchors.top: parent.top
-                    anchors.topMargin: sectionHeaderBar.visible ? 120 : 72
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    z: 20
-                }
-
                 // Video Grid View with equal left/right gaps
                 GridView {
                     id: videoGridView
@@ -1163,7 +1497,7 @@ Item {
                     width: availW + gridGap
                     topMargin: root.currentSection === "all" ? 68 : 0
                     cellWidth: actualTileSize + gridGap
-                    cellHeight: actualTileSize + gridGap
+                    cellHeight: (SettingsData.thumbnailAspectRatio === "rectangle" ? Math.round(actualTileSize * 0.5625) : actualTileSize) + gridGap
                     clip: true
                     maximumFlickVelocity: 4500
                     flickDeceleration: 2200
@@ -1188,6 +1522,9 @@ Item {
                         itemSize: videoGridView.actualTileSize
                         isFirstInGroup: (index % Math.max(1, videoGridView.cols)) === 0
                         isLastInGroup: (index % Math.max(1, videoGridView.cols)) === Math.max(1, videoGridView.cols) - 1 || index === videoGridView.count - 1
+                        isMenuOpen: galleryContextMenu.visible && galleryContextMenu.targetPath === modelData.path
+                        contextPaths: root.filteredVideos.map(v => v.path)
+                        onRightClicked: (fp, fn, wx, wy) => galleryContextMenu.openAt(fp, fn, wx, wy)
                     }
 
                     displaced: Transition {
@@ -1210,45 +1547,210 @@ Item {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.top: parent.top
-                    anchors.topMargin: sectionHeaderBar.visible ? 124 : 76
+                    anchors.topMargin: 76
                     anchors.bottom: parent.bottom
-                    anchors.bottomMargin: Theme.spacingM
-                    anchors.leftMargin: Theme.spacingM
-                    anchors.rightMargin: Theme.spacingM
+                    anchors.bottomMargin: 12
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
+                    readonly property real gridGap: Theme.spacingM
+                    readonly property real innerWidth: Math.max(100, width - Style.spacingS * 2)
+                    readonly property int cols: Math.max(1, Math.floor((innerWidth + gridGap) / (root.gridItemSize + gridGap)))
+                    readonly property real actualTileSize: Math.max(80, (innerWidth - (cols - 1) * gridGap) / cols)
                     topMargin: 0
-                    spacing: Theme.spacingL
+                    bottomMargin: 0
+                    spacing: 8
                     clip: true
+                    fadeEdges: false
+                    showScrollBar: true
                     maximumFlickVelocity: 4500
                     flickDeceleration: 2200
                     visible: root.groupByDate && root.filteredVideos.length > 0
                     model: root.groupedVideos
 
-                    delegate: Column {
+                    delegate: Item {
                         id: grpCol
                         required property var modelData
+                        required property int index
                         width: groupedVideoList.width
-                        height: implicitHeight
-                        spacing: Theme.spacingS
-
-                        StyledText {
-                            text: grpCol.modelData.title
-                            font.pixelSize: Theme.fontSizeMedium
-                            font.weight: Font.DemiBold
-                            color: Theme.surfaceText
+                        height: grpInnerCol.implicitHeight + Style.spacingS * 2
+                        readonly property int selectedInGroupCount: {
+                            const items = grpCol.modelData.items;
+                            if (!items || items.length === 0) return 0;
+                            let c = 0;
+                            for (let i = 0; i < items.length; i++) {
+                                if (VideoService.isSelected(items[i].path)) c++;
+                            }
+                            return c;
                         }
+                        readonly property bool isGroupSelected: (grpCol.modelData.items && grpCol.modelData.items.length > 0) && selectedInGroupCount === grpCol.modelData.items.length
+                        readonly property bool isGroupIndeterminate: (grpCol.modelData.items && grpCol.modelData.items.length > 1) && selectedInGroupCount > 0 && !isGroupSelected
+                        readonly property bool showGroupCheckbox: (grpCol.modelData.items && grpCol.modelData.items.length > 0) && (headerHover.hovered || VideoService.selectionMode)
+
+                        // Entire-group selection frame (segmented across adjacent selected groups, matches GalleryTimeline)
+                        Rectangle {
+                            readonly property bool prevGroupSel: {
+                                const m = groupedVideoList.model;
+                                const idx = grpCol.index - 1;
+                                if (!m || idx < 0 || idx >= m.length) return false;
+                                const items = m[idx].items || [];
+                                if (items.length === 0) return false;
+                                for (let i = 0; i < items.length; i++) {
+                                    if (!VideoService.isSelected(items[i].path)) return false;
+                                }
+                                return true;
+                            }
+                            readonly property bool nextGroupSel: {
+                                const m = groupedVideoList.model;
+                                const idx = grpCol.index + 1;
+                                if (!m || idx < 0 || idx >= m.length) return false;
+                                const items = m[idx].items || [];
+                                if (items.length === 0) return false;
+                                for (let i = 0; i < items.length; i++) {
+                                    if (!VideoService.isSelected(items[i].path)) return false;
+                                }
+                                return true;
+                            }
+
+                            x: 0
+                            y: 0
+                            width: grpCol.width
+                            height: grpCol.height
+                            z: -1
+                            topLeftRadius: prevGroupSel ? (Style.cornerRadiusXS ?? 4) : Style.cornerRadiusL
+                            topRightRadius: prevGroupSel ? (Style.cornerRadiusXS ?? 4) : Style.cornerRadiusL
+                            bottomLeftRadius: nextGroupSel ? (Style.cornerRadiusXS ?? 4) : Style.cornerRadiusL
+                            bottomRightRadius: nextGroupSel ? (Style.cornerRadiusXS ?? 4) : Style.cornerRadiusL
+                            transformOrigin: Item.TopLeft
+                            opacity: grpCol.isGroupSelected ? 1.0 : 0.0
+                            scale: grpCol.isGroupSelected ? 1.0 : 0.15
+                            color: Theme.withAlpha(Theme.primary, 0.14)
+                            border.width: 1.5
+                            border.color: Theme.withAlpha(Theme.primary, 0.5)
+
+                            Behavior on opacity { DAnim { duration: Theme.shortDuration; easing.bezierCurve: Theme.expressiveCurves.standard } }
+                            Behavior on scale { DAnim { duration: Theme.shortDuration; easing.bezierCurve: Theme.expressiveCurves.standard } }
+                            Behavior on topLeftRadius { DAnim { duration: Theme.shortDuration; easing.bezierCurve: Theme.expressiveCurves.standard } }
+                            Behavior on topRightRadius { DAnim { duration: Theme.shortDuration; easing.bezierCurve: Theme.expressiveCurves.standard } }
+                            Behavior on bottomLeftRadius { DAnim { duration: Theme.shortDuration; easing.bezierCurve: Theme.expressiveCurves.standard } }
+                            Behavior on bottomRightRadius { DAnim { duration: Theme.shortDuration; easing.bezierCurve: Theme.expressiveCurves.standard } }
+                        }
+
+                        Column {
+                            id: grpInnerCol
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.leftMargin: Style.spacingS
+                            anchors.rightMargin: Style.spacingS
+                            anchors.topMargin: Style.spacingS
+                            spacing: Theme.spacingS
+
+                            Item {
+                                width: parent.width
+                                height: Math.max(dateTitleText.implicitHeight, Style.iconSize)
+
+                                HoverHandler {
+                                    id: headerHover
+                                }
+
+                                RowLayout {
+                                    anchors.left: parent.left
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    spacing: Style.spacingS
+
+                                    // Calendar icon that animates into Selection Checkbox on hover or selection mode
+                                    Item {
+                                        width: Style.iconSize
+                                        height: Style.iconSize
+
+                                        DIcon {
+                                            anchors.centerIn: parent
+                                            name: "calendar_today"
+                                            size: Style.iconSizeSmall
+                                            color: Theme.surfaceVariantText
+                                            opacity: grpCol.showGroupCheckbox ? 0.0 : 1.0
+                                            scale: grpCol.showGroupCheckbox ? 0.6 : 1.0
+
+                                            Behavior on opacity { DAnim { duration: Theme.shortDuration; easing.bezierCurve: Theme.expressiveCurves.standard } }
+                                            Behavior on scale { DAnim { duration: Theme.shortDuration; easing.bezierCurve: Style.expressiveCurves.standard } }
+                                        }
+
+                                        Rectangle {
+                                            id: groupCheckBtn
+                                            anchors.fill: parent
+                                            radius: height / 2
+                                            opacity: grpCol.showGroupCheckbox ? 1.0 : 0.0
+                                            visible: opacity > 0
+                                            color: (grpCol.isGroupSelected || grpCol.isGroupIndeterminate)
+                                                ? (groupCheckMouse.containsMouse ? Theme.primaryContainer : Theme.primary)
+                                                : (groupCheckMouse.containsMouse ? Theme.withAlpha(Theme.surfaceVariant, 0.45) : Theme.withAlpha(Theme.surfaceVariant, 0.2))
+                                            border.color: (grpCol.isGroupSelected || grpCol.isGroupIndeterminate)
+                                                ? Theme.primary
+                                                : (groupCheckMouse.containsMouse ? Theme.surfaceText : Theme.withAlpha(Theme.surfaceText, 0.6))
+                                            border.width: (grpCol.isGroupSelected || grpCol.isGroupIndeterminate) ? 0 : 1.5
+                                            scale: grpCol.showGroupCheckbox ? (groupCheckMouse.pressed ? 0.9 : (groupCheckMouse.containsMouse ? 1.1 : 1.0)) : 0.6
+
+                                            Behavior on opacity { DAnim { duration: Theme.shortDuration; easing.bezierCurve: Theme.expressiveCurves.standard } }
+                                            Behavior on color { ColorAnimation { duration: Theme.shortDuration } }
+                                            Behavior on border.color { ColorAnimation { duration: Theme.shortDuration } }
+                                            Behavior on scale { NumberAnimation { duration: Theme.shortDuration; easing.type: Easing.OutCubic } }
+
+                                            DIcon {
+                                                anchors.centerIn: parent
+                                                visible: grpCol.isGroupSelected || grpCol.isGroupIndeterminate
+                                                name: grpCol.isGroupSelected ? "check" : "remove"
+                                                size: Style.iconSizeSmall
+                                                color: groupCheckMouse.containsMouse ? Theme.onPrimaryContainer : (Theme.onPrimary || Theme.primaryText)
+                                            }
+
+                                            MouseArea {
+                                                id: groupCheckMouse
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: {
+                                                    const items = grpCol.modelData.items || [];
+                                                    if (grpCol.isGroupSelected) {
+                                                        const next = VideoService.selectedPaths.filter(p => !items.some(it => it.path === p));
+                                                        VideoService.selectedPaths = next;
+                                                    } else {
+                                                        const next = VideoService.selectedPaths.slice();
+                                                        for (let i = 0; i < items.length; i++) {
+                                                            if (next.indexOf(items[i].path) === -1) next.push(items[i].path);
+                                                        }
+                                                        VideoService.selectedPaths = next;
+                                                    }
+                                                }
+                                            }
+                                            DTooltipHost { target: groupCheckBtn; hoverArea: groupCheckMouse; text: grpCol.isGroupSelected ? "Deselect date" : "Select date"; side: "bottom" }
+                                        }
+                                    }
+
+                                    StyledText {
+                                        id: dateTitleText
+                                        text: grpCol.modelData.title
+                                        font.pixelSize: Theme.fontSizeMedium
+                                        font.weight: Font.DemiBold
+                                        color: grpCol.isGroupSelected ? Theme.primary : Theme.surfaceText
+                                    }
+                                }
+                            }
 
                         Grid {
                             width: parent.width
-                            columns: videoGridView.cols
-                            columnSpacing: videoGridView.gridGap
-                            rowSpacing: videoGridView.gridGap
+                            columns: groupedVideoList.cols
+                            columnSpacing: groupedVideoList.gridGap
+                            rowSpacing: groupedVideoList.gridGap
 
                             Repeater {
                                 model: grpCol.modelData.items
                                 delegate: VideoGalleryThumbnail {
-                                    itemSize: videoGridView.actualTileSize
-                                    isFirstInGroup: (index % Math.max(1, videoGridView.cols)) === 0
-                                    isLastInGroup: (index % Math.max(1, videoGridView.cols)) === Math.max(1, videoGridView.cols) - 1 || index === grpCol.modelData.items.length - 1
+                                    itemSize: groupedVideoList.actualTileSize
+                                    isFirstInGroup: (index % Math.max(1, groupedVideoList.cols)) === 0
+                                    isLastInGroup: (index % Math.max(1, groupedVideoList.cols)) === Math.max(1, groupedVideoList.cols) - 1 || index === grpCol.modelData.items.length - 1
+                                    isMenuOpen: galleryContextMenu.visible && galleryContextMenu.targetPath === modelData.path
+                                    contextPaths: root.filteredVideos.map(v => v.path)
+                                    onRightClicked: (fp, fn, wx, wy) => galleryContextMenu.openAt(fp, fn, wx, wy)
                                 }
                             }
                         }
@@ -1256,19 +1758,21 @@ Item {
                 }
             }
 
+            }
+
             // Floating M3E Search Bar + Segmented Buttons (Refresh -> Search -> Filter | Open)
             Item {
                 id: searchBarGroup
-                    readonly property int expandedSearchWidth: Math.min(340, mainContentCard.width - refreshPill.width - filterPill.width - openFilePill.width - 64)
+                    readonly property int expandedSearchWidth: Math.min(340, mainContentCard.width - filterPill.width - openFilePill.width - 64)
                     readonly property int collapsedSearchWidth: 48
                     readonly property bool isCollapsed: {
                         const cy = videoGridView.visible ? videoGridView.contentY
-                            : (groupedVideosListView.visible ? groupedVideosListView.contentY
+                            : (groupedVideoList.visible ? groupedVideoList.contentY
                             : (foldersGridView.visible ? foldersGridView.contentY : playlistsListView.contentY));
                         return cy > 24 && !searchBoxInput.activeFocus && VideoService.searchQuery === "";
                     }
                     property real pillGap: isCollapsed ? Math.max(2, Math.round(Theme.spacingXS * 0.5)) : Theme.spacingS
-                    readonly property real totalWidth: refreshPill.width + pillGap + (isCollapsed ? collapsedSearchWidth : expandedSearchWidth) + pillGap + filterPill.width + pillGap + openFilePill.width
+                    readonly property real totalWidth: (isCollapsed ? collapsedSearchWidth : expandedSearchWidth) + pillGap + filterPill.width + pillGap + openFilePill.width
 
                     Behavior on pillGap {
                         NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
@@ -1295,9 +1799,9 @@ Item {
                     }
 
                     anchors.top: parent.top
-                    anchors.topMargin: sectionHeaderBar.visible ? 64 : 16
+                    anchors.topMargin: 16
                     anchors.right: parent.right
-                    anchors.rightMargin: isCollapsed ? 16 : Math.max(16, Math.round((mainContentCard.width - totalWidth) / 2))
+                    anchors.rightMargin: isCollapsed ? (autoPlaylistToggle.showToggle ? (autoPlaylistToggle.width + 24) : 16) : Math.max(16, Math.round((mainContentCard.width - totalWidth) / 2))
                     width: totalWidth
                     height: 48
                     z: 30
@@ -1557,10 +2061,144 @@ Item {
                             onClicked: VideoService.openFileDialog()
                         }
                 }
-
-
         }
-    }
+
+        // Top-right Auto Playlist Toggle (same line as searchBarGroup, when inside an album)
+        Rectangle {
+            id: autoPlaylistToggle
+            readonly property bool showToggle: root.currentSection === "folders" && root.selectedFolderName !== ""
+            readonly property bool isAuto: (SettingsData.autoPlaylistFolders || []).indexOf(root.selectedFolderName) !== -1
+            anchors.top: parent.top
+            anchors.topMargin: 22
+            anchors.right: parent.right
+            anchors.rightMargin: 16
+            implicitWidth: autoPlRow.implicitWidth + 20
+            height: 36
+            z: 30
+            radius: isAuto ? 18 : 10
+            opacity: showToggle ? 1.0 : 0.0
+            scale: showToggle ? 1.0 : 0.90
+            visible: opacity > 0.01
+            color: isAuto ? Theme.withAlpha(Theme.primary, 0.22) : (autoPlMouse.containsMouse ? Theme.surfaceContainerHighest : Theme.withAlpha(Theme.surfaceContainerHigh, 0.85))
+            border.width: 1
+            border.color: isAuto ? Theme.primary : (autoPlMouse.containsMouse ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant))
+
+            Behavior on opacity { DAnim { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on scale { DAnim { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on radius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+            Behavior on color { DColorAnim { duration: Style.shortDuration } }
+
+            RowLayout {
+                id: autoPlRow
+                anchors.centerIn: parent
+                spacing: 8
+
+                DIcon {
+                    name: autoPlaylistToggle.isAuto ? "playlist_add_check" : "playlist_add"
+                    size: 16
+                    color: autoPlaylistToggle.isAuto ? Theme.primary : Theme.surfaceText
+                }
+
+                StyledText {
+                    text: "Auto playlist"
+                    font.pixelSize: Style.fontSizeSmall
+                    font.weight: Font.Medium
+                    color: autoPlaylistToggle.isAuto ? Theme.primary : Theme.surfaceText
+                }
+
+                // Mini Toggle Switch
+                Rectangle {
+                    width: 30
+                    height: 16
+                    radius: 8
+                    color: autoPlaylistToggle.isAuto ? Theme.primary : Theme.withAlpha(Theme.outlineVariant, 0.5)
+                    Behavior on color { DColorAnim { duration: Style.shortDuration } }
+
+                    Rectangle {
+                        width: 12
+                        height: 12
+                        radius: 6
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: autoPlaylistToggle.isAuto ? (parent.width - width - 2) : 2
+                        color: autoPlaylistToggle.isAuto ? (Theme.onPrimary || "#ffffff") : Theme.surfaceText
+                        Behavior on x { DAnim { duration: 160; easing.type: Easing.OutCubic } }
+                    }
+                }
+            }
+
+            MouseArea {
+                id: autoPlMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    const list = (SettingsData.autoPlaylistFolders || []).slice();
+                    const idx = list.indexOf(root.selectedFolderName);
+                    if (idx >= 0) {
+                        list.splice(idx, 1);
+                    } else {
+                        list.push(root.selectedFolderName);
+                        const vids = root.filteredVideos;
+                        if (vids && vids.length > 0) {
+                            const paths = vids.map(v => v.path).filter(Boolean);
+                            if (paths.length > 0) {
+                                VideoService.createCustomPlaylist(root.selectedFolderName, paths);
+                            }
+                            if (vids[0].path) {
+                                const dir = vids[0].path.substring(0, vids[0].path.lastIndexOf("/"));
+                                VideoService.scanSubfoldersForPlaylists(dir);
+                            }
+                        }
+                    }
+                    SettingsData.autoPlaylistFolders = list;
+                }
+            }
+        }
+
+        // Top-left Back Button (same line as searchBarGroup, when inside an album or playlist)
+        Rectangle {
+            id: backPill
+            readonly property bool showBack: root.selectedFolderName !== "" || root.selectedPlaylistObj !== null
+            anchors.top: parent.top
+            anchors.topMargin: 16
+            anchors.left: parent.left
+            anchors.leftMargin: 16
+            width: 48
+            height: 48
+            z: 30
+            radius: (backMouse.containsMouse || backMouse.pressed) ? 24 : 16
+            opacity: showBack ? 1.0 : 0.0
+            scale: showBack ? (backMouse.pressed ? 0.94 : 1.0) : 0.88
+            visible: opacity > 0.01
+            color: backMouse.containsMouse ? Theme.withAlpha(Theme.primary, 0.22) : Theme.withAlpha(Theme.surfaceContainerHigh, 0.85)
+            border.width: 1
+            border.color: backMouse.containsMouse ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
+
+            Behavior on opacity { DAnim { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on scale { DAnim { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on radius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+            Behavior on color { DColorAnim { duration: Style.shortDuration } }
+            Behavior on border.color { DColorAnim { duration: Style.shortDuration } }
+
+            DIcon {
+                anchors.centerIn: parent
+                name: "arrow_back"
+                size: 20
+                color: backMouse.containsMouse ? Theme.primary : Theme.surfaceText
+            }
+
+            MouseArea {
+                id: backMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    root.selectedFolderName = "";
+                    root.selectedPlaylistObj = null;
+                }
+            }
+            DTooltipHost { target: backPill; hoverArea: backMouse; text: "Back"; side: "bottom" }
+        }
     // Live Filter & Sort Floating Window (All Videos)
     VideoFilterSortDialog {
         id: videoFilterDialog
@@ -1569,16 +2207,20 @@ Item {
         gridItemSize: root.gridItemSize
         groupByDate: root.groupByDate
         includeHidden: root.includeHidden
-        onIncludeHiddenToggled: val => root.includeHidden = val
-        onDateFilterSelected: val => root.dateFilter = val
-        onSortOrderSelected: val => root.sortOrder = val
-        onItemSizeSelected: val => root.gridItemSize = val
-        onGroupByDateToggled: val => SettingsData.videoGroupByDate = val
+        onIncludeHiddenToggled: val => root.setViewState({ includeHidden: val })
+        onDateFilterSelected: val => root.setViewState({ dateFilter: val })
+        onSortOrderSelected: val => root.setViewState({ sortOrder: val })
+        onItemSizeSelected: val => root.setViewState({ gridItemSize: val })
+        onGroupByDateToggled: val => root.setViewState({ groupByDate: val })
         onResetRequested: {
-            root.dateFilter = "all";
-            root.sortOrder = "newest";
-            root.gridItemSize = 184;
-            SettingsData.videoGroupByDate = false;
+            root.setViewState({
+                dateFilter: "all",
+                sortOrder: "newest",
+                gridItemSize: 280,
+                groupByDate: false,
+                includeHidden: false
+            });
+            SettingsData.thumbnailAspectRatio = "rectangle";
         }
     }
 
@@ -1690,5 +2332,1485 @@ Item {
             }
         }
     }
+
+    // Floating Bottom Selection Bar (matches duxgallery GalleryDock)
+    Rectangle {
+        id: selectionBar
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 20
+        anchors.horizontalCenter: parent.horizontalCenter
+        z: 120
+        visible: opacity > 0.01
+        opacity: VideoService.selectionMode ? 1.0 : 0.0
+        implicitWidth: selRow.implicitWidth + 16
+        implicitHeight: Style.buttonHeightS + 12
+        radius: height / 2
+        color: Theme.withAlpha(Theme.surfaceContainerHigh, 0.88)
+        border.color: Theme.withAlpha(Theme.outlineVariant, 0.35)
+        border.width: 1
+
+        Behavior on opacity { DAnim { duration: Style.shortDuration; easing.bezierCurve: Style.expressiveCurves.standard } }
+
+        RowLayout {
+            id: selRow
+            anchors.centerIn: parent
+            spacing: 8
+
+            // Selected count pill (click to clear)
+            Rectangle {
+                implicitWidth: countPillRow.implicitWidth + 16
+                implicitHeight: Style.buttonHeightXS
+                radius: height / 2
+                color: Style.primaryContainer
+
+                RowLayout {
+                    id: countPillRow
+                    anchors.centerIn: parent
+                    spacing: Style.spacingXS
+
+                    DIcon {
+                        name: "check_circle"
+                        size: Style.chipIconSize
+                        color: Style.onPrimaryContainer
+                    }
+                    StyledText {
+                        text: VideoService.selectedPaths.length + " selected"
+                        font.pixelSize: Style.fontSizeSmall
+                        font.weight: Style.fontWeightMedium
+                        color: Style.onPrimaryContainer
+                    }
+                    DIcon {
+                        name: "close"
+                        size: Style.iconSizeSmall
+                        color: Style.onPrimaryContainer
+                        opacity: 0.85
+                    }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: VideoService.clearSelection()
+                }
+            }
+
+            // Divider
+            Rectangle {
+                implicitWidth: Style.dividerWidth
+                implicitHeight: Style.iconSize
+                color: Style.outlineVariant
+                opacity: 0.30
+            }
+
+            // Segmented action buttons (Select All, Play, Trash)
+            RowLayout {
+                spacing: 4
+                readonly property real outerR: Style.buttonHeightXS / 2
+                readonly property real innerR: Theme.cornerRadiusS ?? 8
+                readonly property bool isAllSelected: root.filteredVideos.length > 0 && VideoService.selectedPaths.length >= root.filteredVideos.length
+
+                // First: Select All / Deselect All
+                Rectangle {
+                    id: selAllBtn
+                    implicitWidth: Style.buttonHeightXS
+                    implicitHeight: Style.buttonHeightXS
+                    topLeftRadius: parent.outerR
+                    bottomLeftRadius: parent.outerR
+                    topRightRadius: (selAllMouse.containsMouse || selAllMouse.pressed) ? parent.outerR : parent.innerR
+                    bottomRightRadius: (selAllMouse.containsMouse || selAllMouse.pressed) ? parent.outerR : parent.innerR
+                    color: (parent.isAllSelected || selAllMouse.containsMouse) ? Theme.withAlpha(Theme.primary, 0.25) : Theme.withAlpha(Theme.surfaceContainerHighest, 0.45)
+                    border.width: 1
+                    border.color: parent.isAllSelected ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
+
+                    Behavior on topRightRadius { DAnim { duration: Theme.shortDuration; easing.bezierCurve: Theme.expressiveCurves.standard } }
+                    Behavior on bottomRightRadius { DAnim { duration: Theme.shortDuration; easing.bezierCurve: Theme.expressiveCurves.standard } }
+
+                    DIcon {
+                        anchors.centerIn: parent
+                        name: parent.parent.isAllSelected ? "deselect" : "select_all"
+                        size: 16
+                        color: parent.parent.isAllSelected ? Theme.primary : Theme.surfaceText
+                    }
+
+                    MouseArea {
+                        id: selAllMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (parent.parent.isAllSelected) VideoService.clearSelection();
+                            else VideoService.selectAll(root.filteredVideos.map(v => v.path));
+                        }
+                    }
+                    DTooltipHost { target: selAllBtn; hoverArea: selAllMouse; text: parent.isAllSelected ? "Deselect All" : "Select All"; side: "top" }
+                }
+
+                // Mid: Add to Playlist
+                Rectangle {
+                    id: selPlaylistBtn
+                    implicitWidth: Style.buttonHeightXS
+                    implicitHeight: Style.buttonHeightXS
+                    radius: (selPlaylistMouse.containsMouse || selPlaylistMouse.pressed) ? parent.outerR : parent.innerR
+                    color: selPlaylistMouse.containsMouse ? Theme.withAlpha(Theme.primary, 0.25) : Theme.withAlpha(Theme.surfaceContainerHighest, 0.45)
+                    border.width: 1
+                    border.color: selPlaylistMouse.containsMouse ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
+
+                    Behavior on radius { DAnim { duration: Theme.shortDuration; easing.bezierCurve: Theme.expressiveCurves.standard } }
+
+                    DIcon {
+                        anchors.centerIn: parent
+                        name: "playlist_add"
+                        size: 16
+                        color: selPlaylistMouse.containsMouse ? Theme.primary : Theme.surfaceText
+                    }
+
+                    MouseArea {
+                        id: selPlaylistMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: addToPlaylistPopup.openFor(VideoService.selectedPaths)
+                    }
+                    DTooltipHost { target: selPlaylistBtn; hoverArea: selPlaylistMouse; text: "Add to Playlist"; side: "top" }
+                }
+
+                // Last: Play Selected
+                Rectangle {
+                    id: selPlayBtn
+                    implicitWidth: selPlayRow.implicitWidth + 16
+                    implicitHeight: Style.buttonHeightXS
+                    topLeftRadius: (selPlayMouse.containsMouse || selPlayMouse.pressed) ? parent.outerR : parent.innerR
+                    bottomLeftRadius: (selPlayMouse.containsMouse || selPlayMouse.pressed) ? parent.outerR : parent.innerR
+                    topRightRadius: parent.outerR
+                    bottomRightRadius: parent.outerR
+                    color: selPlayMouse.containsMouse ? Theme.withAlpha(Theme.primary, 0.85) : Theme.primary
+                    border.width: 1
+                    border.color: Theme.primary
+
+                    Behavior on topLeftRadius { DAnim { duration: Theme.shortDuration; easing.bezierCurve: Theme.expressiveCurves.standard } }
+                    Behavior on bottomLeftRadius { DAnim { duration: Theme.shortDuration; easing.bezierCurve: Theme.expressiveCurves.standard } }
+
+                    RowLayout {
+                        id: selPlayRow
+                        anchors.centerIn: parent
+                        spacing: Style.spacingXS
+
+                        DIcon {
+                            name: "play_arrow"
+                            size: 16
+                            color: Theme.onPrimary || "#ffffff"
+                        }
+
+                        StyledText {
+                            text: "Play"
+                            font.pixelSize: Style.fontSizeSmall
+                            font.weight: Style.fontWeightMedium
+                            color: Theme.onPrimary || "#ffffff"
+                        }
+                    }
+
+                    MouseArea {
+                        id: selPlayMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (VideoService.selectedPaths.length > 0) {
+                                VideoService.playVideoList(VideoService.selectedPaths, 0);
+                                VideoService.clearSelection();
+                            }
+                        }
+                    }
+                    DTooltipHost { target: selPlayBtn; hoverArea: selPlayMouse; text: "Play Selected"; side: "top" }
+                }
+            }
+        }
+    }
+
+    Shortcut {
+        sequence: "Escape"
+        enabled: VideoService.galleryMode && (VideoService.selectionMode || VideoService.playlistSelectionMode)
+        onActivated: {
+            if (VideoService.selectionMode) VideoService.clearSelection();
+            if (VideoService.playlistSelectionMode) VideoService.clearPlaylistSelection();
+        }
+    }
+
+    // Floating Bottom Playlist Selection Bar
+    Rectangle {
+        id: playlistSelectionBar
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 20
+        anchors.horizontalCenter: parent.horizontalCenter
+        z: 120
+        visible: opacity > 0.01
+        opacity: VideoService.playlistSelectionMode ? 1.0 : 0.0
+        implicitWidth: plSelRow.implicitWidth + 16
+        implicitHeight: Style.buttonHeightS + 12
+        radius: height / 2
+        color: Theme.withAlpha(Theme.surfaceContainerHigh, 0.88)
+        border.color: Theme.withAlpha(Theme.outlineVariant, 0.35)
+        border.width: 1
+
+        Behavior on opacity { DAnim { duration: Style.shortDuration; easing.bezierCurve: Style.expressiveCurves.standard } }
+
+        RowLayout {
+            id: plSelRow
+            anchors.centerIn: parent
+            spacing: 8
+
+            Rectangle {
+                implicitWidth: plCountPillRow.implicitWidth + 16
+                implicitHeight: Style.buttonHeightXS
+                radius: height / 2
+                color: Style.primaryContainer
+
+                RowLayout {
+                    id: plCountPillRow
+                    anchors.centerIn: parent
+                    spacing: Style.spacingXS
+                    DIcon { name: "check_circle"; size: Style.chipIconSize; color: Style.onPrimaryContainer }
+                    StyledText { text: VideoService.selectedPlaylists.length + " selected"; font.pixelSize: Style.fontSizeSmall; font.weight: Style.fontWeightMedium; color: Style.onPrimaryContainer }
+                    DIcon { name: "close"; size: Style.iconSizeSmall; color: Style.onPrimaryContainer; opacity: 0.85 }
+                }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: VideoService.clearPlaylistSelection() }
+            }
+
+            Rectangle { implicitWidth: Style.dividerWidth; implicitHeight: Style.iconSize; color: Style.outlineVariant; opacity: 0.30 }
+
+            RowLayout {
+                spacing: 4
+                readonly property real outerR: Style.buttonHeightXS / 2
+                readonly property real innerR: Theme.cornerRadiusS ?? 8
+                readonly property var allPlNames: Object.keys(VideoService.customPlaylists)
+                readonly property bool isAllPlSelected: allPlNames.length > 0 && VideoService.selectedPlaylists.length >= allPlNames.length
+
+                Rectangle {
+                    id: plSelAllBtn
+                    implicitWidth: Style.buttonHeightXS; implicitHeight: Style.buttonHeightXS
+                    topLeftRadius: parent.outerR; bottomLeftRadius: parent.outerR
+                    topRightRadius: (plSelAllMouse.containsMouse || plSelAllMouse.pressed) ? parent.outerR : parent.innerR
+                    bottomRightRadius: (plSelAllMouse.containsMouse || plSelAllMouse.pressed) ? parent.outerR : parent.innerR
+                    color: (parent.isAllPlSelected || plSelAllMouse.containsMouse) ? Theme.withAlpha(Theme.primary, 0.25) : Theme.withAlpha(Theme.surfaceContainerHighest, 0.45)
+                    border.width: 1; border.color: parent.isAllPlSelected ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
+                    DIcon { anchors.centerIn: parent; name: parent.parent.isAllPlSelected ? "deselect" : "select_all"; size: 16; color: parent.parent.isAllPlSelected ? Theme.primary : Theme.surfaceText }
+                    MouseArea {
+                        id: plSelAllMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (parent.parent.isAllPlSelected) VideoService.clearPlaylistSelection();
+                            else VideoService.selectAllPlaylists(parent.parent.allPlNames);
+                        }
+                    }
+                    DTooltipHost { target: plSelAllBtn; hoverArea: plSelAllMouse; text: parent.isAllPlSelected ? "Deselect All" : "Select All"; side: "top" }
+                }
+
+                Rectangle {
+                    id: plSelPinBtn
+                    readonly property bool allPinned: VideoService.selectedPlaylists.length > 0 && VideoService.selectedPlaylists.every(n => root.quickAccessPlaylists.indexOf(n) !== -1)
+                    implicitWidth: Style.buttonHeightXS; implicitHeight: Style.buttonHeightXS
+                    radius: (plSelPinMouse.containsMouse || plSelPinMouse.pressed) ? parent.outerR : parent.innerR
+                    color: (allPinned || plSelPinMouse.containsMouse) ? Theme.withAlpha(Theme.primary, 0.25) : Theme.withAlpha(Theme.surfaceContainerHighest, 0.45)
+                    border.width: 1; border.color: allPinned ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
+                    DIcon { anchors.centerIn: parent; name: "keep"; size: 16; color: allPinned ? Theme.primary : Theme.surfaceText }
+                    MouseArea {
+                        id: plSelPinMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            const names = VideoService.selectedPlaylists.slice();
+                            if (plSelPinBtn.allPinned) {
+                                for (let i = 0; i < names.length; i++) {
+                                    if (root.quickAccessPlaylists.indexOf(names[i]) !== -1) root.toggleQuickAccessPlaylist(names[i]);
+                                }
+                            } else {
+                                for (let i = 0; i < names.length; i++) {
+                                    if (root.quickAccessPlaylists.indexOf(names[i]) === -1) root.toggleQuickAccessPlaylist(names[i]);
+                                }
+                            }
+                            VideoService.clearPlaylistSelection();
+                        }
+                    }
+                    DTooltipHost { target: plSelPinBtn; hoverArea: plSelPinMouse; text: plSelPinBtn.allPinned ? "Unpin Selected" : "Pin Selected"; side: "top" }
+                }
+
+                Rectangle {
+                    id: plSelMoveBtn
+                    implicitWidth: Style.buttonHeightXS; implicitHeight: Style.buttonHeightXS
+                    radius: (plSelMoveMouse.containsMouse || plSelMoveMouse.pressed) ? parent.outerR : parent.innerR
+                    color: plSelMoveMouse.containsMouse ? Theme.withAlpha(Theme.primary, 0.25) : Theme.withAlpha(Theme.surfaceContainerHighest, 0.45)
+                    border.width: 1; border.color: plSelMoveMouse.containsMouse ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
+                    DIcon { anchors.centerIn: parent; name: "drive_file_move"; size: 16; color: plSelMoveMouse.containsMouse ? Theme.primary : Theme.surfaceText }
+                    MouseArea {
+                        id: plSelMoveMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: movePlaylistPopup.openForList(VideoService.selectedPlaylists.slice())
+                    }
+                    DTooltipHost { target: plSelMoveBtn; hoverArea: plSelMoveMouse; text: "Move Selected"; side: "top" }
+                }
+
+                Rectangle {
+                    id: plSelDelBtn
+                    implicitWidth: Style.buttonHeightXS; implicitHeight: Style.buttonHeightXS
+                    radius: (plSelDelMouse.containsMouse || plSelDelMouse.pressed) ? parent.outerR : parent.innerR
+                    color: plSelDelMouse.containsMouse ? Theme.withAlpha(Theme.error, 0.25) : Theme.withAlpha(Theme.surfaceContainerHighest, 0.45)
+                    border.width: 1; border.color: plSelDelMouse.containsMouse ? Theme.error : (Theme.outlineMedium ?? Theme.outlineVariant)
+                    DIcon { anchors.centerIn: parent; name: "delete"; size: 16; color: plSelDelMouse.containsMouse ? Theme.error : Theme.surfaceText }
+                    MouseArea {
+                        id: plSelDelMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: deletePlaylistConfirmPopup.openForList(VideoService.selectedPlaylists.slice())
+                    }
+                    DTooltipHost { target: plSelDelBtn; hoverArea: plSelDelMouse; text: "Delete Selected"; side: "top" }
+                }
+
+                Rectangle {
+                    id: plSelPlayBtn
+                    implicitWidth: plSelPlayRow.implicitWidth + 16; implicitHeight: Style.buttonHeightXS
+                    topLeftRadius: (plSelPlayMouse.containsMouse || plSelPlayMouse.pressed) ? parent.outerR : parent.innerR
+                    bottomLeftRadius: (plSelPlayMouse.containsMouse || plSelPlayMouse.pressed) ? parent.outerR : parent.innerR
+                    topRightRadius: parent.outerR; bottomRightRadius: parent.outerR
+                    color: plSelPlayMouse.containsMouse ? Theme.withAlpha(Theme.primary, 0.85) : Theme.primary
+                    border.width: 1; border.color: Theme.primary
+                    RowLayout {
+                        id: plSelPlayRow; anchors.centerIn: parent; spacing: Style.spacingXS
+                        DIcon { name: "play_arrow"; size: 16; color: Theme.onPrimary || "#ffffff" }
+                        StyledText { text: "Play"; font.pixelSize: Style.fontSizeSmall; font.weight: Style.fontWeightMedium; color: Theme.onPrimary || "#ffffff" }
+                    }
+                    MouseArea {
+                        id: plSelPlayMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            const paths = [];
+                            const names = VideoService.selectedPlaylists;
+                            for (let i = 0; i < names.length; i++) {
+                                const list = VideoService.customPlaylists[names[i]] || [];
+                                for (let j = 0; j < list.length; j++) {
+                                    if (paths.indexOf(list[j]) === -1) paths.push(list[j]);
+                                }
+                            }
+                            if (paths.length > 0) VideoService.playVideoList(paths, 0);
+                            VideoService.clearPlaylistSelection();
+                        }
+                    }
+                    DTooltipHost { target: plSelPlayBtn; hoverArea: plSelPlayMouse; text: "Play Selected"; side: "top" }
+                }
+            }
+        }
+    }
+
+    // Right-Click Context Menu (matches duxgallery)
+    Popup {
+        id: galleryContextMenu
+        modal: false
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        padding: 12
+        width: 224
+        property string targetPath: ""
+        property string targetName: ""
+
+        enter: Transition {
+            NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 150; easing.type: Easing.OutCubic }
+            NumberAnimation { property: "scale"; from: 0.94; to: 1.0; duration: 150; easing.type: Easing.OutCubic }
+        }
+        exit: Transition {
+            NumberAnimation { property: "opacity"; from: 1.0; to: 0.0; duration: 120; easing.type: Easing.InCubic }
+            NumberAnimation { property: "scale"; from: 1.0; to: 0.94; duration: 120; easing.type: Easing.InCubic }
+        }
+
+        function openAt(fp, fn, wx, wy) {
+            if (visible && targetPath === fp) {
+                close();
+                return;
+            }
+            targetPath = fp;
+            targetName = fn;
+            const localPt = parent ? parent.mapFromItem(null, wx, wy) : Qt.point(wx, wy);
+            x = Math.max(8, Math.min(root.width - width - 8, localPt.x));
+            y = Math.max(8, Math.min(root.height - height - 8, localPt.y));
+            open();
+        }
+
+        background: Rectangle {
+            radius: Theme.cornerRadiusXL
+            color: Theme.withAlpha(Theme.surfaceContainer, 0.90)
+            border.width: 1
+            border.color: Theme.withAlpha(Theme.outlineVariant, 0.45)
+        }
+
+        contentItem: ColumnLayout {
+            spacing: 4
+            readonly property real outerR: Theme.cornerRadiusXL
+            readonly property real innerR: 4
+
+            Repeater {
+                model: [
+                    { label: "Play", icon: "play_arrow", action: "play", danger: false },
+                    { label: VideoService.isSelected(galleryContextMenu.targetPath) ? "Deselect" : "Select", icon: "check_circle", action: "select", danger: false },
+                    { label: "Add to playlist", icon: "playlist_add", action: "add_to_playlist", danger: false },
+                    { label: "Copy path", icon: "content_copy", action: "copy", danger: false }
+                ]
+                delegate: Rectangle {
+                    required property var modelData
+                    required property int index
+                    readonly property bool isFirst: index === 0
+                    readonly property bool isLast: index === 3
+                    Layout.fillWidth: true
+                    implicitHeight: 38
+                    topLeftRadius: itemMouse.containsMouse ? parent.outerR : (isFirst ? parent.outerR : parent.innerR)
+                    topRightRadius: itemMouse.containsMouse ? parent.outerR : (isFirst ? parent.outerR : parent.innerR)
+                    bottomLeftRadius: itemMouse.containsMouse ? parent.outerR : (isLast ? parent.outerR : parent.innerR)
+                    bottomRightRadius: itemMouse.containsMouse ? parent.outerR : (isLast ? parent.outerR : parent.innerR)
+                    color: itemMouse.containsMouse
+                        ? (modelData.danger ? Theme.withAlpha(Theme.error, 0.22) : Theme.withAlpha(Theme.surfaceContainerHighest, 0.65))
+                        : Theme.withAlpha(Theme.surfaceContainerHigh, 0.35)
+                    border.width: 1
+                    border.color: itemMouse.containsMouse
+                        ? (modelData.danger ? Theme.error : Theme.primary)
+                        : Theme.withAlpha(Theme.outlineVariant, 0.20)
+
+                    Behavior on topLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on topRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on bottomLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on bottomRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on color { DColorAnim { duration: Style.shortDuration } }
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 12
+                        spacing: 10
+                        DIcon {
+                            name: modelData.icon
+                            size: 18
+                            color: modelData.danger ? Theme.error : (itemMouse.containsMouse ? Theme.primary : Theme.surfaceText)
+                        }
+                        StyledText {
+                            Layout.fillWidth: true
+                            text: modelData.label
+                            font.pixelSize: Theme.fontSizeSmall
+                            font.weight: Font.Medium
+                            color: modelData.danger ? Theme.error : Theme.surfaceText
+                        }
+                    }
+
+                    MouseArea {
+                        id: itemMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            const fp = galleryContextMenu.targetPath;
+                            const act = modelData.action;
+                            galleryContextMenu.close();
+                            if (act === "play") VideoService.playVideoList([fp], 0);
+                            else if (act === "select") VideoService.toggleSelect(fp);
+                            else if (act === "add_to_playlist") addToPlaylistPopup.openFor([fp]);
+                            else if (act === "copy") VideoService.copyText(fp);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // YouTube-style Add to Playlist Popup
+    Popup {
+        id: addToPlaylistPopup
+        modal: true
+        focus: true
+        anchors.centerIn: Overlay.overlay
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        padding: 20
+        width: 440
+        property var targetPaths: []
+        onClosed: VideoService.clearSelection()
+
+        enter: Transition {
+            NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 160; easing.type: Easing.OutCubic }
+            NumberAnimation { property: "scale"; from: 0.94; to: 1.0; duration: 160; easing.type: Easing.OutCubic }
+        }
+        exit: Transition {
+            NumberAnimation { property: "opacity"; from: 1.0; to: 0.0; duration: 120; easing.type: Easing.InCubic }
+            NumberAnimation { property: "scale"; from: 1.0; to: 0.94; duration: 120; easing.type: Easing.InCubic }
+        }
+
+        function openFor(paths) {
+            targetPaths = paths ? paths.slice() : [];
+            newPlInput.text = "";
+            open();
+        }
+
+        function playlistThumb(name) {
+            const list = VideoService.customPlaylists[name] || [];
+            if (list.length === 0) return "";
+            const vids = (VideoService.galleryData && VideoService.galleryData.allVideos) ? VideoService.galleryData.allVideos : [];
+            let bestThumb = "";
+            let bestMod = -1;
+            for (let k = list.length - 1; k >= 0; k--) {
+                for (let i = 0; i < vids.length; i++) {
+                    if (vids[i] && vids[i].path === list[k] && vids[i].thumbnail) {
+                        const mt = vids[i].modTime || 0;
+                        if (mt > bestMod) {
+                            bestMod = mt;
+                            bestThumb = vids[i].thumbnail;
+                        }
+                        break;
+                    }
+                }
+            }
+            return bestThumb;
+        }
+
+        background: Rectangle {
+            radius: Theme.cornerRadiusXL
+            color: Theme.withAlpha(Theme.surfaceContainerHigh, 0.92)
+            border.width: 1
+            border.color: Theme.withAlpha(Theme.outlineVariant, 0.4)
+        }
+
+        contentItem: ColumnLayout {
+            width: subfolderPlaylistPrompt.availableWidth
+            spacing: 14
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+                DIcon { name: "playlist_add"; size: 22; color: Theme.primary }
+                StyledText {
+                    Layout.fillWidth: true
+                    text: "Save to playlist"
+                    font.pixelSize: Theme.fontSizeLarge
+                    font.weight: Font.DemiBold
+                    color: Theme.surfaceText
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 2
+
+                Repeater {
+                    model: Object.keys(VideoService.customPlaylists)
+                    delegate: Rectangle {
+                        required property string modelData
+                        required property int index
+                        readonly property int totalCount: Object.keys(VideoService.customPlaylists).length
+                        readonly property bool isFirst: index === 0
+                        readonly property bool isLast: index === totalCount - 1
+                        readonly property bool isInList: VideoService.areAllPathsInCustomPlaylist(modelData, addToPlaylistPopup.targetPaths)
+                        readonly property bool isPill: isInList || plRowMouse.containsMouse
+                        readonly property real pillR: height / 2
+                        readonly property string thumb: addToPlaylistPopup.playlistThumb(modelData)
+
+                        Layout.fillWidth: true
+                        implicitHeight: 56
+                        topLeftRadius: isPill ? pillR : (isFirst ? Theme.cornerRadiusL : 6)
+                        topRightRadius: isPill ? pillR : (isFirst ? Theme.cornerRadiusL : 6)
+                        bottomLeftRadius: isPill ? pillR : (isLast ? Theme.cornerRadiusL : 6)
+                        bottomRightRadius: isPill ? pillR : (isLast ? Theme.cornerRadiusL : 6)
+
+                        Behavior on topLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                        Behavior on topRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                        Behavior on bottomLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                        Behavior on bottomRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                        Behavior on color { DColorAnim { duration: Style.shortDuration } }
+                        Behavior on border.color { DColorAnim { duration: Style.shortDuration } }
+
+                        color: isInList
+                            ? Theme.withAlpha(Theme.primary, 0.22)
+                            : (plRowMouse.containsMouse ? Theme.withAlpha(Theme.surfaceContainerHighest, 0.85) : Theme.withAlpha(Theme.surfaceContainerHighest, 0.55))
+                        border.width: 1
+                        border.color: isInList ? Theme.primary : (plRowMouse.containsMouse ? Theme.withAlpha(Theme.primary, 0.45) : M3E.stroke(Theme.outlineVariant, M3E.strokeDivider))
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 12
+                            anchors.rightMargin: 14
+                            spacing: 12
+
+                            ClippingRectangle {
+                                width: 52; height: 34; radius: 8
+                                color: Theme.surfaceContainer
+                                Image {
+                                    anchors.fill: parent
+                                    source: thumb ? ("file://" + thumb) : ""
+                                    fillMode: Image.PreserveAspectCrop
+                                    visible: status === Image.Ready
+                                }
+                                DIcon {
+                                    anchors.centerIn: parent
+                                    visible: !thumb
+                                    name: "playlist_play"
+                                    size: 18
+                                    color: isInList ? Theme.primary : Theme.surfaceVariantText
+                                }
+                            }
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 1
+                                StyledText {
+                                    Layout.fillWidth: true
+                                    text: modelData
+                                    font.pixelSize: Theme.fontSizeMedium - 1
+                                    font.weight: Font.Medium
+                                    color: isInList ? Theme.primary : Theme.surfaceText
+                                    elide: Text.ElideRight
+                                }
+                                StyledText {
+                                    text: ((VideoService.customPlaylists[modelData] || []).length) + " videos"
+                                    font.pixelSize: Theme.fontSizeSmall - 1
+                                    color: Theme.surfaceVariantText
+                                }
+                            }
+
+                            DIcon {
+                                name: isInList ? "check_circle" : "radio_button_unchecked"
+                                size: 20
+                                color: isInList ? Theme.primary : Theme.surfaceVariantText
+                            }
+                        }
+
+                        MouseArea {
+                            id: plRowMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: VideoService.togglePathsInCustomPlaylist(modelData, addToPlaylistPopup.targetPaths)
+                        }
+                    }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 4
+                readonly property real outerR: 20
+                readonly property real innerR: 6
+                readonly property string trimmedName: newPlInput.text.trim()
+                readonly property bool isUniqueName: trimmedName.length > 0 && Object.keys(VideoService.customPlaylists).every(k => k.toLowerCase() !== trimmedName.toLowerCase())
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    height: 40
+                    topLeftRadius: parent.outerR
+                    bottomLeftRadius: parent.outerR
+                    topRightRadius: newPlInput.activeFocus ? parent.outerR : parent.innerR
+                    bottomRightRadius: newPlInput.activeFocus ? parent.outerR : parent.innerR
+                    Behavior on topRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on bottomRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    color: Theme.withAlpha(Theme.surfaceContainerHighest, 0.72)
+                    border.width: 1
+                    border.color: newPlInput.activeFocus ? Theme.primary : Theme.withAlpha(Theme.outlineVariant, 0.35)
+
+                    TextInput {
+                        id: newPlInput
+                        anchors.fill: parent
+                        anchors.leftMargin: 14
+                        anchors.rightMargin: 14
+                        verticalAlignment: TextInput.AlignVCenter
+                        font.pixelSize: Theme.fontSizeSmall
+                        color: Theme.surfaceText
+                        onAccepted: {
+                            if (parent.parent.isUniqueName) {
+                                VideoService.createCustomPlaylist(parent.parent.trimmedName, addToPlaylistPopup.targetPaths);
+                                newPlInput.text = "";
+                                addToPlaylistPopup.close();
+                            }
+                        }
+
+                        StyledText {
+                            anchors.fill: parent
+                            verticalAlignment: Text.AlignVCenter
+                            text: "New playlist name..."
+                            font.pixelSize: Theme.fontSizeSmall
+                            color: Theme.withAlpha(Theme.surfaceVariantText, 0.6)
+                            visible: !newPlInput.text && !newPlInput.activeFocus
+                        }
+                    }
+                }
+
+                Rectangle {
+                    implicitWidth: createPlRow.implicitWidth + 24
+                    implicitHeight: 40
+                    topLeftRadius: (parent.isUniqueName && (createPlMouse.containsMouse || createPlMouse.pressed)) ? parent.outerR : parent.innerR
+                    bottomLeftRadius: (parent.isUniqueName && (createPlMouse.containsMouse || createPlMouse.pressed)) ? parent.outerR : parent.innerR
+                    topRightRadius: parent.outerR
+                    bottomRightRadius: parent.outerR
+                    opacity: parent.isUniqueName ? 1.0 : 0.45
+                    scale: (parent.isUniqueName && createPlMouse.pressed) ? 0.96 : 1.0
+                    Behavior on topLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on bottomLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on scale { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    color: (parent.isUniqueName && createPlMouse.containsMouse) ? Theme.withAlpha(Theme.primary, 0.85) : Theme.primary
+                    RowLayout {
+                        id: createPlRow
+                        anchors.centerIn: parent
+                        spacing: 6
+                        DIcon { name: "add"; size: 16; color: Theme.onPrimary || "#ffffff" }
+                        StyledText { text: "Create"; font.pixelSize: Style.fontSizeSmall; font.weight: Style.fontWeightMedium; color: Theme.onPrimary || "#ffffff" }
+                    }
+                    MouseArea {
+                        id: createPlMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        enabled: parent.parent.isUniqueName
+                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onClicked: {
+                            const n = parent.parent.trimmedName;
+                            if (n) {
+                                VideoService.createCustomPlaylist(n, addToPlaylistPopup.targetPaths);
+                                newPlInput.text = "";
+                                addToPlaylistPopup.close();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Subfolder-to-Playlist Confirmation Popup
+    Popup {
+        id: subfolderPlaylistPrompt
+        modal: true
+        focus: true
+        anchors.centerIn: Overlay.overlay
+        visible: VideoService.subfolderPlaylistPromptOpen
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        property var selectedSubfolders: []
+        property string filterText: ""
+        onOpened: {
+            VideoService.settingsOpen = false;
+            filterText = "";
+            subFilterInput.text = "";
+            selectedSubfolders = [];
+        }
+        onClosed: if (VideoService.subfolderPlaylistPromptOpen) VideoService.confirmSubfolderPlaylists(false)
+        padding: 20
+        width: 480
+
+        enter: Transition {
+            NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 160; easing.type: Easing.OutCubic }
+            NumberAnimation { property: "scale"; from: 0.94; to: 1.0; duration: 160; easing.type: Easing.OutCubic }
+        }
+        exit: Transition {
+            NumberAnimation { property: "opacity"; from: 1.0; to: 0.0; duration: 120; easing.type: Easing.InCubic }
+            NumberAnimation { property: "scale"; from: 1.0; to: 0.94; duration: 120; easing.type: Easing.InCubic }
+        }
+
+        background: Rectangle {
+            radius: Theme.cornerRadiusXL
+            color: Theme.withAlpha(Theme.surfaceContainerHigh, 0.92)
+            border.width: 1
+            border.color: Theme.withAlpha(Theme.outlineVariant, 0.4)
+        }
+
+        contentItem: ColumnLayout {
+            width: subfolderPlaylistPrompt.availableWidth
+            spacing: 14
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 12
+                Rectangle {
+                    width: 44; height: 44; radius: 12
+                    color: Theme.withAlpha(Theme.primary, 0.14)
+                    DIcon { anchors.centerIn: parent; name: "create_new_folder"; size: 22; color: Theme.primary }
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 4
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: "Create playlists from subfolders?"
+                        font.pixelSize: Theme.fontSizeLarge
+                        font.weight: Font.DemiBold
+                        color: Theme.surfaceText
+                    }
+                    RowLayout {
+                        spacing: 6
+                        StyledText {
+                            text: "Found " + VideoService.pendingSubfolderPlaylists.length + " non-empty subfolder(s) in"
+                            font.pixelSize: Theme.fontSizeSmall
+                            color: Theme.surfaceVariantText
+                        }
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.maximumWidth: 180
+                            implicitWidth: Math.min(180, rootFolderPillRow.implicitWidth + 14)
+                            implicitHeight: 22
+                            radius: 11
+                            clip: true
+                            color: Theme.withAlpha(Theme.surfaceContainerHighest, 0.85)
+                            RowLayout {
+                                id: rootFolderPillRow
+                                anchors.fill: parent
+                                anchors.leftMargin: 7
+                                anchors.rightMargin: 7
+                                spacing: 4
+                                DIcon { name: "folder"; size: 13; color: Theme.primary }
+                                StyledText { Layout.fillWidth: true; text: VideoService.pendingSubfolderRootName; font.pixelSize: Theme.fontSizeSmall - 2; font.weight: Font.Medium; color: Theme.surfaceText; maximumLineCount: 1; elide: Text.ElideRight }
+                            }
+                        }
+                    }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    height: 38
+                    radius: 19
+                    color: Theme.withAlpha(Theme.surfaceContainerHighest, 0.72)
+                    border.width: 1
+                    border.color: subFilterInput.activeFocus ? Theme.primary : Theme.withAlpha(Theme.outlineVariant, 0.35)
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 12
+                        spacing: 8
+                        DIcon { name: "search"; size: 16; color: Theme.surfaceVariantText }
+                        TextInput {
+                            id: subFilterInput
+                            Layout.fillWidth: true
+                            verticalAlignment: TextInput.AlignVCenter
+                            font.pixelSize: Theme.fontSizeSmall
+                            color: Theme.surfaceText
+                            onTextChanged: subfolderPlaylistPrompt.filterText = text.trim().toLowerCase()
+                            StyledText {
+                                anchors.fill: parent
+                                verticalAlignment: Text.AlignVCenter
+                                text: "Filter subfolders..."
+                                font.pixelSize: Theme.fontSizeSmall
+                                color: Theme.withAlpha(Theme.surfaceVariantText, 0.6)
+                                visible: !subFilterInput.text && !subFilterInput.activeFocus
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    implicitWidth: subSelCountRow.implicitWidth + 20
+                    implicitHeight: 38
+                    radius: subfolderPlaylistPrompt.selectedSubfolders.length > 0 ? 19 : 10
+                    Behavior on radius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    color: subfolderPlaylistPrompt.selectedSubfolders.length > 0 ? Theme.withAlpha(Theme.primary, 0.14) : Theme.withAlpha(Theme.surfaceContainerHighest, 0.72)
+                    border.width: 1
+                    border.color: subfolderPlaylistPrompt.selectedSubfolders.length > 0 ? Theme.withAlpha(Theme.primary, 0.3) : (Theme.outlineMedium ?? Theme.outlineVariant)
+                    RowLayout {
+                        id: subSelCountRow
+                        anchors.centerIn: parent
+                        spacing: 6
+                        DIcon { name: "done_all"; size: 15; color: Theme.primary }
+                        StyledText { text: subfolderPlaylistPrompt.selectedSubfolders.length + " selected"; font.pixelSize: Theme.fontSizeSmall; font.weight: Font.Medium; color: Theme.primary }
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (subfolderPlaylistPrompt.selectedSubfolders.length >= VideoService.pendingSubfolderPlaylists.length) {
+                                subfolderPlaylistPrompt.selectedSubfolders = [];
+                            } else {
+                                subfolderPlaylistPrompt.selectedSubfolders = VideoService.pendingSubfolderPlaylists.map(p => p.name);
+                            }
+                        }
+                    }
+                }
+            }
+
+            ListView {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(280, count * 54)
+                clip: true
+                spacing: 2
+                model: VideoService.pendingSubfolderPlaylists.filter(p => !subfolderPlaylistPrompt.filterText || p.name.toLowerCase().indexOf(subfolderPlaylistPrompt.filterText) !== -1)
+                delegate: Rectangle {
+                    required property var modelData
+                    required property int index
+                    readonly property bool isFirst: index === 0
+                    readonly property bool isLast: index === ListView.view.count - 1
+                    readonly property bool isChecked: subfolderPlaylistPrompt.selectedSubfolders.indexOf(modelData.name) !== -1
+                    readonly property bool isPill: isChecked || subRowMouse.containsMouse
+                    readonly property real pillR: height / 2
+                    width: ListView.view.width
+                    height: 52
+                    topLeftRadius: isPill ? pillR : (isFirst ? Theme.cornerRadiusL : 6)
+                    topRightRadius: isPill ? pillR : (isFirst ? Theme.cornerRadiusL : 6)
+                    bottomLeftRadius: isPill ? pillR : (isLast ? Theme.cornerRadiusL : 6)
+                    bottomRightRadius: isPill ? pillR : (isLast ? Theme.cornerRadiusL : 6)
+
+                    Behavior on topLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on topRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on bottomLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on bottomRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on color { DColorAnim { duration: Style.shortDuration } }
+                    Behavior on border.color { DColorAnim { duration: Style.shortDuration } }
+
+                    color: isChecked
+                        ? Theme.withAlpha(Theme.primary, 0.22)
+                        : (subRowMouse.containsMouse ? Theme.withAlpha(Theme.surfaceContainerHighest, 0.85) : Theme.withAlpha(Theme.surfaceContainerHighest, 0.55))
+                    border.width: 1
+                    border.color: isChecked ? Theme.primary : (subRowMouse.containsMouse ? Theme.withAlpha(Theme.primary, 0.45) : M3E.stroke(Theme.outlineVariant, M3E.strokeDivider))
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 14
+                        anchors.rightMargin: 14
+                        spacing: 10
+
+                        DIcon { name: "playlist_play"; size: 18; color: isChecked ? Theme.primary : Theme.surfaceVariantText }
+
+                        StyledText {
+                            Layout.fillWidth: true
+                            text: modelData.name
+                            font.pixelSize: Theme.fontSizeSmall
+                            font.weight: Font.Medium
+                            color: Theme.surfaceText
+                            maximumLineCount: 2
+                            wrapMode: Text.Wrap
+                            elide: Text.ElideMiddle
+                        }
+
+                        Rectangle {
+                            implicitWidth: subCntTxt.implicitWidth + 12
+                            implicitHeight: 22
+                            radius: 11
+                            color: Theme.withAlpha(Theme.surfaceContainer, 0.9)
+                            StyledText { id: subCntTxt; anchors.centerIn: parent; text: modelData.files.length + ""; font.pixelSize: Theme.fontSizeSmall - 2; color: Theme.surfaceVariantText }
+                        }
+
+                        DIcon {
+                            name: isChecked ? "check_box" : "check_box_outline_blank"
+                            size: 20
+                            color: isChecked ? Theme.primary : Theme.surfaceVariantText
+                        }
+                    }
+
+                    MouseArea {
+                        id: subRowMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            const next = subfolderPlaylistPrompt.selectedSubfolders.slice();
+                            const idx = next.indexOf(modelData.name);
+                            if (idx >= 0) next.splice(idx, 1);
+                            else next.push(modelData.name);
+                            subfolderPlaylistPrompt.selectedSubfolders = next;
+                        }
+                    }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 4
+                readonly property real outerR: 20
+                readonly property real innerR: 6
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: 40
+                    topLeftRadius: parent.outerR
+                    bottomLeftRadius: parent.outerR
+                    topRightRadius: (skipSubPlMouse.containsMouse || skipSubPlMouse.pressed) ? parent.outerR : parent.innerR
+                    bottomRightRadius: (skipSubPlMouse.containsMouse || skipSubPlMouse.pressed) ? parent.outerR : parent.innerR
+                    color: skipSubPlMouse.containsMouse ? Theme.withAlpha(Theme.error, 0.22) : Theme.withAlpha(Theme.error, 0.12)
+                    border.width: 1
+                    border.color: Theme.error
+                    scale: skipSubPlMouse.pressed ? 0.96 : 1.0
+
+                    Behavior on topRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on bottomRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on scale { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on color { DColorAnim { duration: Style.shortDuration } }
+
+                    RowLayout {
+                        anchors.centerIn: parent
+                        spacing: 6
+                        DIcon { name: "close"; size: 16; color: Theme.error }
+                        StyledText { text: "No"; font.pixelSize: Style.fontSizeSmall; font.weight: Font.Medium; color: Theme.error }
+                    }
+                    MouseArea { id: skipSubPlMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: VideoService.confirmSubfolderPlaylists(false) }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: 40
+                    topLeftRadius: (createSubPlMouse.containsMouse || createSubPlMouse.pressed) ? parent.outerR : parent.innerR
+                    bottomLeftRadius: (createSubPlMouse.containsMouse || createSubPlMouse.pressed) ? parent.outerR : parent.innerR
+                    topRightRadius: parent.outerR
+                    bottomRightRadius: parent.outerR
+                    color: createSubPlMouse.containsMouse ? Theme.withAlpha(Theme.primary, 0.85) : Theme.primary
+                    border.width: 1
+                    border.color: Theme.primary
+                    scale: createSubPlMouse.pressed ? 0.96 : 1.0
+
+                    Behavior on topLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on bottomLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on scale { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on color { DColorAnim { duration: Style.shortDuration } }
+
+                    RowLayout {
+                        anchors.centerIn: parent
+                        spacing: 6
+                        DIcon { name: "playlist_add"; size: 16; color: Theme.onPrimary || "#ffffff" }
+                        StyledText { text: "Create Playlists"; font.pixelSize: Style.fontSizeSmall; font.weight: Font.Medium; color: Theme.onPrimary || "#ffffff" }
+                        Rectangle {
+                            implicitWidth: createCntTxt.implicitWidth + 10
+                            implicitHeight: 20
+                            radius: 10
+                            color: Qt.rgba(1, 1, 1, 0.22)
+                            StyledText { id: createCntTxt; anchors.centerIn: parent; text: subfolderPlaylistPrompt.selectedSubfolders.length + ""; font.pixelSize: Theme.fontSizeSmall - 2; font.weight: Font.Medium; color: Theme.onPrimary || "#ffffff" }
+                        }
+                    }
+                    MouseArea { id: createSubPlMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: VideoService.confirmSubfolderPlaylists(true, subfolderPlaylistPrompt.selectedSubfolders) }
+                }
+            }
+        }
+    }
+
+    // Playlist Right-Click Context Menu
+    Popup {
+        id: playlistContextMenu
+        modal: false
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        padding: 12
+        width: 224
+        property string targetPlaylist: ""
+
+        enter: Transition {
+            NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 150; easing.type: Easing.OutCubic }
+            NumberAnimation { property: "scale"; from: 0.94; to: 1.0; duration: 150; easing.type: Easing.OutCubic }
+        }
+        exit: Transition {
+            NumberAnimation { property: "opacity"; from: 1.0; to: 0.0; duration: 120; easing.type: Easing.InCubic }
+            NumberAnimation { property: "scale"; from: 1.0; to: 0.94; duration: 120; easing.type: Easing.InCubic }
+        }
+
+        function openAt(name, wx, wy) {
+            if (visible && targetPlaylist === name) {
+                close();
+                return;
+            }
+            targetPlaylist = name;
+            const localPt = parent ? parent.mapFromItem(null, wx, wy) : Qt.point(wx, wy);
+            x = Math.max(8, Math.min(root.width - width - 8, localPt.x));
+            y = Math.max(8, Math.min(root.height - height - 8, localPt.y));
+            open();
+        }
+
+        background: Rectangle {
+            radius: Theme.cornerRadiusXL
+            color: Theme.withAlpha(Theme.surfaceContainer, 0.90)
+            border.width: 1
+            border.color: Theme.withAlpha(Theme.outlineVariant, 0.45)
+        }
+
+        contentItem: ColumnLayout {
+            spacing: 4
+            readonly property real outerR: Theme.cornerRadiusXL
+            readonly property real innerR: 4
+
+            Repeater {
+                model: [
+                    { label: VideoService.isPlaylistSelected(playlistContextMenu.targetPlaylist) ? "Deselect" : "Select", icon: "check_circle", action: "select", danger: false },
+                    { label: root.quickAccessPlaylists.indexOf(playlistContextMenu.targetPlaylist) !== -1 ? "Unpin from Quick Access" : "Pin to Quick Access", icon: "keep", action: "pin", danger: false },
+                    { label: "Rename playlist", icon: "edit", action: "rename", danger: false },
+                    { label: "Move to playlist", icon: "drive_file_move", action: "move", danger: false },
+                    { label: "Delete playlist", icon: "delete", action: "delete", danger: true }
+                ]
+                delegate: Rectangle {
+                    required property var modelData
+                    required property int index
+                    readonly property bool isFirst: index === 0
+                    readonly property bool isLast: index === 4
+                    Layout.fillWidth: true
+                    implicitHeight: 38
+                    topLeftRadius: plMenuMouse.containsMouse ? parent.outerR : (isFirst ? parent.outerR : parent.innerR)
+                    topRightRadius: plMenuMouse.containsMouse ? parent.outerR : (isFirst ? parent.outerR : parent.innerR)
+                    bottomLeftRadius: plMenuMouse.containsMouse ? parent.outerR : (isLast ? parent.outerR : parent.innerR)
+                    bottomRightRadius: plMenuMouse.containsMouse ? parent.outerR : (isLast ? parent.outerR : parent.innerR)
+                    color: plMenuMouse.containsMouse
+                        ? (modelData.danger ? Theme.withAlpha(Theme.error, 0.22) : Theme.withAlpha(Theme.surfaceContainerHighest, 0.65))
+                        : Theme.withAlpha(Theme.surfaceContainerHigh, 0.35)
+                    border.width: 1
+                    border.color: plMenuMouse.containsMouse
+                        ? (modelData.danger ? Theme.error : Theme.primary)
+                        : Theme.withAlpha(Theme.outlineVariant, 0.20)
+
+                    Behavior on topLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on topRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on bottomLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on bottomRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on color { DColorAnim { duration: Style.shortDuration } }
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 12
+                        spacing: 10
+                        DIcon { name: modelData.icon; size: 18; color: modelData.danger ? Theme.error : (plMenuMouse.containsMouse ? Theme.primary : Theme.surfaceText) }
+                        StyledText { Layout.fillWidth: true; text: modelData.label; font.pixelSize: Theme.fontSizeSmall; font.weight: Font.Medium; color: modelData.danger ? Theme.error : Theme.surfaceText }
+                    }
+
+                    MouseArea {
+                        id: plMenuMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            const pl = playlistContextMenu.targetPlaylist;
+                            const act = modelData.action;
+                            playlistContextMenu.close();
+                            if (act === "select") VideoService.toggleSelectPlaylist(pl);
+                            else if (act === "pin") root.toggleQuickAccessPlaylist(pl);
+                            else if (act === "rename") renamePlaylistPopup.openFor(pl);
+                            else if (act === "move") movePlaylistPopup.openFor(pl);
+                            else if (act === "delete") deletePlaylistConfirmPopup.openFor(pl);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Rename Playlist Popup
+    Popup {
+        id: renamePlaylistPopup
+        modal: true
+        focus: true
+        anchors.centerIn: Overlay.overlay
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        padding: 20
+        width: 420
+        property string oldName: ""
+        readonly property int videoCount: (VideoService.customPlaylists[oldName] || []).length
+        function openFor(name) {
+            oldName = name;
+            renamePlInput.text = name;
+            open();
+            renamePlInput.forceActiveFocus();
+        }
+        background: Rectangle { radius: Theme.cornerRadiusXL; color: Theme.withAlpha(Theme.surfaceContainerHigh, 0.94); border.width: 1; border.color: Theme.withAlpha(Theme.outlineVariant, 0.4) }
+        contentItem: ColumnLayout {
+            spacing: 14
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+                DIcon { name: "edit"; size: 22; color: Theme.primary }
+                StyledText { Layout.fillWidth: true; text: "Rename playlist"; font.pixelSize: Theme.fontSizeLarge; font.weight: Font.DemiBold; color: Theme.surfaceText }
+            }
+            StyledText {
+                Layout.fillWidth: true
+                text: renamePlaylistPopup.oldName + " • " + renamePlaylistPopup.videoCount + (renamePlaylistPopup.videoCount === 1 ? " video" : " videos")
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.surfaceVariantText
+                elide: Text.ElideRight
+            }
+            Rectangle {
+                Layout.fillWidth: true; height: 40; radius: 20
+                color: Theme.withAlpha(Theme.surfaceContainerHighest, 0.72)
+                border.width: 1; border.color: renamePlInput.activeFocus ? Theme.primary : Theme.withAlpha(Theme.outlineVariant, 0.35)
+                RowLayout {
+                    anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14; spacing: 8
+                    DIcon { name: "playlist_play"; size: 18; color: Theme.surfaceVariantText }
+                    TextInput {
+                        id: renamePlInput
+                        Layout.fillWidth: true
+                        verticalAlignment: TextInput.AlignVCenter; font.pixelSize: Theme.fontSizeSmall; color: Theme.surfaceText
+                    }
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true; spacing: 4
+                readonly property real outerR: 20; readonly property real innerR: 6
+                Rectangle {
+                    Layout.fillWidth: true; implicitHeight: 40
+                    topLeftRadius: parent.outerR; bottomLeftRadius: parent.outerR
+                    topRightRadius: (cancelRenameMouse.containsMouse || cancelRenameMouse.pressed) ? parent.outerR : parent.innerR
+                    bottomRightRadius: (cancelRenameMouse.containsMouse || cancelRenameMouse.pressed) ? parent.outerR : parent.innerR
+                    color: cancelRenameMouse.containsMouse ? Theme.withAlpha(Theme.error, 0.22) : Theme.withAlpha(Theme.error, 0.12)
+                    border.width: 1; border.color: Theme.error
+                    scale: cancelRenameMouse.pressed ? 0.96 : 1.0
+                    Behavior on topRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on bottomRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on scale { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on color { DColorAnim { duration: Style.shortDuration } }
+                    RowLayout {
+                        anchors.centerIn: parent; spacing: 6
+                        DIcon { name: "close"; size: 16; color: Theme.error }
+                        StyledText { text: "Cancel"; font.pixelSize: Style.fontSizeSmall; font.weight: Font.Medium; color: Theme.error }
+                    }
+                    MouseArea { id: cancelRenameMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: renamePlaylistPopup.close() }
+                }
+                Rectangle {
+                    Layout.fillWidth: true; implicitHeight: 40
+                    topLeftRadius: (saveRenameMouse.containsMouse || saveRenameMouse.pressed) ? parent.outerR : parent.innerR
+                    bottomLeftRadius: (saveRenameMouse.containsMouse || saveRenameMouse.pressed) ? parent.outerR : parent.innerR
+                    topRightRadius: parent.outerR; bottomRightRadius: parent.outerR
+                    color: saveRenameMouse.containsMouse ? Theme.withAlpha(Theme.primary, 0.85) : Theme.primary
+                    border.width: 1; border.color: Theme.primary
+                    scale: saveRenameMouse.pressed ? 0.96 : 1.0
+                    Behavior on topLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on bottomLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on scale { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on color { DColorAnim { duration: Style.shortDuration } }
+                    RowLayout {
+                        anchors.centerIn: parent; spacing: 6
+                        DIcon { name: "check"; size: 16; color: Theme.onPrimary || "#ffffff" }
+                        StyledText { text: "Rename"; font.pixelSize: Style.fontSizeSmall; font.weight: Font.Medium; color: Theme.onPrimary || "#ffffff" }
+                    }
+                    MouseArea {
+                        id: saveRenameMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            const n = renamePlInput.text.trim();
+                            if (n) VideoService.renameCustomPlaylist(renamePlaylistPopup.oldName, n);
+                            renamePlaylistPopup.close();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Delete Playlist Confirmation Popup (keeps files on disk)
+    Popup {
+        id: deletePlaylistConfirmPopup
+        modal: true
+        focus: true
+        anchors.centerIn: Overlay.overlay
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        padding: 20
+        width: 420
+        property string targetName: ""
+        property var targetNames: []
+        readonly property int videoCount: (VideoService.customPlaylists[targetName] || []).length
+        function openFor(name) { targetName = name; targetNames = []; open(); }
+        function openForList(names) { targetName = ""; targetNames = names || []; open(); }
+        background: Rectangle { radius: Theme.cornerRadiusXL; color: Theme.withAlpha(Theme.surfaceContainerHigh, 0.94); border.width: 1; border.color: Theme.withAlpha(Theme.outlineVariant, 0.4) }
+        contentItem: ColumnLayout {
+            spacing: 14
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+                DIcon { name: "delete"; size: 22; color: Theme.error }
+                StyledText { Layout.fillWidth: true; text: deletePlaylistConfirmPopup.targetNames.length > 1 ? ("Delete " + deletePlaylistConfirmPopup.targetNames.length + " playlists?") : "Delete playlist?"; font.pixelSize: Theme.fontSizeLarge; font.weight: Font.DemiBold; color: Theme.surfaceText }
+            }
+            StyledText {
+                Layout.fillWidth: true; wrapMode: Text.Wrap
+                text: "Your video files on disk will not be deleted."
+                font.pixelSize: Theme.fontSizeSmall; color: Theme.surfaceVariantText
+            }
+            RowLayout {
+                Layout.fillWidth: true; spacing: 4
+                readonly property real outerR: 20; readonly property real innerR: 6
+                Rectangle {
+                    Layout.fillWidth: true; implicitHeight: 40
+                    topLeftRadius: parent.outerR; bottomLeftRadius: parent.outerR
+                    topRightRadius: (cancelDelPlMouse.containsMouse || cancelDelPlMouse.pressed) ? parent.outerR : parent.innerR
+                    bottomRightRadius: (cancelDelPlMouse.containsMouse || cancelDelPlMouse.pressed) ? parent.outerR : parent.innerR
+                    color: cancelDelPlMouse.containsMouse ? Theme.surfaceContainerHighest : Theme.withAlpha(Theme.surfaceContainerHighest, 0.65)
+                    border.width: 1; border.color: Theme.outlineMedium ?? Theme.outlineVariant
+                    scale: cancelDelPlMouse.pressed ? 0.96 : 1.0
+                    Behavior on topRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on bottomRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on scale { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    RowLayout {
+                        anchors.centerIn: parent; spacing: 6
+                        DIcon { name: "close"; size: 16; color: Theme.surfaceText }
+                        StyledText { text: "Cancel"; font.pixelSize: Style.fontSizeSmall; font.weight: Font.Medium; color: Theme.surfaceText }
+                    }
+                    MouseArea { id: cancelDelPlMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: deletePlaylistConfirmPopup.close() }
+                }
+                Rectangle {
+                    Layout.fillWidth: true; implicitHeight: 40
+                    topLeftRadius: (confirmDelPlMouse.containsMouse || confirmDelPlMouse.pressed) ? parent.outerR : parent.innerR
+                    bottomLeftRadius: (confirmDelPlMouse.containsMouse || confirmDelPlMouse.pressed) ? parent.outerR : parent.innerR
+                    topRightRadius: parent.outerR; bottomRightRadius: parent.outerR
+                    color: confirmDelPlMouse.containsMouse ? Theme.withAlpha(Theme.error, 0.25) : Theme.withAlpha(Theme.error, 0.14)
+                    border.width: 1; border.color: Theme.error
+                    scale: confirmDelPlMouse.pressed ? 0.96 : 1.0
+                    Behavior on topLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on bottomLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on scale { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on color { DColorAnim { duration: Style.shortDuration } }
+                    RowLayout {
+                        anchors.centerIn: parent; spacing: 6
+                        DIcon { name: "delete"; size: 16; color: Theme.error }
+                        StyledText { text: "Delete"; font.pixelSize: Style.fontSizeSmall; font.weight: Font.Medium; color: Theme.error }
+                    }
+                    MouseArea {
+                        id: confirmDelPlMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (deletePlaylistConfirmPopup.targetNames.length > 0) {
+                                const names = deletePlaylistConfirmPopup.targetNames;
+                                for (let i = 0; i < names.length; i++) VideoService.deleteCustomPlaylist(names[i]);
+                                VideoService.clearPlaylistSelection();
+                            } else if (deletePlaylistConfirmPopup.targetName) {
+                                VideoService.deleteCustomPlaylist(deletePlaylistConfirmPopup.targetName);
+                            }
+                            deletePlaylistConfirmPopup.close();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Move to Playlist Popup (with confirmation)
+    Popup {
+        id: movePlaylistPopup
+        modal: true
+        focus: true
+        anchors.centerIn: Overlay.overlay
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        padding: 20
+        width: 440
+        property string sourceName: ""
+        property var sourceNames: []
+        property string selectedTarget: ""
+        readonly property int videoCount: (VideoService.customPlaylists[sourceName] || []).length
+        function openFor(name) { sourceName = name; sourceNames = []; selectedTarget = ""; open(); }
+        function openForList(names) { sourceName = ""; sourceNames = names || []; selectedTarget = ""; open(); }
+
+        enter: Transition {
+            NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 160; easing.type: Easing.OutCubic }
+            NumberAnimation { property: "scale"; from: 0.94; to: 1.0; duration: 160; easing.type: Easing.OutCubic }
+        }
+        exit: Transition {
+            NumberAnimation { property: "opacity"; from: 1.0; to: 0.0; duration: 120; easing.type: Easing.InCubic }
+            NumberAnimation { property: "scale"; from: 1.0; to: 0.94; duration: 120; easing.type: Easing.InCubic }
+        }
+
+        background: Rectangle { radius: Theme.cornerRadiusXL; color: Theme.withAlpha(Theme.surfaceContainerHigh, 0.92); border.width: 1; border.color: Theme.withAlpha(Theme.outlineVariant, 0.4) }
+        contentItem: ColumnLayout {
+            spacing: 14
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+                DIcon { name: "drive_file_move"; size: 22; color: Theme.primary }
+                StyledText { Layout.fillWidth: true; text: "Move to playlist"; font.pixelSize: Theme.fontSizeLarge; font.weight: Font.DemiBold; color: Theme.surfaceText }
+            }
+            ListView {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(280, count * 58)
+                clip: true; spacing: 2
+                model: Object.keys(VideoService.customPlaylists).filter(k => k !== movePlaylistPopup.sourceName && movePlaylistPopup.sourceNames.indexOf(k) === -1)
+                delegate: Rectangle {
+                    required property string modelData
+                    required property int index
+                    readonly property bool isFirst: index === 0
+                    readonly property bool isLast: index === ListView.view.count - 1
+                    readonly property bool isSel: movePlaylistPopup.selectedTarget === modelData
+                    readonly property bool isPill: isSel || mvRowMouse.containsMouse
+                    readonly property real pillR: height / 2
+                    readonly property string thumb: addToPlaylistPopup.playlistThumb(modelData)
+                    width: ListView.view.width; height: 56
+                    topLeftRadius: isPill ? pillR : (isFirst ? Theme.cornerRadiusL : 6)
+                    topRightRadius: isPill ? pillR : (isFirst ? Theme.cornerRadiusL : 6)
+                    bottomLeftRadius: isPill ? pillR : (isLast ? Theme.cornerRadiusL : 6)
+                    bottomRightRadius: isPill ? pillR : (isLast ? Theme.cornerRadiusL : 6)
+                    Behavior on topLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on topRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on bottomLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on bottomRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on color { DColorAnim { duration: Style.shortDuration } }
+                    Behavior on border.color { DColorAnim { duration: Style.shortDuration } }
+                    color: isSel ? Theme.withAlpha(Theme.primary, 0.22) : (mvRowMouse.containsMouse ? Theme.withAlpha(Theme.surfaceContainerHighest, 0.85) : Theme.withAlpha(Theme.surfaceContainerHighest, 0.55))
+                    border.width: 1; border.color: isSel ? Theme.primary : (mvRowMouse.containsMouse ? Theme.withAlpha(Theme.primary, 0.45) : M3E.stroke(Theme.outlineVariant, M3E.strokeDivider))
+                    RowLayout {
+                        anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 14; spacing: 12
+                        ClippingRectangle {
+                            width: 52; height: 34; radius: 8
+                            color: Theme.surfaceContainer
+                            Image {
+                                anchors.fill: parent
+                                source: thumb ? ("file://" + thumb) : ""
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                                visible: thumb !== ""
+                            }
+                            DIcon {
+                                anchors.centerIn: parent
+                                name: "playlist_play"
+                                size: 18
+                                color: Theme.surfaceVariantText
+                                visible: thumb === ""
+                            }
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true; spacing: 1
+                            StyledText { Layout.fillWidth: true; text: modelData; font.pixelSize: Theme.fontSizeSmall; font.weight: Font.Medium; color: isSel ? Theme.primary : Theme.surfaceText; elide: Text.ElideRight }
+                            StyledText { text: ((VideoService.customPlaylists[modelData] || []).length) + " videos"; font.pixelSize: 11; color: Theme.surfaceVariantText }
+                        }
+                        DIcon { name: isSel ? "check_circle" : "radio_button_unchecked"; size: 18; color: isSel ? Theme.primary : Theme.surfaceVariantText }
+                    }
+                    MouseArea { id: mvRowMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: movePlaylistPopup.selectedTarget = modelData }
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true; spacing: 4
+                readonly property real outerR: 20; readonly property real innerR: 6
+                Rectangle {
+                    Layout.fillWidth: true; implicitHeight: 40
+                    topLeftRadius: parent.outerR; bottomLeftRadius: parent.outerR
+                    topRightRadius: (cancelMovePlMouse.containsMouse || cancelMovePlMouse.pressed) ? parent.outerR : parent.innerR
+                    bottomRightRadius: (cancelMovePlMouse.containsMouse || cancelMovePlMouse.pressed) ? parent.outerR : parent.innerR
+                    color: cancelMovePlMouse.containsMouse ? Theme.withAlpha(Theme.error, 0.22) : Theme.withAlpha(Theme.error, 0.12)
+                    border.width: 1; border.color: Theme.error
+                    scale: cancelMovePlMouse.pressed ? 0.96 : 1.0
+                    Behavior on topRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on bottomRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on scale { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on color { DColorAnim { duration: Style.shortDuration } }
+                    RowLayout {
+                        anchors.centerIn: parent; spacing: 6
+                        DIcon { name: "close"; size: 16; color: Theme.error }
+                        StyledText { text: "Cancel"; font.pixelSize: Style.fontSizeSmall; font.weight: Font.Medium; color: Theme.error }
+                    }
+                    MouseArea { id: cancelMovePlMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: movePlaylistPopup.close() }
+                }
+                Rectangle {
+                    Layout.fillWidth: true; implicitHeight: 40
+                    topLeftRadius: (confirmMovePlMouse.containsMouse || confirmMovePlMouse.pressed) ? parent.outerR : parent.innerR
+                    bottomLeftRadius: (confirmMovePlMouse.containsMouse || confirmMovePlMouse.pressed) ? parent.outerR : parent.innerR
+                    topRightRadius: parent.outerR; bottomRightRadius: parent.outerR
+                    opacity: movePlaylistPopup.selectedTarget !== "" ? 1.0 : 0.45
+                    color: confirmMovePlMouse.containsMouse ? Theme.withAlpha(Theme.primary, 0.85) : Theme.primary
+                    border.width: 1; border.color: Theme.primary
+                    scale: confirmMovePlMouse.pressed ? 0.96 : 1.0
+                    Behavior on topLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on bottomLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on scale { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on color { DColorAnim { duration: Style.shortDuration } }
+                    RowLayout {
+                        anchors.centerIn: parent; spacing: 6
+                        DIcon { name: "drive_file_move"; size: 16; color: Theme.onPrimary || "#ffffff" }
+                        StyledText { text: "Confirm Move"; font.pixelSize: Style.fontSizeSmall; font.weight: Font.Medium; color: Theme.onPrimary || "#ffffff" }
+                    }
+                    MouseArea {
+                        id: confirmMovePlMouse; anchors.fill: parent; hoverEnabled: true; enabled: movePlaylistPopup.selectedTarget !== ""
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (movePlaylistPopup.sourceNames.length > 0) {
+                                const names = movePlaylistPopup.sourceNames;
+                                for (let i = 0; i < names.length; i++) {
+                                    VideoService.moveCustomPlaylistVideos(names[i], movePlaylistPopup.selectedTarget);
+                                }
+                                VideoService.clearPlaylistSelection();
+                            } else if (movePlaylistPopup.sourceName) {
+                                VideoService.moveCustomPlaylistVideos(movePlaylistPopup.sourceName, movePlaylistPopup.selectedTarget);
+                            }
+                            movePlaylistPopup.close();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 }
 }

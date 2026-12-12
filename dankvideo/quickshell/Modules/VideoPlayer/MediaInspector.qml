@@ -9,23 +9,12 @@ import qs.DCommon.Widgets
 Rectangle {
     id: root
 
-    width: 380
-    topLeftRadius: Theme.cornerRadiusXL
-    bottomLeftRadius: Theme.cornerRadiusXL
-    topRightRadius: 0
-    bottomRightRadius: 0
-    color: Theme.foregroundColor(Theme.surfaceContainerHigh, true)
-    border.color: Theme.withAlpha(Theme.outlineVariant, 0.25)
-    border.width: 1
+    width: 440
+    radius: Style.cornerRadiusXL
+    color: Style.withAlpha(Style.surfaceContainerHigh, 0.72)
+    border.color: Qt.rgba(Style.outlineVariant.r, Style.outlineVariant.g, Style.outlineVariant.b, 0.30)
+    border.width: Style.outlineWidth
     clip: true
-
-    ElevationShadow {
-        anchors.fill: parent
-        z: -1
-        targetRadius: Theme.cornerRadiusXL
-        targetColor: parent.color
-        level: Style.elevationLevel3
-    }
 
     MouseArea {
         anchors.fill: parent
@@ -37,9 +26,14 @@ Rectangle {
 
     component M3Card: Rectangle {
         Layout.fillWidth: true
-        radius: Style.cornerRadiusL
-        color: Theme.surfaceContainerHigh
-        border.color: Theme.withAlpha(Theme.outlineVariant, 0.20)
+        property bool isFirst: false
+        property bool isLast: false
+        topLeftRadius: isFirst ? Theme.cornerRadiusL : 6
+        topRightRadius: isFirst ? Theme.cornerRadiusL : 6
+        bottomLeftRadius: isLast ? Theme.cornerRadiusL : 6
+        bottomRightRadius: isLast ? Theme.cornerRadiusL : 6
+        color: Theme.withAlpha(Theme.surfaceContainerHighest, 0.65)
+        border.color: M3E.stroke(Theme.outlineVariant, M3E.strokeDivider)
         border.width: 1
     }
 
@@ -108,15 +102,15 @@ Rectangle {
 
         DIcon {
             name: iconName
-            size: Style.chipIconSize
+            size: Style.iconSizeSmall
             color: Theme.primary
         }
 
         StyledText {
             Layout.fillWidth: true
             text: title
-            font.pixelSize: Theme.fontSizeMedium
-            font.weight: Font.DemiBold
+            font.pixelSize: Style.fontSizeSmall
+            font.weight: Font.Medium
             color: Theme.primary
         }
     }
@@ -155,15 +149,14 @@ Rectangle {
         spacing: 0
 
         // Header
-        Rectangle {
+        Item {
             Layout.fillWidth: true
             height: Style.buttonHeightM
-            color: Theme.surfaceContainer
 
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: Style.spacingL
-                anchors.rightMargin: Style.spacingS
+                anchors.rightMargin: Style.spacingM
                 spacing: Style.spacingS
 
                 DIcon {
@@ -180,14 +173,52 @@ Rectangle {
                     color: Theme.surfaceText
                 }
 
-                DActionButton {
-                    iconName: "close"
-                    iconSize: Style.iconSizeSmall
-                    buttonSize: Style.buttonHeightXS
-                    iconColor: Theme.surfaceText
-                    tooltipText: "Close Panel (Esc)"
-                    tooltipSide: "bottom"
-                    onClicked: VideoService.inspectorOpen = false
+                Rectangle {
+                    id: closeInfoPill
+                    implicitWidth: closeInfoRow.implicitWidth + Style.spacingM * 2
+                    implicitHeight: Style.buttonHeightXS
+                    radius: height / 2
+                    color: closeInfoMouse.containsMouse ? Theme.withAlpha(Theme.primary, 0.24) : Theme.withAlpha(Theme.surfaceContainerHighest, 0.72)
+                    border.width: 1
+                    border.color: closeInfoMouse.containsMouse ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
+                    scale: closeInfoMouse.pressed ? 0.94 : (closeInfoMouse.containsMouse ? 1.04 : 1.0)
+
+                    Behavior on color { DColorAnim { duration: Theme.shortDuration } }
+                    Behavior on border.color { DColorAnim { duration: Theme.shortDuration } }
+                    Behavior on scale { DAnim { duration: Style.shortDuration; easing.bezierCurve: Style.expressiveCurves.standard } }
+
+                    RowLayout {
+                        id: closeInfoRow
+                        anchors.centerIn: parent
+                        spacing: 6
+                        Rectangle {
+                            width: 22
+                            height: 22
+                            radius: 11
+                            color: Theme.primary
+                            DIcon {
+                                anchors.centerIn: parent
+                                name: "close"
+                                size: 13
+                                color: Theme.onPrimary || Theme.primaryText
+                            }
+                        }
+                        StyledText {
+                            text: "Info"
+                            font.pixelSize: Style.fontSizeSmall
+                            font.weight: Font.Medium
+                            color: Theme.primary
+                        }
+                    }
+
+                    MouseArea {
+                        id: closeInfoMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: VideoService.inspectorOpen = false
+                    }
+                    DTooltipHost { target: closeInfoPill; hoverArea: closeInfoMouse; text: "Close Panel (Esc)"; side: "bottom" }
                 }
             }
         }
@@ -213,34 +244,67 @@ Rectangle {
                 anchors.right: parent.right
                 anchors.top: parent.top
                 anchors.margins: 14
-                spacing: 14
+                spacing: 12
 
-                // Video File Card
-                M3Card {
-                    implicitHeight: fileCol.implicitHeight + 20
+                function aspectRatioText(w, h) {
+        if (!w || !h || w <= 0 || h <= 0) return "";
+        let a = w, b = h;
+        while (b !== 0) { const t = b; b = a % b; a = t; }
+        return Math.round(w / a) + ":" + Math.round(h / a);
+    }
 
-                    ColumnLayout {
-                        id: fileCol
-                        anchors.fill: parent
-                        anchors.margins: 12
-                        spacing: 8
+    function audioStream() {
+        const streams = VideoService.currentMeta.streams || [];
+        for (let i = 0; i < streams.length; i++) {
+            if (streams[i].codecType === "audio") return streams[i];
+        }
+        return null;
+    }
 
-                        SectionHeader {
-                            title: "File Information"
-                            iconName: "description"
-                        }
+    // File Information Section
+                SectionHeader {
+                    title: "File Information"
+                    iconName: "description"
+                }
 
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+
+                    M3Card {
+                        isFirst: true
+                        implicitHeight: fileNameRow.implicitHeight + 20
+                        DetailRow { id: fileNameRow; anchors.fill: parent; anchors.margins: 10; label: "File Name"; value: VideoService.currentFileName }
+                    }
+
+                    M3Card {
+                        implicitHeight: formatRow.implicitHeight + 20
                         DetailRow {
-                            label: "File Name"
-                            value: VideoService.currentFileName
+                            id: formatRow
+                            anchors.fill: parent
+                            anchors.margins: 10
+                            label: "Format"
+                            value: {
+                                const name = VideoService.currentFileName || "";
+                                const dot = name.lastIndexOf(".");
+                                return dot > 0 ? name.substring(dot + 1).toUpperCase() : "";
+                            }
+                            isMono: true
                         }
+                    }
 
-                        DetailRow {
-                            label: "Location"
-                            value: VideoService.currentMeta.directory || ""
-                        }
+                    M3Card {
+                        implicitHeight: locationRow.implicitHeight + 20
+                        DetailRow { id: locationRow; anchors.fill: parent; anchors.margins: 10; label: "Location"; value: VideoService.currentMeta.directory || "" }
+                    }
 
+                    M3Card {
+                        isLast: true
+                        implicitHeight: sizeRow.implicitHeight + 20
                         DetailRow {
+                            id: sizeRow
+                            anchors.fill: parent
+                            anchors.margins: 10
                             label: "Size"
                             value: {
                                 const sz = VideoService.currentMeta.fileSize || 0;
@@ -250,91 +314,138 @@ Rectangle {
                             }
                             isMono: true
                         }
+                    }
+                }
 
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Layout.topMargin: 4
-                            spacing: M3E.groupGap
+                // Video Stream Section
+                SectionHeader {
+                    title: "Video Stream"
+                    iconName: "videocam"
+                }
 
-                            ActionChip {
-                                segIndex: 0
-                                segCount: 2
-                                iconName: "content_copy"
-                                label: "Copy Path"
-                                onClicked: VideoService.copyPathToClipboard()
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+
+                    M3Card {
+                        isFirst: true
+                        implicitHeight: resRow.implicitHeight + 20
+                        DetailRow { id: resRow; anchors.fill: parent; anchors.margins: 10; label: "Resolution"; value: (VideoService.currentMeta.width > 0) ? (VideoService.currentMeta.width + " × " + VideoService.currentMeta.height) : ""; isMono: true }
+                    }
+
+                    M3Card {
+                        implicitHeight: aspectRow.implicitHeight + 20
+                        DetailRow { id: aspectRow; anchors.fill: parent; anchors.margins: 10; label: "Aspect Ratio"; value: root.aspectRatioText(VideoService.currentMeta.width, VideoService.currentMeta.height); isMono: true }
+                    }
+
+                    M3Card {
+                        implicitHeight: vCodecRow.implicitHeight + 20
+                        DetailRow { id: vCodecRow; anchors.fill: parent; anchors.margins: 10; label: "Codec"; value: VideoService.currentMeta.videoCodec ? VideoService.currentMeta.videoCodec.toUpperCase() : "" }
+                    }
+
+                    M3Card {
+                        implicitHeight: durRow.implicitHeight + 20
+                        DetailRow { id: durRow; anchors.fill: parent; anchors.margins: 10; label: "Duration"; value: VideoService.formatTime(VideoService.duration); isMono: true }
+                    }
+
+                    M3Card {
+                        implicitHeight: bitrateRow.implicitHeight + 20
+                        DetailRow { id: bitrateRow; anchors.fill: parent; anchors.margins: 10; label: "Bitrate"; value: VideoService.currentMeta.bitrate > 0 ? (Math.round(VideoService.currentMeta.bitrate / 1000) + " kbps") : ""; isMono: true }
+                    }
+
+                    M3Card {
+                        isLast: true
+                        implicitHeight: speedRow.implicitHeight + 20
+                        DetailRow { id: speedRow; anchors.fill: parent; anchors.margins: 10; label: "Playback Speed"; value: VideoService.playbackRate + "x"; isMono: true }
+                    }
+                }
+
+                // Audio Stream Section
+                SectionHeader {
+                    visible: audioCard.visible
+                    title: "Audio Stream"
+                    iconName: "audiotrack"
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+                    visible: audioCard.visible
+
+                    M3Card {
+                        id: audioCard
+                        isFirst: true
+                        isLast: !audioChannelsCard.visible && !audioLangCard.visible
+                        visible: VideoService.currentMeta.audioCodec !== undefined && VideoService.currentMeta.audioCodec !== ""
+                        implicitHeight: aCodecRow.implicitHeight + 20
+                        DetailRow { id: aCodecRow; anchors.fill: parent; anchors.margins: 10; label: "Codec"; value: VideoService.currentMeta.audioCodec ? VideoService.currentMeta.audioCodec.toUpperCase() : "" }
+                    }
+
+                    M3Card {
+                        id: audioChannelsCard
+                        isLast: !audioLangCard.visible
+                        visible: {
+                            const s = root.audioStream();
+                            return s !== null && s.channels > 0;
+                        }
+                        implicitHeight: aChannelsRow.implicitHeight + 20
+                        DetailRow {
+                            id: aChannelsRow
+                            anchors.fill: parent
+                            anchors.margins: 10
+                            label: "Channels"
+                            value: {
+                                const s = root.audioStream();
+                                if (!s || !s.channels) return "";
+                                if (s.channels === 1) return "1 (Mono)";
+                                if (s.channels === 2) return "2 (Stereo)";
+                                if (s.channels === 6) return "6 (5.1)";
+                                if (s.channels === 8) return "8 (7.1)";
+                                return String(s.channels);
                             }
+                            isMono: true
+                        }
+                    }
 
-                            ActionChip {
-                                segIndex: 1
-                                segCount: 2
-                                iconName: "folder_open"
-                                label: "Open Folder"
-                                onClicked: VideoService.openContainingFolder()
+                    M3Card {
+                        id: audioLangCard
+                        isLast: true
+                        visible: {
+                            const s = root.audioStream();
+                            return s !== null && !!s.language;
+                        }
+                        implicitHeight: aLangRow.implicitHeight + 20
+                        DetailRow {
+                            id: aLangRow
+                            anchors.fill: parent
+                            anchors.margins: 10
+                            label: "Language"
+                            value: {
+                                const s = root.audioStream();
+                                return (s && s.language) ? s.language.toUpperCase() : "";
                             }
                         }
                     }
                 }
 
-                // Video Stream Details
-                M3Card {
-                    implicitHeight: videoStreamCol.implicitHeight + 20
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: M3E.groupGap
 
-                    ColumnLayout {
-                        id: videoStreamCol
-                        anchors.fill: parent
-                        anchors.margins: 12
-                        spacing: 8
-
-                        SectionHeader {
-                            title: "Video Stream"
-                            iconName: "videocam"
-                        }
-
-                        DetailRow {
-                            label: "Resolution"
-                            value: (VideoService.currentMeta.width > 0) ? (VideoService.currentMeta.width + " × " + VideoService.currentMeta.height) : ""
-                            isMono: true
-                        }
-
-                        DetailRow {
-                            label: "Codec"
-                            value: VideoService.currentMeta.videoCodec ? VideoService.currentMeta.videoCodec.toUpperCase() : ""
-                        }
-
-                        DetailRow {
-                            label: "Duration"
-                            value: VideoService.formatTime(VideoService.duration)
-                            isMono: true
-                        }
-
-                        DetailRow {
-                            label: "Bitrate"
-                            value: VideoService.currentMeta.bitrate > 0 ? (Math.round(VideoService.currentMeta.bitrate / 1000) + " kbps") : ""
-                            isMono: true
-                        }
+                    ActionChip {
+                        segIndex: 0
+                        segCount: 2
+                        iconName: "content_copy"
+                        label: "Copy Path"
+                        onClicked: VideoService.copyPathToClipboard()
                     }
-                }
 
-                // Audio Stream Details
-                M3Card {
-                    visible: VideoService.currentMeta.audioCodec !== undefined && VideoService.currentMeta.audioCodec !== ""
-                    implicitHeight: audioStreamCol.implicitHeight + 20
-
-                    ColumnLayout {
-                        id: audioStreamCol
-                        anchors.fill: parent
-                        anchors.margins: 12
-                        spacing: 8
-
-                        SectionHeader {
-                            title: "Audio Stream"
-                            iconName: "audiotrack"
-                        }
-
-                        DetailRow {
-                            label: "Codec"
-                            value: VideoService.currentMeta.audioCodec ? VideoService.currentMeta.audioCodec.toUpperCase() : ""
-                        }
+                    ActionChip {
+                        segIndex: 1
+                        segCount: 2
+                        iconName: "folder_open"
+                        label: "Open Folder"
+                        onClicked: VideoService.openContainingFolder()
                     }
                 }
             }

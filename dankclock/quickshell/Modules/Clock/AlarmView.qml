@@ -351,6 +351,17 @@ Item {
                             colItems[bestCol].push(it);
                             colY[bestCol] += it.height + g;
                         }
+                        if (typeof newAlarmGridCard !== "undefined" && newAlarmGridCard) {
+                            let bestCol = 0;
+                            for (let c = 1; c < cols; c++) {
+                                if (colY[c] < colY[bestCol]) bestCol = c;
+                            }
+                            const nx = bestCol * (cw + g);
+                            const ny = colY[bestCol];
+                            if (Math.abs(newAlarmGridCard.x - nx) > 0.5) newAlarmGridCard.x = nx;
+                            if (Math.abs(newAlarmGridCard.y - ny) > 0.5) newAlarmGridCard.y = ny;
+                            colY[bestCol] += newAlarmGridCard.height + g;
+                        }
                         for (let c = 0; c < cols; c++) {
                             const list = colItems[c];
                             for (let j = 0; j < list.length; j++) {
@@ -1484,114 +1495,51 @@ Item {
                 }
             }
 
-            // Bottom Row: Add Alarm Card + Vacation Mode Switch (matching other views)
-            RowLayout {
-                width: parent.width
-                spacing: gridContainer.gap
-
                 Rectangle {
-                    id: addAlarmCard
-                    Layout.fillWidth: true
-                    height: gridContainer.isSpacious ? 76 : (gridContainer.isCompact ? 58 : 66)
+                    id: newAlarmGridCard
+                    parent: alarmGrid
+                    width: gridContainer.cardWidth
+                    height: (alarmRepeater.count > 0 && alarmRepeater.itemAt(0)) ? alarmRepeater.itemAt(0).height : 148
                     radius: Theme.cornerRadiusXL
-                    scale: addAlarmMouse.pressed ? 0.98 : 1.0
-                    color: addAlarmHover.hovered ? Theme.withAlpha(Theme.primary, 0.14) : Theme.foregroundColor(Theme.surfaceContainerLow, true)
-                    border.width: addAlarmHover.hovered ? 1.5 : 1
-                    border.color: addAlarmHover.hovered ? Theme.primary : Theme.outlineVariant
+                    scale: newAlarmGridMouse.pressed ? 0.98 : 1.0
+                    color: newAlarmGridHover.hovered ? Theme.withAlpha(Theme.primary, 0.14) : Theme.foregroundColor(Theme.surfaceContainerLow, true)
+                    border.width: newAlarmGridHover.hovered ? 1.5 : 1
+                    border.color: newAlarmGridHover.hovered ? Theme.primary : Theme.outlineVariant
 
                     Behavior on scale { enabled: Theme.animationsEnabled; NumberAnimation { duration: ClockMetrics.transitionDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: ClockMetrics.curveFastSpatial } }
                     Behavior on color { enabled: Theme.animationsEnabled; ColorAnimation { duration: ClockMetrics.fadeDuration } }
 
-                    HoverHandler { id: addAlarmHover }
+                    HoverHandler { id: newAlarmGridHover }
 
                     MouseArea {
-                        id: addAlarmMouse
+                        id: newAlarmGridMouse
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
                         onClicked: ClockService.openAddAlarmPicker()
                     }
 
-                    Item {
-                        anchors.fill: parent
-                        anchors.leftMargin: Theme.spacingM
-                        anchors.rightMargin: Theme.spacingM
-
-                        Row {
-                            anchors.left: parent.left
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: Theme.spacingS
-
-                            DIcon {
-                                name: "add_alarm"
-                                size: Theme.iconSizeSmall
-                                color: Theme.primary
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-
-                            StyledText {
-                                text: "New Alarm"
-                                font.pixelSize: Theme.fontSizeMedium
-                                font.weight: Font.DemiBold
-                                color: addAlarmHover.hovered ? Theme.primary : Theme.surfaceText
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-                        }
-
-                        DIcon {
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            name: "add"
-                            size: Theme.iconSize
-                            color: Theme.primary
-                        }
-                    }
-                }
-
-                Rectangle {
-                    id: vacSwitchCard
-                    Layout.preferredWidth: vacRow.implicitWidth + Theme.spacingXL * 2
-                    height: addAlarmCard.height
-                    radius: Theme.cornerRadiusXL
-                    readonly property bool isActive: ClockService.isVacationActive || ClockService.vacationSheetOpen
-                    color: (isActive || vacHover.hovered) ? Theme.withAlpha(Theme.primary, 0.18) : Theme.foregroundColor(Theme.surfaceContainerLow, true)
-                    border.width: (isActive || vacHover.hovered) ? 1.5 : 1
-                    border.color: (isActive || vacHover.hovered) ? Theme.primary : Theme.outlineVariant
-                    scale: vacMouse.pressed ? 0.98 : 1.0
-
-                    Behavior on scale { enabled: Theme.animationsEnabled; NumberAnimation { duration: ClockMetrics.transitionDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: ClockMetrics.curveFastSpatial } }
-                    Behavior on color { enabled: Theme.animationsEnabled; ColorAnimation { duration: ClockMetrics.fadeDuration } }
-
-                    HoverHandler { id: vacHover }
-
-                    MouseArea {
-                        id: vacMouse
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: ClockService.vacationSheetOpen = !ClockService.vacationSheetOpen
-                    }
-
-                    Row {
-                        id: vacRow
+                    ColumnLayout {
                         anchors.centerIn: parent
                         spacing: Theme.spacingS
 
                         DIcon {
-                            name: "beach_access"
-                            size: Theme.iconSizeSmall
-                            color: (vacSwitchCard.isActive || vacHover.hovered) ? Theme.primary : Theme.surfaceText
-                            anchors.verticalCenter: parent.verticalCenter
+                            Layout.alignment: Qt.AlignHCenter
+                            name: "add_alarm"
+                            size: Theme.iconSizeLarge
+                            color: Theme.primary
                         }
 
                         StyledText {
-                            text: ClockService.isVacationActive ? "Vacation On" : "Vacation"
+                            Layout.alignment: Qt.AlignHCenter
+                            text: "New Alarm"
                             font.pixelSize: Theme.fontSizeMedium
                             font.weight: Font.DemiBold
-                            color: (vacSwitchCard.isActive || vacHover.hovered) ? Theme.primary : Theme.surfaceText
-                            anchors.verticalCenter: parent.verticalCenter
+                            color: newAlarmGridHover.hovered ? Theme.primary : Theme.surfaceText
                         }
                     }
                 }
-            }
+
+
         }
     }
 
@@ -1739,5 +1687,20 @@ Item {
                 }
             }
         }
+    }
+
+    DButton {
+        id: vacationFab
+        visible: !ClockService.vacationSheetOpen
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.margins: Theme.spacingM
+        z: 50
+        text: ClockService.isVacationActive ? "Vacation On" : "Vacation"
+        iconName: "beach_access"
+        buttonHeight: 48
+        backgroundColor: Theme.primary
+        textColor: Theme.onPrimary || "#ffffff"
+        onClicked: ClockService.vacationSheetOpen = !ClockService.vacationSheetOpen
     }
 }

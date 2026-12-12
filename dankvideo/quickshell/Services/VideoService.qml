@@ -21,6 +21,9 @@ Singleton {
     property bool inspectorOpen: false
     property bool playlistDrawerOpen: false
     property bool folderPlayPromptOpen: false
+    property bool subfolderPlaylistPromptOpen: false
+    property string pendingSubfolderRootName: ""
+    property var pendingSubfolderPlaylists: []
     property string pendingFolderPromptPath: ""
     property int pendingFolderVideoCount: 0
     property var pendingFolderAllVideos: []
@@ -32,20 +35,86 @@ Singleton {
     // Playlist Controls & Skips
     property bool playlistShuffled: false
     property int playlistLoopMode: 0 // 0: off, 1: loop all, 2: loop one
+    property string activePlaylistName: ""
+    onPlaylistLoopModeChanged: _savePlaylistPlaybackState()
+    onPlaylistShuffledChanged: _savePlaylistPlaybackState()
+    function _savePlaylistPlaybackState() {
+        if (!activePlaylistName) return;
+        const all = Object.assign({}, SettingsData.playlistPlaybackStates || {});
+        all[activePlaylistName] = { shuffled: playlistShuffled, loopMode: playlistLoopMode };
+        SettingsData.playlistPlaybackStates = all;
+    }
     property var playlistOriginalOrder: []
     property var skippedAlwaysList: [] // persistently or session skipped
     property var skippedOnceList: [] // skipped on next iteration
 
     // In-app Playlists
+    property var selectedPaths: []
+    readonly property bool selectionMode: selectedPaths.length > 0
+    property var selectedPlaylists: []
+    readonly property bool playlistSelectionMode: selectedPlaylists.length > 0
+
+    function isPlaylistSelected(name) {
+        return selectedPlaylists.indexOf(name) !== -1;
+    }
+
+    function toggleSelectPlaylist(name) {
+        if (!name) return;
+        const idx = selectedPlaylists.indexOf(name);
+        const next = selectedPlaylists.slice();
+        if (idx >= 0) next.splice(idx, 1);
+        else next.push(name);
+        selectedPlaylists = next;
+    }
+
+    function selectAllPlaylists(names) {
+        selectedPlaylists = names ? names.slice() : [];
+    }
+
+    function clearPlaylistSelection() {
+        selectedPlaylists = [];
+    }
+
+    function isSelected(path) {
+        return selectedPaths.indexOf(path) !== -1;
+    }
+
+    function toggleSelect(path) {
+        if (!path) return;
+        const idx = selectedPaths.indexOf(path);
+        const next = selectedPaths.slice();
+        if (idx >= 0) {
+            next.splice(idx, 1);
+        } else {
+            next.push(path);
+        }
+        selectedPaths = next;
+    }
+
+    function selectAll(paths) {
+        selectedPaths = paths ? paths.slice() : [];
+    }
+
+    function clearSelection() {
+        selectedPaths = [];
+    }
+
     property var customPlaylists: ({})
     readonly property string customPlaylistsPath: (Quickshell.env("HOME") || "") + "/.config/dankvideo/playlists.json"
 
     readonly property var effectivePlaylist: {
+        const thumbMap = {};
+        const vids = (root.galleryData && root.galleryData.allVideos) ? root.galleryData.allVideos : [];
+        for (let j = 0; j < vids.length; j++) {
+            if (vids[j] && vids[j].path && vids[j].thumbnail) {
+                thumbMap[vids[j].path] = vids[j].thumbnail;
+            }
+        }
         const list = [];
         for (let i = 0; i < root.fileList.length; i++) {
             const p = root.fileList[i];
             const name = p.split("/").pop();
-            list.push({ path: p, fileName: name });
+            list.push({ path: p, fileName: name, thumbnail: thumbMap[p] || "" });
         }
         return list;
     }
@@ -121,6 +190,32 @@ Singleton {
         }
     }
 
+    function areAllPathsInCustomPlaylist(name, paths) {
+        if (!name || !paths || paths.length === 0) return false;
+        const list = customPlaylists[name] || [];
+        for (let i = 0; i < paths.length; i++) {
+            if (list.indexOf(paths[i]) === -1) return false;
+        }
+        return true;
+    }
+
+    function togglePathsInCustomPlaylist(name, paths) {
+        if (!name || !paths || paths.length === 0) return;
+        const next = Object.assign({}, customPlaylists);
+        const list = (next[name] || []).slice();
+        const allIn = areAllPathsInCustomPlaylist(name, paths);
+        if (allIn) {
+            next[name] = list.filter(p => paths.indexOf(p) === -1);
+        } else {
+            for (let i = 0; i < paths.length; i++) {
+                if (list.indexOf(paths[i]) === -1) list.push(paths[i]);
+            }
+            next[name] = list;
+        }
+        customPlaylists = next;
+        saveCustomPlaylists();
+    }
+
     function createCustomPlaylist(name, filePaths) {
         if (!name) return;
         const pls = Object.assign({}, customPlaylists);
@@ -128,6 +223,46 @@ Singleton {
         customPlaylists = pls;
         saveCustomPlaylists();
         showToast("Playlist created: " + name);
+    }
+
+    function deleteCustomPlaylist(name) {
+        if (!name || !customPlaylists[name]) return;
+        const pls = Object.assign({}, customPlaylists);
+        delete pls[name];
+        customPlaylists = pls;
+        saveCustomPlaylists();
+        const qa = (SettingsData.quickAccessPlaylists || []).filter(p => p !== name);
+        SettingsData.quickAccessPlaylists = qa;
+        showToast("Deleted playlist: " + name);
+    }
+
+    function renameCustomPlaylist(oldName, newName) {
+        if (!oldName || !newName || oldName === newName || !customPlaylists[oldName]) return;
+        const pls = Object.assign({}, customPlaylists);
+        pls[newName] = pls[oldName];
+        delete pls[oldName];
+        customPlaylists = pls;
+        saveCustomPlaylists();
+        const qa = (SettingsData.quickAccessPlaylists || []).map(p => p === oldName ? newName : p);
+        SettingsData.quickAccessPlaylists = qa;
+        showToast("Renamed playlist to: " + newName);
+    }
+
+    function moveCustomPlaylistVideos(sourceName, targetName) {
+        if (!sourceName || !targetName || sourceName === targetName || !customPlaylists[sourceName]) return;
+        const pls = Object.assign({}, customPlaylists);
+        const src = pls[sourceName] || [];
+        const dst = (pls[targetName] || []).slice();
+        for (let i = 0; i < src.length; i++) {
+            if (dst.indexOf(src[i]) === -1) dst.push(src[i]);
+        }
+        pls[targetName] = dst;
+        delete pls[sourceName];
+        customPlaylists = pls;
+        saveCustomPlaylists();
+        const qa = (SettingsData.quickAccessPlaylists || []).filter(p => p !== sourceName);
+        SettingsData.quickAccessPlaylists = qa;
+        showToast("Moved " + src.length + " video(s) to " + targetName);
     }
 
     function addVideoToPlaylist(name, filePath) {
@@ -154,7 +289,14 @@ Singleton {
     function playCustomPlaylist(name) {
         const list = customPlaylists[name];
         if (Array.isArray(list) && list.length > 0) {
+            activePlaylistName = name;
+            playlistShuffled = false;
             playVideoList(list, 0);
+            const st = (SettingsData.playlistPlaybackStates && SettingsData.playlistPlaybackStates[name]) ? SettingsData.playlistPlaybackStates[name] : null;
+            if (st) {
+                playlistLoopMode = st.loopMode || 0;
+                if (st.shuffled) toggleShufflePlaylist();
+            }
         }
     }
 
@@ -175,6 +317,17 @@ Singleton {
     property real volume: 1.0
     property bool isMuted: false
     property real playbackRate: 1.0
+    property var audioTracks: []
+    property int activeAudioTrack: 0
+    property var subtitleTracks: []
+    property int activeSubtitleTrack: -1
+    property string externalSubtitlePath: ""
+    signal requestAudioTrack(int idx)
+    signal requestSubtitleTrack(int idx)
+    function loadExternalSubtitle(fileUrl) {
+        externalSubtitlePath = fileUrl ? fileUrl.toString() : "";
+        if (externalSubtitlePath !== "") activeSubtitleTrack = 999;
+    }
 
     // Video Gallery State
     property bool galleryMode: currentFilePath === ""
@@ -220,7 +373,26 @@ Singleton {
             loadDirectoryFor(initVid);
         } else {
             root.galleryMode = true;
-            loadGallery();
+        }
+    }
+
+    FileView {
+        id: customPlaylistsFileView
+        path: root.customPlaylistsPath
+        blockLoading: true
+        printErrors: false
+        onLoaded: {
+            try {
+                const text = customPlaylistsFileView.text();
+                if (text) {
+                    const data = JSON.parse(text);
+                    if (data && typeof data === "object" && !Array.isArray(data)) {
+                        root.customPlaylists = data;
+                    }
+                }
+            } catch (e) {
+                console.warn("Failed to parse playlists.json:", e);
+            }
         }
     }
 
@@ -280,7 +452,13 @@ Singleton {
     }
 
     function saveLibraryConfig() {
-        saveLibraryDebounce.restart();
+        Quickshell.execDetached([
+            "sh", "-c",
+            'mkdir -p "$(dirname "$1")" && printf "%s" "$2" > "$1"',
+            "saveLibrary",
+            root.libraryConfigPath,
+            JSON.stringify(root.libraryConfig, null, 2)
+        ]);
     }
 
     function addWatchedFolder(folderPath) {
@@ -303,6 +481,83 @@ Singleton {
         saveLibraryConfig();
         showToast("Added folder to video library");
         rescan();
+        scanSubfoldersForPlaylists(clean);
+    }
+
+    Process {
+        id: subfolderScanProc
+        running: false
+        command: []
+        property string rootFolder: ""
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const lines = (text || "").trim().split("\n").filter(l => l.length > 0);
+                    if (lines.length === 0) return;
+                    const rootDir = subfolderScanProc.rootFolder;
+                    const bySub = {};
+                    for (let i = 0; i < lines.length; i++) {
+                        const filePath = lines[i];
+                        const rel = filePath.substring(rootDir.length + 1);
+                        const parts = rel.split("/");
+                        if (parts.length < 2) continue; // directly in root folder, not a subfolder
+                        parts.pop(); // remove filename
+                        // e.g. ["Anime"] -> "Anime"; ["Liveaction", "2026"] -> "2026 • Liveaction"
+                        const plName = parts.slice().reverse().join(" • ");
+                        if (!bySub[plName]) bySub[plName] = [];
+                        bySub[plName].push(filePath);
+                    }
+                    const names = Object.keys(bySub);
+                    if (names.length > 0) {
+                        const list = [];
+                        for (let j = 0; j < names.length; j++) {
+                            list.push({ name: names[j], files: bySub[names[j]] });
+                        }
+                        root.pendingSubfolderRootName = rootDir.split("/").pop();
+                        root.pendingSubfolderPlaylists = list;
+                        root.subfolderPlaylistPromptOpen = true;
+                    }
+                } catch (e) {
+                    console.warn("Failed to scan subfolders:", e);
+                }
+            }
+        }
+    }
+
+    function scanSubfoldersForPlaylists(folderPath) {
+        if (!folderPath || subfolderScanProc.running) return;
+        subfolderScanProc.rootFolder = folderPath;
+        subfolderScanProc.command = [
+            "find", folderPath, "-type", "f", "(",
+            "-iname", "*.mp4", "-o", "-iname", "*.mkv", "-o", "-iname", "*.webm", "-o",
+            "-iname", "*.mov", "-o", "-iname", "*.avi", "-o", "-iname", "*.flv", "-o",
+            "-iname", "*.wmv", "-o", "-iname", "*.ogg", "-o", "-iname", "*.m4v", "-o",
+            "-iname", "*.ts", "-o", "-iname", "*.m2ts", ")"
+        ];
+        subfolderScanProc.running = true;
+    }
+
+    function confirmSubfolderPlaylists(createPlaylists, selectedNames) {
+        if (createPlaylists && Array.isArray(pendingSubfolderPlaylists) && pendingSubfolderPlaylists.length > 0) {
+            const pls = Object.assign({}, customPlaylists);
+            let count = 0;
+            for (let i = 0; i < pendingSubfolderPlaylists.length; i++) {
+                const item = pendingSubfolderPlaylists[i];
+                if (item && item.name && Array.isArray(item.files) && item.files.length > 0) {
+                    if (!Array.isArray(selectedNames) || selectedNames.indexOf(item.name) !== -1) {
+                        pls[item.name] = item.files;
+                        count++;
+                    }
+                }
+            }
+            customPlaylists = pls;
+            saveCustomPlaylists();
+            showToast("Created " + count + " playlist(s)");
+            rescan();
+        }
+        subfolderPlaylistPromptOpen = false;
+        pendingSubfolderPlaylists = [];
+        pendingSubfolderRootName = "";
     }
 
     function removeWatchedFolder(folderPath) {
@@ -350,11 +605,20 @@ Singleton {
         }
         onExited: exitCode => {
             root.isGalleryLoading = false;
+            if (root.pendingRescan) {
+                root.pendingRescan = false;
+                root.loadGallery();
+            }
         }
     }
 
+    property bool pendingRescan: false
+
     function loadGallery() {
-        if (galleryProc.running) return;
+        if (galleryProc.running) {
+            pendingRescan = true;
+            return;
+        }
         root.isGalleryLoading = true;
         const cmd = [dplayBin, "-gallery"];
         const rem = (root.libraryConfig && Array.isArray(root.libraryConfig.removedFolders)) ? root.libraryConfig.removedFolders : [];
@@ -372,11 +636,13 @@ Singleton {
         galleryProc.running = true;
     }
 
-    function openVideoFromGallery(filePath) {
+    function openVideoFromGallery(filePath, contextPaths) {
         if (!filePath) return;
         const playAll = SettingsData.libraryOpenBehavior === "all";
-        if (playAll && galleryData && galleryData.allVideos) {
-            const paths = galleryData.allVideos.map(v => v.path);
+        if (playAll) {
+            const paths = (Array.isArray(contextPaths) && contextPaths.length > 0)
+                ? contextPaths.slice()
+                : ((galleryData && galleryData.allVideos) ? galleryData.allVideos.map(v => v.path) : [filePath]);
             root.fileList = paths;
             const idx = paths.indexOf(filePath);
             root.currentIndex = idx >= 0 ? idx : 0;
@@ -386,7 +652,6 @@ Singleton {
         }
         root.galleryMode = false;
         root.isPlaying = true;
-        loadDirectoryFor(filePath);
     }
 
     function returnToGallery() {
@@ -469,6 +734,10 @@ Singleton {
     }
 
     signal openFileDialogRequested()
+    signal openSubtitleDialogRequested()
+    function openSubtitleDialog() {
+        openSubtitleDialogRequested();
+    }
     signal openAddFolderDialogRequested()
 
     function openAddFolderDialog() {
@@ -619,7 +888,12 @@ Singleton {
 
     function copyPathToClipboard() {
         if (!currentFilePath) return;
-        copyPathProc.command = ["dms", "cl", "copy", currentFilePath];
+        copyText(currentFilePath);
+    }
+
+    function copyText(text) {
+        if (!text) return;
+        copyPathProc.command = ["dms", "cl", "copy", text];
         copyPathProc.running = true;
     }
 

@@ -194,6 +194,14 @@ Item {
                     checked: SettingsData.vacationFlipClock
                     onToggled: chk => SettingsData.vacationFlipClock = chk
                 }
+
+                SettingsToggleRow {
+                    iconName: "fullscreen"
+                    text: "Fullscreen alarm & timer alerts"
+                    description: "Show an Android-style fullscreen alert when an alarm or timer goes off"
+                    checked: SettingsData.fullscreenAlertEnabled
+                    onToggled: chk => SettingsData.fullscreenAlertEnabled = chk
+                }
             }
 
             SettingsCard {
@@ -321,11 +329,25 @@ Item {
         id: aboutPage
 
         SettingsPage {
+            id: aboutSettingsPage
             spacing: Theme.spacingL
 
+            property int _devTapCount: 0
+            property bool _devUnlocked: SettingsData.slowAnimations
+
             DHeroCard {
+                id: aboutHeroCard
                 brand: "DUX Clock"
                 caption: "Part of the Dux Shell ecosystem."
+
+                TapHandler {
+                    onTapped: {
+                        aboutSettingsPage._devTapCount++;
+                        if (aboutSettingsPage._devTapCount >= 7) {
+                            aboutSettingsPage._devUnlocked = true;
+                        }
+                    }
+                }
 
                 DButton {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -354,6 +376,20 @@ Item {
                     linkColor: Theme.primary
                     wrapMode: Text.WordWrap
                     onLinkActivated: url => Qt.openUrlExternally(url)
+                }
+            }
+
+            SettingsCard {
+                visible: _devUnlocked || SettingsData.slowAnimations
+                title: "Developer Options"
+                iconName: "developer_mode"
+
+                SettingsToggleRow {
+                    iconName: "slow_motion_video"
+                    text: "Slow animations (20x)"
+                    description: "Slows UI animations 20x to inspect transitions"
+                    checked: SettingsData.slowAnimations
+                    onToggled: val => SettingsData.slowAnimations = val
                 }
             }
 

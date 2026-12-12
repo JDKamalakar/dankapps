@@ -49,6 +49,7 @@ Singleton {
     property alias customThemeFile: adapter.customThemeFile
     property alias radiusStrength: adapter.radiusStrength
     property alias animationDuration: adapter.animationDuration
+    property alias slowAnimations: adapter.slowAnimations
     property alias reduceMotion: adapter.reduceMotion
     property alias springBounce: adapter.springBounce
     property alias enableRippleEffects: adapter.enableRippleEffects
@@ -129,6 +130,7 @@ Singleton {
     property alias use24HourClock: adapter.use24HourClock
     property alias vacationDefaultDays: adapter.vacationDefaultDays
     property alias vacationFlipClock: adapter.vacationFlipClock
+    property alias fullscreenAlertEnabled: adapter.fullscreenAlertEnabled
     property alias defaultSnoozeMin: adapter.defaultSnoozeMin
     property alias alwaysDeleteOneTimeAlarms: adapter.alwaysDeleteOneTimeAlarms
     property alias customSoundsFolder: adapter.customSoundsFolder
@@ -182,6 +184,7 @@ Singleton {
             property string customThemeFile: ""
             property int radiusStrength: 50
             property int animationDuration: 250
+            property bool slowAnimations: false
             property bool reduceMotion: false
             property int springBounce: 1
             property bool enableRippleEffects: true
@@ -210,6 +213,7 @@ Singleton {
             property bool use24HourClock: true
             property int vacationDefaultDays: 3
             property bool vacationFlipClock: true
+            property bool fullscreenAlertEnabled: true
             property int defaultSnoozeMin: 10
             property bool alwaysDeleteOneTimeAlarms: true
             property string customSoundsFolder: ""
@@ -261,6 +265,7 @@ Singleton {
             property string customThemeFile: ""
             property int radiusStrength: 50
             property int animationDuration: 250
+            property bool slowAnimations: false
             property bool reduceMotion: false
             property int springBounce: 1
             property bool enableRippleEffects: true

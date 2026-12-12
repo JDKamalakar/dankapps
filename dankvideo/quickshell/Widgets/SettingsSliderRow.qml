@@ -9,6 +9,8 @@ SettingsRow {
     property string text: ""
     property string description: ""
     property string minimumLabel: ""
+    property bool showValuePill: true
+    property string valueAboveAdd: ""
     property real value: 0
     property alias minimum: slider.minimum
     property alias maximum: slider.maximum
@@ -63,19 +65,37 @@ SettingsRow {
             onSliderValueChanged: newValue => root.sliderValueChanged(newValue)
         }
 
-        DActionButton {
-            buttonSize: Theme.iconButtonSize
-            iconName: "add"
-            Accessible.name: I18n.tr("Increase", "slider row step up button")
-            iconSize: Theme.iconSizeMedium
-            iconColor: Theme.surfaceVariantText
-            enabled: root.enabled && slider.value < slider.maximum
+        Item {
+            implicitWidth: addBtn.implicitWidth
+            implicitHeight: addBtn.implicitHeight
             Layout.alignment: Qt.AlignVCenter
-            onClicked: root.nudge(1)
+
+            StyledText {
+                visible: root.valueAboveAdd !== ""
+                text: root.valueAboveAdd
+                font.pixelSize: Theme.fontSizeSmall - 2
+                font.weight: Font.Medium
+                color: Theme.surfaceVariantText
+                anchors.horizontalCenter: addBtn.horizontalCenter
+                anchors.bottom: addBtn.top
+                anchors.bottomMargin: -4
+            }
+
+            DActionButton {
+                id: addBtn
+                buttonSize: Theme.iconButtonSize
+                iconName: "add"
+                Accessible.name: I18n.tr("Increase", "slider row step up button")
+                iconSize: Theme.iconSizeMedium
+                iconColor: Theme.surfaceVariantText
+                enabled: root.enabled && slider.value < slider.maximum
+                onClicked: root.nudge(1)
+            }
         }
 
         Rectangle {
             id: valuePill
+            visible: root.showValuePill
             width: 64
             height: 32
             color: Theme.surfaceContainerHigh
