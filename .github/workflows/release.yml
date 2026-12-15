@@ -68,8 +68,9 @@ jobs:
           homepage: "https://github.com/${{ github.repository }}"
           license: "MIT"
           contents:
-            - src: "${STAGE}/usr/"
-              dst: "/usr/"
+            - src: "${STAGE}/usr"
+              dst: "/usr"
+              type: tree
           EOF
 
             "$(go env GOPATH)/bin/nfpm" package -f "nfpm-${app}.yaml" -p deb -t "dist/${app}_${VERSION}_amd64.deb"
