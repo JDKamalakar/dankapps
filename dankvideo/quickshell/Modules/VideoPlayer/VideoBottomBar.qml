@@ -8,6 +8,7 @@ import qs.DCommon.Widgets
 
 Rectangle {
     id: root
+    signal requestPlayerFocus()
     property alias speedMenuOpen: speedDropdown.menuOpen
     readonly property bool anyMenuOpen: speedDropdown.menuOpen || audioDropdown.menuOpen || subtitleDropdown.menuOpen
     function closeAllMenus() {
@@ -151,6 +152,7 @@ Rectangle {
                         if (VideoService.duration > 0) {
                             VideoService.position = (newValue / 1000) * VideoService.duration;
                         }
+                        root.requestPlayerFocus();
                     }
 
                     Behavior on opacity {
@@ -174,6 +176,15 @@ Rectangle {
                 font.pixelSize: Style.fontSizeSmall
                 font.weight: Font.Medium
                 color: Theme.surfaceVariantText
+            }
+
+            DIconButton {
+                iconName: VideoService.pipMode ? "close_fullscreen" : "picture_in_picture_alt"
+                variant: "standard"
+                size: "xs"
+                tooltipText: VideoService.pipMode ? "Exit PiP (P)" : "Picture in Picture (P)"
+                Layout.alignment: Qt.AlignVCenter
+                onClicked: VideoService.togglePip()
             }
 
             DIconButton {
@@ -260,7 +271,7 @@ Rectangle {
                                 anchors.leftMargin: 6
                                 anchors.rightMargin: 8
                                 minimum: 0
-                                maximum: 100
+                                maximum: SettingsData.allowExtendedVolume ? Math.max(200, Math.round(VideoService.volume * 100)) : 100
                                 value: VideoService.isMuted ? 0 : Math.round(VideoService.volume * 100)
                                 size: "s"
                                 showValue: false
@@ -268,6 +279,7 @@ Rectangle {
                                 trackColor: Theme.surfaceContainerLow
                                 onSliderValueChanged: newValue => {
                                     VideoService.setVolume(newValue / 100);
+                                    root.requestPlayerFocus();
                                 }
                             }
                         }

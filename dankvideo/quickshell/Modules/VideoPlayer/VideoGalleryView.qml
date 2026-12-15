@@ -687,15 +687,17 @@ Item {
 
                                 Image {
                                     anchors.fill: parent
-                                    visible: plDelegate.plVideos.length > 0 && !!plDelegate.plVideos[0].thumbnail
-                                    source: (plDelegate.plVideos.length > 0 && plDelegate.plVideos[0].thumbnail) ? ("file://" + plDelegate.plVideos[0].thumbnail) : ""
+                                    readonly property string customPlThumb: (SettingsData.customPlaylistThumbnails && SettingsData.customPlaylistThumbnails[plDelegate.modelData.name]) ? SettingsData.customPlaylistThumbnails[plDelegate.modelData.name] : ""
+                                    readonly property string resolvedThumb: customPlThumb || ((plDelegate.plVideos.length > 0 && plDelegate.plVideos[0].thumbnail) ? plDelegate.plVideos[0].thumbnail : "")
+                                    visible: resolvedThumb !== ""
+                                    source: resolvedThumb ? ("file://" + resolvedThumb) : ""
                                     fillMode: Image.PreserveAspectCrop
                                     asynchronous: true
                                 }
 
                                 DIcon {
                                     anchors.centerIn: parent
-                                    visible: plDelegate.plVideos.length === 0 || !plDelegate.plVideos[0].thumbnail
+                                    visible: !((SettingsData.customPlaylistThumbnails && SettingsData.customPlaylistThumbnails[plDelegate.modelData.name]) || (plDelegate.plVideos.length > 0 && plDelegate.plVideos[0].thumbnail))
                                     name: "playlist_play"
                                     size: 36
                                     color: Theme.withAlpha(Theme.primary, 0.7)
@@ -1813,75 +1815,17 @@ Item {
                         }
                     }
 
-                    // 1. Refresh Button (First - Segmented First)
-                    Rectangle {
-                        id: refreshPill
-                        anchors.left: parent.left
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 48
-                        height: 48
-                        readonly property bool isPillActive: VideoService.isGalleryLoading || vRefreshMouse.pressed || vRefreshMouse.containsMouse
-                        topLeftRadius: 24
-                        bottomLeftRadius: 24
-                        topRightRadius: isPillActive ? 24 : 6
-                        bottomRightRadius: isPillActive ? 24 : 6
-                        Behavior on topRightRadius { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-                        Behavior on bottomRightRadius { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-                        color: isPillActive
-                            ? Theme.withAlpha(Theme.primary, 0.25)
-                            : Theme.withAlpha(Theme.surfaceContainerHigh, 0.48)
-                        border.color: isPillActive ? Theme.primary : Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.15)
-                        border.width: 1
-                        scale: vRefreshMouse.pressed ? 0.94 : (vRefreshMouse.containsMouse ? 1.08 : 1.0)
-
-                        Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
-                        Behavior on color { ColorAnimation { duration: 150 } }
-                        Behavior on border.color { ColorAnimation { duration: 150 } }
-
-                        DRipple {
-                            cornerRadius: 24
-                            rippleColor: Theme.primary
-                            anchors.fill: parent
-                        }
-
-                        DIcon {
-                            anchors.centerIn: parent
-                            name: "refresh"
-                            size: 20
-                            color: Theme.surfaceText
-                            visible: !VideoService.isGalleryLoading
-                        }
-
-                        DLoadingIndicator {
-                            anchors.centerIn: parent
-                            width: 22
-                            height: 22
-                            visible: VideoService.isGalleryLoading
-                        }
-
-                        DTooltipHost { anchors.fill: parent; text: "Rescan library" }
-
-                        MouseArea {
-                            id: vRefreshMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: VideoService.rescan()
-                        }
-                    }
-
-                    // 2. Search Pill (Middle)
+                    // 1. Search Pill (First)
                     Rectangle {
                         id: searchPill
                         readonly property bool isCollapsed: searchBarGroup.isCollapsed
 
-                        anchors.left: refreshPill.right
-                        anchors.leftMargin: searchBarGroup.pillGap
+                        anchors.left: parent.left
                         anchors.top: parent.top
                         width: isCollapsed ? searchBarGroup.collapsedSearchWidth : searchBarGroup.expandedSearchWidth
                         height: 48
-                        topLeftRadius: isCollapsed ? 6 : 24
-                        bottomLeftRadius: isCollapsed ? 6 : 24
+                        topLeftRadius: 24
+                        bottomLeftRadius: 24
                         topRightRadius: isCollapsed ? 6 : 24
                         bottomRightRadius: isCollapsed ? 6 : 24
                         Behavior on topLeftRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
@@ -2138,17 +2082,21 @@ Item {
                         list.splice(idx, 1);
                     } else {
                         list.push(root.selectedFolderName);
-                        const vids = root.filteredVideos;
-                        if (vids && vids.length > 0) {
-                            const paths = vids.map(v => v.path).filter(Boolean);
-                            if (paths.length > 0) {
-                                VideoService.createCustomPlaylist(root.selectedFolderName, paths);
-                            }
-                            if (vids[0].path) {
-                                const dir = vids[0].path.substring(0, vids[0].path.lastIndexOf("/"));
-                                VideoService.scanSubfoldersForPlaylists(dir);
+                        let dir = "";
+                        const albs = (VideoService.galleryData && VideoService.galleryData.albums) ? VideoService.galleryData.albums : [];
+                        for (let i = 0; i < albs.length; i++) {
+                            if (albs[i] && albs[i].name === root.selectedFolderName && albs[i].path) {
+                                dir = albs[i].path;
+                                break;
                             }
                         }
+                        if (!dir) {
+                            const vids = root.filteredVideos;
+                            if (vids && vids.length > 0 && vids[0].path) {
+                                dir = vids[0].path.substring(0, vids[0].path.lastIndexOf("/"));
+                            }
+                        }
+                        if (dir) VideoService.scanSubfoldersForPlaylists(dir);
                     }
                     SettingsData.autoPlaylistFolders = list;
                 }

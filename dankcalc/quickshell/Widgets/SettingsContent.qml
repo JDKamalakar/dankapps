@@ -139,7 +139,7 @@ Item {
 
             DHeroCard {
                 brand: "DUX Calculator"
-                caption: "Part of the Dux Shell ecosystem."
+                caption: "v0.6.0 • Part of the Dux Shell ecosystem."
 
                 DButton {
                     anchors.horizontalCenter: parent.horizontalCenter

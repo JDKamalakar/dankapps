@@ -1,8 +1,12 @@
 import QtQuick
+import QtMultimedia
 import QtCore
+import QtQuick
 import QtQuick.Controls
+import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Widgets
 import qs.Common
 import qs.Services
 import qs.DCommon.Common
@@ -13,6 +17,9 @@ import "."
 FloatingWindow {
     id: window
 
+    readonly property alias videoCanvas: videoCanvas
+    property var pipVideoOutput: null
+
     title: VideoService.currentFileName ? (VideoService.currentFileName + " — DUX Video Player") : "DUX Video Player"
     minimumSize: Qt.size(480, 360)
     implicitWidth: 1050
@@ -20,7 +27,8 @@ FloatingWindow {
     color: (!VideoService.galleryMode && (VideoService.uiLocked || !window.showOverlays)) ? "#000000" : Theme.windowSurface
     Behavior on color { enabled: Theme.animationsEnabled; ColorAnimation { duration: 250 } }
     surfaceFormat.opaque: false
-    visible: true
+    visible: !VideoService.pipMode
+    fullscreen: VideoService.isFullscreen
 
     property bool showOverlays: true
     onShowOverlaysChanged: rootContent.forceActiveFocus()
@@ -32,10 +40,6 @@ FloatingWindow {
                 window.showOverlays = true;
                 if (typeof hideTimer !== "undefined") hideTimer.restart();
             }
-        }
-        function onIsFullscreenChanged() {
-            if (VideoService.isFullscreen) window.showFullScreen();
-            else window.showNormal();
         }
         function onCurrentFilePathChanged() {
             if (!VideoService.galleryMode && VideoService.currentFilePath !== "") {
@@ -184,6 +188,10 @@ FloatingWindow {
                 break;
 
             // Window & View Controls
+            case Qt.Key_P:
+                VideoService.togglePip();
+                event.accepted = true;
+                break;
             case Qt.Key_F:
             case Qt.Key_F11:
                 windowControls.tryToggleMaximize();
@@ -265,6 +273,7 @@ FloatingWindow {
             // Main Video Canvas
             VideoCanvas {
                 id: videoCanvas
+                externalVideoOutput: VideoService.pipMode ? window.pipVideoOutput : null
                 MouseArea {
                     anchors.fill: parent
                     visible: !VideoService.galleryMode && !VideoService.uiLocked
@@ -399,6 +408,7 @@ FloatingWindow {
 
             VideoBottomBar {
                 id: bottomBar
+                onRequestPlayerFocus: rootContent.forceActiveFocus()
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 24
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -716,8 +726,10 @@ FloatingWindow {
                             if (act === "video_thumb") {
                                 videoCanvas.grabFrame(res => {
                                     if (res && VideoService.currentFilePath) {
-                                        const outPath = "/tmp/dankvideo_thumb_" + Date.now() + ".png";
+                                        const cacheDir = (StandardPaths.writableLocation(StandardPaths.GenericCacheLocation) || "/tmp").toString().replace(/^file:\/\//, "");
+                                        const outPath = cacheDir + "/dankvideo_thumb_" + Date.now() + ".png";
                                         res.saveToFile(outPath);
+                                        VideoService.setCustomVideoThumbnail(VideoService.currentFilePath, outPath);
                                         showInAppToast("Video thumbnail updated");
                                     }
                                 });
@@ -726,7 +738,8 @@ FloatingWindow {
                             } else if (act === "export_frame") {
                                 videoCanvas.grabFrame(res => {
                                     if (res) {
-                                        const outPath = (StandardPaths.writableLocation(StandardPaths.PicturesLocation) || "/tmp") + "/frame_" + Date.now() + ".png";
+                                        const picDir = (StandardPaths.writableLocation(StandardPaths.PicturesLocation) || "/tmp").toString().replace(/^file:\/\//, "");
+                                        const outPath = picDir + "/frame_" + Date.now() + ".png";
                                         res.saveToFile(outPath);
                                         showInAppToast("Frame exported to " + outPath);
                                     }
@@ -746,10 +759,18 @@ FloatingWindow {
         anchors.centerIn: Overlay.overlay
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         padding: 20
-        width: 400
+        width: 440
+        enter: Transition {
+            NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 160; easing.type: Easing.OutCubic }
+            NumberAnimation { property: "scale"; from: 0.94; to: 1.0; duration: 160; easing.type: Easing.OutCubic }
+        }
+        exit: Transition {
+            NumberAnimation { property: "opacity"; from: 1.0; to: 0.0; duration: 120; easing.type: Easing.InCubic }
+            NumberAnimation { property: "scale"; from: 1.0; to: 0.94; duration: 120; easing.type: Easing.InCubic }
+        }
         background: Rectangle { radius: Theme.cornerRadiusXL; color: Theme.withAlpha(Theme.surfaceContainerHigh, 0.92); border.width: 1; border.color: Theme.withAlpha(Theme.outlineVariant, 0.4) }
         contentItem: ColumnLayout {
-            spacing: 12
+            spacing: 14
             RowLayout {
                 Layout.fillWidth: true; spacing: 10
                 DIcon { name: "playlist_play"; size: 22; color: Theme.primary }
@@ -757,26 +778,66 @@ FloatingWindow {
             }
             ListView {
                 Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(240, count * 48)
-                clip: true; spacing: 4
+                Layout.preferredHeight: count === 0 ? 160 : Math.min(280, count * 58)
+                clip: true; spacing: 2
                 model: Object.keys(VideoService.customPlaylists).filter(k => (VideoService.customPlaylists[k] || []).indexOf(VideoService.currentFilePath) !== -1)
+
+                Column {
+                    anchors.centerIn: parent
+                    spacing: Theme.spacingS
+                    visible: parent.count === 0
+
+                    DIcon {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        name: "playlist_remove"
+                        size: 42
+                        color: Theme.surfaceVariantText
+                    }
+
+                    StyledText {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: "This Is Not Part Of Any Playlist"
+                        font.pixelSize: Theme.fontSizeSmall
+                        color: Theme.surfaceVariantText
+                    }
+                }
                 delegate: Rectangle {
                     required property string modelData
-                    width: ListView.view.width; height: 44; radius: Theme.cornerRadiusL
-                    color: plThM.containsMouse ? Theme.withAlpha(Theme.primary, 0.18) : Theme.withAlpha(Theme.surfaceContainerHighest, 0.55)
-                    border.width: 1; border.color: plThM.containsMouse ? Theme.primary : Theme.withAlpha(Theme.outlineVariant, 0.25)
+                    required property int index
+                    readonly property bool isFirst: index === 0
+                    readonly property bool isLast: index === ListView.view.count - 1
+                    readonly property real pillR: height / 2
+                    readonly property string thumb: (SettingsData.customPlaylistThumbnails && SettingsData.customPlaylistThumbnails[modelData]) ? SettingsData.customPlaylistThumbnails[modelData] : ""
+                    width: ListView.view.width; height: 56
+                    topLeftRadius: plThM.containsMouse ? pillR : (isFirst ? Theme.cornerRadiusL : 6)
+                    topRightRadius: plThM.containsMouse ? pillR : (isFirst ? Theme.cornerRadiusL : 6)
+                    bottomLeftRadius: plThM.containsMouse ? pillR : (isLast ? Theme.cornerRadiusL : 6)
+                    bottomRightRadius: plThM.containsMouse ? pillR : (isLast ? Theme.cornerRadiusL : 6)
+                    color: plThM.containsMouse ? Theme.withAlpha(Theme.surfaceContainerHighest, 0.85) : Theme.withAlpha(Theme.surfaceContainerHighest, 0.55)
+                    border.width: 1; border.color: plThM.containsMouse ? Theme.withAlpha(Theme.primary, 0.45) : M3E.stroke(Theme.outlineVariant, M3E.strokeDivider)
                     RowLayout {
-                        anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; spacing: 10
-                        DIcon { name: "playlist_play"; size: 18; color: Theme.primary }
-                        StyledText { Layout.fillWidth: true; text: modelData; font.pixelSize: Theme.fontSizeSmall; font.weight: Font.Medium; color: Theme.surfaceText }
+                        anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 14; spacing: 12
+                        ClippingRectangle {
+                            width: 52; height: 34; radius: 8
+                            color: Theme.surfaceContainer
+                            Image { anchors.fill: parent; source: thumb ? ("file://" + thumb) : ""; fillMode: Image.PreserveAspectCrop; asynchronous: true; visible: thumb !== "" }
+                            DIcon { anchors.centerIn: parent; name: "playlist_play"; size: 18; color: Theme.surfaceVariantText; visible: thumb === "" }
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true; spacing: 1
+                            StyledText { Layout.fillWidth: true; text: modelData; font.pixelSize: Theme.fontSizeSmall; font.weight: Font.Medium; color: Theme.surfaceText; elide: Text.ElideRight }
+                            StyledText { text: ((VideoService.customPlaylists[modelData] || []).length) + " videos"; font.pixelSize: 11; color: Theme.surfaceVariantText }
+                        }
                     }
                     MouseArea {
                         id: plThM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             videoCanvas.grabFrame(res => {
                                 if (res) {
-                                    const outPath = "/tmp/dankvideo_plthumb_" + Date.now() + ".png";
+                                    const cacheDir = (StandardPaths.writableLocation(StandardPaths.GenericCacheLocation) || "/tmp").toString().replace(/^file:\/\//, "");
+                                    const outPath = cacheDir + "/dankvideo_plthumb_" + Date.now() + ".png";
                                     res.saveToFile(outPath);
+                                    VideoService.setCustomPlaylistThumbnail(modelData, outPath);
                                     showInAppToast("Playlist thumbnail set for " + modelData);
                                 }
                             });

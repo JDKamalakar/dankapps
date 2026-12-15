@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.Pipewire
 import qs.Common
 
 Singleton {
@@ -312,10 +313,54 @@ Singleton {
     
     // Playback state bindings (driven by VideoCanvas / MediaPlayer)
     property bool isPlaying: false
+    property bool pipMode: false
     property real position: 0 // in ms
     property real duration: 0 // in ms
     property real volume: 1.0
     property bool isMuted: false
+    readonly property PwNode _pwSink: Pipewire.defaultAudioSink
+
+    PwObjectTracker {
+        objects: root._pwSink ? [root._pwSink] : []
+    }
+
+    on_PwSinkChanged: {
+        if (_pwSink && _pwSink.audio) {
+            const v = Math.max(0.0, _pwSink.audio.volume);
+            volume = SettingsData.allowExtendedVolume ? v : Math.min(1.0, v);
+            isMuted = _pwSink.audio.muted;
+        }
+    }
+
+    Connections {
+        target: SettingsData
+        function onAllowExtendedVolumeChanged() {
+            if (root._pwSink && root._pwSink.audio) {
+                const v = Math.max(0.0, root._pwSink.audio.volume);
+                root.volume = SettingsData.allowExtendedVolume ? v : Math.min(1.0, v);
+            } else if (!SettingsData.allowExtendedVolume) {
+                root.volume = Math.min(1.0, root.volume);
+            }
+        }
+    }
+
+    Connections {
+        target: root._pwSink ? root._pwSink.audio : null
+        function onVolumeChanged() {
+            if (root._pwSink && root._pwSink.audio) {
+                const v = Math.max(0.0, root._pwSink.audio.volume);
+                const sysVol = SettingsData.allowExtendedVolume ? v : Math.min(1.0, v);
+                if (Math.abs(root.volume - sysVol) > 0.001) {
+                    root.volume = sysVol;
+                }
+            }
+        }
+        function onMutedChanged() {
+            if (root._pwSink && root._pwSink.audio && root.isMuted !== root._pwSink.audio.muted) {
+                root.isMuted = root._pwSink.audio.muted;
+            }
+        }
+    }
     property real playbackRate: 1.0
     property var audioTracks: []
     property int activeAudioTrack: 0
@@ -328,6 +373,52 @@ Singleton {
         externalSubtitlePath = fileUrl ? fileUrl.toString() : "";
         if (externalSubtitlePath !== "") activeSubtitleTrack = 999;
     }
+    function setCustomVideoThumbnail(videoPath, thumbPath) {
+        if (!videoPath || !thumbPath) return;
+        const all = Object.assign({}, SettingsData.customVideoThumbnails || {});
+        all[videoPath] = thumbPath;
+        SettingsData.customVideoThumbnails = all;
+        if (galleryData && Array.isArray(galleryData.allVideos)) {
+            const updated = galleryData.allVideos.slice();
+            for (let i = 0; i < updated.length; i++) {
+                if (updated[i] && updated[i].path === videoPath) {
+                    updated[i] = Object.assign({}, updated[i], { thumbnail: thumbPath });
+                }
+            }
+            galleryData = Object.assign({}, galleryData, { allVideos: updated });
+        }
+    }
+    function setCustomPlaylistThumbnail(playlistName, thumbPath) {
+        if (!playlistName || !thumbPath) return;
+        const all = Object.assign({}, SettingsData.customPlaylistThumbnails || {});
+        all[playlistName] = thumbPath;
+        SettingsData.customPlaylistThumbnails = all;
+    }
+    property real _lastSavedPosMs: 0
+    function saveVideoPlaybackState() {
+        if (!currentFilePath) return;
+        const all = Object.assign({}, SettingsData.videoPlaybackStates || {});
+        all[currentFilePath] = {
+            position: position,
+            playbackRate: playbackRate,
+            audioTrack: activeAudioTrack,
+            subtitleTrack: activeSubtitleTrack
+        };
+        SettingsData.videoPlaybackStates = all;
+        _lastSavedPosMs = position;
+    }
+    function getSavedVideoState(path) {
+        if (!path || !SettingsData.videoPlaybackStates) return null;
+        return SettingsData.videoPlaybackStates[path] || null;
+    }
+    onPositionChanged: {
+        if (currentFilePath && Math.abs(position - _lastSavedPosMs) >= 3000) {
+            saveVideoPlaybackState();
+        }
+    }
+    onPlaybackRateChanged: saveVideoPlaybackState()
+    onActiveAudioTrackChanged: saveVideoPlaybackState()
+    onActiveSubtitleTrackChanged: saveVideoPlaybackState()
 
     // Video Gallery State
     property bool galleryMode: currentFilePath === ""
@@ -797,6 +888,14 @@ Singleton {
         openFileDialogRequested();
     }
 
+    function togglePip() {
+        if (galleryMode) return;
+        if (!pipMode && isFullscreen) {
+            isFullscreen = false;
+        }
+        pipMode = !pipMode;
+    }
+
     function toggleLockUI() {
         uiLocked = !uiLocked;
         if (uiLocked) {
@@ -864,12 +963,22 @@ Singleton {
 
     function toggleMute() {
         isMuted = !isMuted;
+        if (_pwSink && _pwSink.audio) {
+            _pwSink.audio.muted = isMuted;
+        }
     }
 
     function setVolume(v) {
-        volume = Math.max(0.0, Math.min(1.0, v));
-        if (volume > 0 && isMuted) {
+        const clamped = SettingsData.allowExtendedVolume ? Math.max(0.0, v) : Math.max(0.0, Math.min(1.0, v));
+        volume = clamped;
+        if (clamped > 0 && isMuted) {
             isMuted = false;
+        }
+        if (_pwSink && _pwSink.audio) {
+            _pwSink.audio.volume = clamped;
+            if (clamped > 0 && _pwSink.audio.muted) {
+                _pwSink.audio.muted = false;
+            }
         }
     }
 
@@ -944,5 +1053,100 @@ Singleton {
             return hours + ":" + minStr + ":" + secStr;
         }
         return minutes + ":" + secStr;
+    }
+
+    readonly property string _mprisScriptPath: Qt.resolvedUrl("mpris_bridge.py").toString().replace(/^file:\/\//, "")
+
+    Process {
+        id: mprisProc
+        running: true
+        command: ["python3", root._mprisScriptPath]
+        stdout: SplitParser {
+            onRead: line => {
+                try {
+                    const msg = JSON.parse(line);
+                    if (msg.cmd === "play") {
+                        if (!root.isPlaying) root.isPlaying = true;
+                    } else if (msg.cmd === "pause") {
+                        if (root.isPlaying) root.isPlaying = false;
+                    } else if (msg.cmd === "playPause") {
+                        root.isPlaying = !root.isPlaying;
+                    } else if (msg.cmd === "stop") {
+                        root.isPlaying = false;
+                        root.position = 0;
+                    } else if (msg.cmd === "next") {
+                        if (root.fileList.length > 1 && root.currentIndex < root.fileList.length - 1) {
+                            root.currentIndex = root.currentIndex + 1;
+                        } else if (root.isLooping && root.fileList.length > 0) {
+                            root.currentIndex = 0;
+                        }
+                    } else if (msg.cmd === "previous") {
+                        if (root.position > 3000) {
+                            root.position = 0;
+                        } else if (root.fileList.length > 1 && root.currentIndex > 0) {
+                            root.currentIndex = root.currentIndex - 1;
+                        }
+                    } else if (msg.cmd === "seek") {
+                        root.seekRelative(Math.round((msg.offsetUs || 0) / 1000));
+                    } else if (msg.cmd === "setPosition") {
+                        root.position = Math.max(0, Math.min(root.duration, Math.round((msg.positionUs || 0) / 1000)));
+                    } else if (msg.cmd === "setVolume") {
+                        root.setVolume(msg.value);
+                    } else if (msg.cmd === "setRate") {
+                        root.playbackRate = Math.max(0.25, Math.min(4.0, msg.value));
+                    } else if (msg.cmd === "setLoopStatus") {
+                        root.isLooping = (msg.value === "Track" || msg.value === "Playlist");
+                    } else if (msg.cmd === "setShuffle") {
+                        if (root.isShuffled !== !!msg.value) root.toggleShufflePlaylist();
+                    }
+                } catch (e) {}
+            }
+        }
+        onStarted: root._syncMpris()
+    }
+
+    function _syncMpris() {
+        if (!mprisProc.running) return;
+        const hasMedia = root.currentFilePath !== "";
+        const status = !hasMedia ? "Stopped" : (root.isPlaying ? "Playing" : "Paused");
+        const title = hasMedia ? root.currentFileName : "";
+        const url = hasMedia ? ("file://" + root.currentFilePath) : "";
+        const payload = {
+            playbackStatus: status,
+            loopStatus: root.isLooping ? "Track" : "None",
+            rate: root.playbackRate,
+            shuffle: !!root.isShuffled,
+            title: title,
+            url: url,
+            artUrl: "",
+            lengthUs: Math.round(root.duration * 1000),
+            positionUs: Math.round(root.position * 1000),
+            volume: root.isMuted ? 0.0 : root.volume,
+            canGoNext: hasMedia && (root.currentIndex < root.fileList.length - 1 || root.isLooping),
+            canGoPrevious: hasMedia && (root.currentIndex > 0 || root.position > 3000),
+            canPlay: hasMedia,
+            canPause: hasMedia,
+            canSeek: hasMedia && root.duration > 0
+        };
+        mprisProc.write(JSON.stringify(payload) + "\n");
+    }
+
+    Connections {
+        target: root
+        function onIsPlayingChanged() { root._syncMpris(); }
+        function onCurrentFilePathChanged() { root._syncMpris(); }
+        function onDurationChanged() { root._syncMpris(); }
+        function onVolumeChanged() { root._syncMpris(); }
+        function onIsMutedChanged() { root._syncMpris(); }
+        function onPlaybackRateChanged() { root._syncMpris(); }
+        function onIsLoopingChanged() { root._syncMpris(); }
+        function onCurrentIndexChanged() { root._syncMpris(); }
+    }
+
+    Timer {
+        interval: 1000
+        repeat: true
+        running: root.isPlaying && root.currentFilePath !== ""
+        onTriggered: root._syncMpris()
     }
 }

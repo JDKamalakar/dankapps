@@ -1,0 +1,85 @@
+name: Release Packages
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (without leading v)'
+        required: false
+        default: '0.6.0'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26'
+
+      - name: Install nfpm
+        run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
+
+      - name: Determine version
+        id: ver
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="${{ github.event.inputs.version }}"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Build and package apps (.deb, .rpm, .tar.gz)
+        run: |
+          mkdir -p dist
+          VERSION="${{ steps.ver.outputs.version }}"
+          APPS="dankvideo dankview dankclock dankcalc duxgamehub"
+
+          for app in $APPS; do
+            echo "=== Building $app ($VERSION) ==="
+            make -C "$app" build
+            STAGE="$(pwd)/stage-$app"
+            rm -rf "$STAGE"
+            make -C "$app" install PREFIX=/usr DESTDIR="$STAGE"
+
+            # Source tarball
+            tar -czf "dist/${app}-${VERSION}-src.tar.gz" --exclude="$app/core/bin" "$app"
+
+            # nfpm config for .deb and .rpm
+            cat > "nfpm-${app}.yaml" <<EOF
+          name: "${app}"
+          arch: "amd64"
+          platform: "linux"
+          version: "${VERSION}"
+          section: "utils"
+          priority: "optional"
+          maintainer: "Dux Labs <duxlabs@users.noreply.github.com>"
+          description: "Dux Shell ${app} application"
+          homepage: "https://github.com/${{ github.repository }}"
+          license: "MIT"
+          contents:
+            - src: "${STAGE}/usr/"
+              dst: "/usr/"
+          EOF
+
+            "$(go env GOPATH)/bin/nfpm" package -f "nfpm-${app}.yaml" -p deb -t "dist/${app}_${VERSION}_amd64.deb"
+            "$(go env GOPATH)/bin/nfpm" package -f "nfpm-${app}.yaml" -p rpm -t "dist/${app}-${VERSION}-1.x86_64.rpm"
+          done
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: Release v${{ steps.ver.outputs.version }}
+          files: dist/*
+          generate_release_notes: true

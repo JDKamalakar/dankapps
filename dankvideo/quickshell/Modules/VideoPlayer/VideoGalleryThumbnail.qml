@@ -24,7 +24,7 @@ Item {
 
     readonly property string filePath: modelData.path || ""
     readonly property string fileName: modelData.name || ""
-    readonly property string thumbnailPath: modelData.thumbnail || ""
+    readonly property string thumbnailPath: (SettingsData.customVideoThumbnails && SettingsData.customVideoThumbnails[root.filePath]) ? SettingsData.customVideoThumbnails[root.filePath] : (modelData.thumbnail || "")
 
     ClippingRectangle {
         id: card

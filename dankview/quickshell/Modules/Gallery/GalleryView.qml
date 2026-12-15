@@ -99,11 +99,11 @@ Item {
         // Floating M3E Search Bar + Segmented Action Buttons (Refresh -> Search -> Filter)
         Item {
             id: searchBarGroup
-            readonly property int expandedSearchWidth: Math.min(380, mainArea.width - refreshPill.width - filterPill.width - 64)
+            readonly property int expandedSearchWidth: Math.min(380, mainArea.width - filterPill.width - 64)
             readonly property int collapsedSearchWidth: 48
             readonly property bool isCollapsed: ImageService.searchBarCollapsed && ImageService.searchQuery === ""
             property real pillGap: isCollapsed ? Math.max(2, Math.round(Theme.spacingXS * 0.5)) : Theme.spacingS
-            readonly property real totalWidth: refreshPill.width + pillGap + (isCollapsed ? collapsedSearchWidth : expandedSearchWidth) + pillGap + filterPill.width
+            readonly property real totalWidth: (isCollapsed ? collapsedSearchWidth : expandedSearchWidth) + pillGap + filterPill.width
 
             Behavior on pillGap {
                 NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
@@ -144,76 +144,17 @@ Item {
                 }
             }
 
-            // 1. Refresh Button (First - Segmented First)
-            Rectangle {
-                id: refreshPill
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                width: 48
-                height: 48
-                readonly property bool isPillActive: ImageService.isGalleryLoading || rescanMouse.pressed || rescanMouse.containsMouse
-                topLeftRadius: 24
-                bottomLeftRadius: 24
-                topRightRadius: isPillActive ? 24 : 6
-                bottomRightRadius: isPillActive ? 24 : 6
-                Behavior on topRightRadius { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-                Behavior on bottomRightRadius { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-                color: isPillActive
-                    ? Theme.withAlpha(Theme.primary, 0.2)
-                    : Theme.foregroundColor(Theme.surfaceContainerHigh, true)
-                border.color: isPillActive ? Theme.primary : Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.15)
-                border.width: 1
-                scale: rescanMouse.pressed ? 0.94 : (rescanMouse.containsMouse ? 1.08 : 1.0)
-
-                Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutBack } }
-                Behavior on color { ColorAnimation { duration: 150 } }
-                Behavior on border.color { ColorAnimation { duration: 150 } }
-
-                DRipple {
-                    id: refreshRipple
-                    cornerRadius: 24
-                    rippleColor: Theme.primary
-                    anchors.fill: parent
-                }
-
-                DIcon {
-                    anchors.centerIn: parent
-                    name: "refresh"
-                    size: 20
-                    color: Theme.surfaceText
-                    visible: !ImageService.isGalleryLoading
-                }
-
-                DLoadingIndicator {
-                    anchors.centerIn: parent
-                    width: 22
-                    height: 22
-                    visible: ImageService.isGalleryLoading
-                }
-
-                DTooltipHost { anchors.fill: parent; text: "Rescan library" }
-
-                MouseArea {
-                    id: rescanMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: ImageService.rescan()
-                }
-            }
-
-            // 2. Search Pill (Middle)
+            // 1. Search Pill (First)
             Rectangle {
                 id: searchPill
                 readonly property bool isCollapsed: searchBarGroup.isCollapsed
 
-                anchors.left: refreshPill.right
-                anchors.leftMargin: searchBarGroup.pillGap
+                anchors.left: parent.left
                 anchors.top: parent.top
                 width: isCollapsed ? searchBarGroup.collapsedSearchWidth : searchBarGroup.expandedSearchWidth
                 height: 48
-                topLeftRadius: isCollapsed ? 6 : 24
-                bottomLeftRadius: isCollapsed ? 6 : 24
+                topLeftRadius: 24
+                bottomLeftRadius: 24
                 topRightRadius: isCollapsed ? 6 : 24
                 bottomRightRadius: isCollapsed ? 6 : 24
                 Behavior on topLeftRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }

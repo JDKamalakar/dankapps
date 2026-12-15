@@ -338,7 +338,7 @@ Item {
             DHeroCard {
                 id: aboutHeroCard
                 brand: "DUX Clock"
-                caption: "Part of the Dux Shell ecosystem."
+                caption: "v0.6.0 • Part of the Dux Shell ecosystem."
 
                 TapHandler {
                     onTapped: {

@@ -145,7 +145,11 @@ Singleton {
     property alias videoIncludeHidden: adapter.videoIncludeHidden
     property alias videoViewStates: adapter.videoViewStates
     property alias playlistPlaybackStates: adapter.playlistPlaybackStates
+    property alias customVideoThumbnails: adapter.customVideoThumbnails
+    property alias customPlaylistThumbnails: adapter.customPlaylistThumbnails
+    property alias videoPlaybackStates: adapter.videoPlaybackStates
     property alias subtitleShowContainer: adapter.subtitleShowContainer
+    property alias allowExtendedVolume: adapter.allowExtendedVolume
     property alias subtitleContainerColor: adapter.subtitleContainerColor
     property alias subtitleContainerOpacity: adapter.subtitleContainerOpacity
     property alias subtitleCornerRadius: adapter.subtitleCornerRadius
@@ -238,7 +242,11 @@ Singleton {
             property bool videoIncludeHidden: false
             property var videoViewStates: ({})
             property var playlistPlaybackStates: ({})
+            property var customVideoThumbnails: ({})
+            property var customPlaylistThumbnails: ({})
+            property var videoPlaybackStates: ({})
             property bool subtitleShowContainer: true
+            property bool allowExtendedVolume: false
             property string subtitleContainerColor: "#000000"
             property int subtitleContainerOpacity: 72
             property int subtitleCornerRadius: 12

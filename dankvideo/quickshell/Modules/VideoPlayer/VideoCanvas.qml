@@ -11,7 +11,24 @@ import qs.DCommon.Widgets
 Item {
     id: root
     readonly property string subtitleText: videoOutput.videoSink && videoOutput.videoSink.subtitleText ? videoOutput.videoSink.subtitleText : ""
-    function grabFrame(cb) { videoOutput.grabToImage(cb); }
+    ShaderEffectSource {
+        id: frameGrabSource
+        opacity: 0.001
+        z: -100
+        width: Math.max(1, Math.round(videoOutput.contentRect.width))
+        height: Math.max(1, Math.round(videoOutput.contentRect.height))
+        sourceItem: videoOutput
+        sourceRect: videoOutput.contentRect
+        live: false
+    }
+    function grabFrame(cb) {
+        if (videoOutput.contentRect.width > 0 && videoOutput.contentRect.height > 0) {
+            frameGrabSource.scheduleUpdate();
+            frameGrabSource.grabToImage(cb);
+        } else {
+            videoOutput.grabToImage(cb);
+        }
+    }
 
     clip: true
 
@@ -39,9 +56,11 @@ Item {
         color: "transparent"
     }
 
+    property var externalVideoOutput: null
+
     MediaPlayer {
         id: player
-        videoOutput: videoOutput
+        videoOutput: root.externalVideoOutput ? root.externalVideoOutput : videoOutput
         source: root.source
         audioOutput: AudioOutput {
             volume: VideoService.volume
@@ -68,8 +87,19 @@ Item {
             VideoService.isPlaying = (playbackState === MediaPlayer.PlayingState);
         }
         onMediaStatusChanged: {
-            if (mediaStatus === MediaPlayer.LoadedMedia && VideoService.isPlaying && player.playbackState !== MediaPlayer.PlayingState) {
-                player.play();
+            if (mediaStatus === MediaPlayer.LoadedMedia) {
+                const st = VideoService.getSavedVideoState(VideoService.currentFilePath);
+                if (st) {
+                    if (st.position > 0 && (player.duration <= 0 || st.position < player.duration - 2000)) {
+                        player.setPosition(st.position);
+                    }
+                    if (st.playbackRate > 0) VideoService.playbackRate = st.playbackRate;
+                    if (typeof st.audioTrack === "number" && st.audioTrack >= 0) player.activeAudioTrack = st.audioTrack;
+                    if (typeof st.subtitleTrack === "number") player.activeSubtitleTrack = st.subtitleTrack;
+                }
+                if (VideoService.isPlaying && player.playbackState !== MediaPlayer.PlayingState) {
+                    player.play();
+                }
             } else if (mediaStatus === MediaPlayer.EndOfMedia) {
                 if (VideoService.playlistLoopMode === 2) {
                     player.setPosition(0);

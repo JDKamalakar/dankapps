@@ -79,6 +79,19 @@ Item {
 
         SettingsPage {
             SettingsCard {
+                title: "Audio"
+                iconName: "volume_up"
+
+                SettingsToggleRow {
+                    iconName: "volume_up"
+                    text: "Extended volume"
+                    description: "Allow syncing volume above 100% with system sound"
+                    checked: SettingsData.allowExtendedVolume
+                    onToggled: val => SettingsData.allowExtendedVolume = val
+                }
+            }
+
+            SettingsCard {
                 title: "Subtitles"
                 iconName: "subtitles"
 
@@ -241,6 +254,19 @@ Item {
 
         SettingsPage {
             SettingsCard {
+                title: "Audio"
+                iconName: "volume_up"
+
+                SettingsToggleRow {
+                    iconName: "volume_up"
+                    text: "Extended volume"
+                    description: "Allow syncing volume above 100% with system sound"
+                    checked: SettingsData.allowExtendedVolume
+                    onToggled: val => SettingsData.allowExtendedVolume = val
+                }
+            }
+
+            SettingsCard {
                 title: "Subtitles"
                 iconName: "subtitles"
 
@@ -378,7 +404,7 @@ Item {
 
             DHeroCard {
                 brand: "DUX Video Player"
-                caption: "Part of the Dux Shell ecosystem."
+                caption: "v0.6.0 • Part of the Dux Shell ecosystem."
 
                 DButton {
                     anchors.horizontalCenter: parent.horizontalCenter

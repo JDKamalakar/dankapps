@@ -121,88 +121,73 @@ FocusScope {
             }
 
             // Custom Segmented Group Button (LiveChart style)
-            Rectangle {
+            RowLayout {
                 Layout.fillWidth: true
                 Layout.topMargin: Theme.spacingS
-                height: 44
-                radius: height / 2
-                color: Theme.surfaceContainerHighest
-                border.color: Theme.withAlpha(Theme.outlineVariant, 0.25)
-                border.width: 1
+                spacing: 4
+                readonly property real outerR: 20
+                readonly property real innerR: 6
 
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.margins: 4
-                    spacing: 4
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: 40
+                    topLeftRadius: parent.outerR
+                    bottomLeftRadius: parent.outerR
+                    topRightRadius: (selMouse.containsMouse || selMouse.pressed) ? parent.outerR : parent.innerR
+                    bottomRightRadius: (selMouse.containsMouse || selMouse.pressed) ? parent.outerR : parent.innerR
+                    color: selMouse.containsMouse ? Theme.surfaceContainerHighest : Theme.withAlpha(Theme.surfaceContainerHighest, 0.65)
+                    border.width: 1
+                    border.color: Theme.outlineMedium ?? Theme.outlineVariant
+                    scale: selMouse.pressed ? 0.96 : 1.0
+                    Behavior on topRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on bottomRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on scale { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
 
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        radius: height / 2
-                        color: selMouse.containsMouse ? Theme.surfaceContainerHigh : "transparent"
-
-                        Behavior on color { DColorAnim { duration: 150 } }
-
-                        Row {
-                            anchors.centerIn: parent
-                            spacing: 6
-                            DIcon {
-                                name: "play_circle"
-                                size: 18
-                                color: Theme.surfaceText
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-                            StyledText {
-                                text: "Play Selected"
-                                font.pixelSize: Theme.fontSizeSmall
-                                font.weight: Font.Medium
-                                color: Theme.surfaceText
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-                        }
-
-                        MouseArea {
-                            id: selMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: VideoService.confirmFolderPlay(false)
-                        }
+                    RowLayout {
+                        anchors.centerIn: parent
+                        spacing: 6
+                        DIcon { name: "play_circle"; size: 16; color: Theme.surfaceText }
+                        StyledText { text: "Play Selected"; font.pixelSize: Style.fontSizeSmall; font.weight: Font.Medium; color: Theme.surfaceText }
                     }
 
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        radius: height / 2
-                        color: allMouse.containsMouse ? Theme.primary : Theme.withAlpha(Theme.primary, 0.88)
+                    MouseArea {
+                        id: selMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: VideoService.confirmFolderPlay(false)
+                    }
+                }
 
-                        Behavior on color { DColorAnim { duration: 150 } }
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: 40
+                    topLeftRadius: (allMouse.containsMouse || allMouse.pressed) ? parent.outerR : parent.innerR
+                    bottomLeftRadius: (allMouse.containsMouse || allMouse.pressed) ? parent.outerR : parent.innerR
+                    topRightRadius: parent.outerR
+                    bottomRightRadius: parent.outerR
+                    color: allMouse.containsMouse ? Theme.withAlpha(Theme.primary, 0.25) : Theme.withAlpha(Theme.primary, 0.14)
+                    border.width: 1
+                    border.color: Theme.primary
+                    scale: allMouse.pressed ? 0.96 : 1.0
+                    Behavior on topLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on bottomLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on scale { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on color { DColorAnim { duration: Style.shortDuration } }
 
-                        Row {
-                            anchors.centerIn: parent
-                            spacing: 6
-                            DIcon {
-                                name: "playlist_play"
-                                size: 18
-                                color: Theme.onPrimary
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-                            StyledText {
-                                text: "Play All"
-                                font.pixelSize: Theme.fontSizeSmall
-                                font.weight: Font.DemiBold
-                                color: Theme.onPrimary
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-                        }
+                    RowLayout {
+                        anchors.centerIn: parent
+                        spacing: 6
+                        DIcon { name: "playlist_play"; size: 16; color: Theme.primary }
+                        StyledText { text: "Play All"; font.pixelSize: Style.fontSizeSmall; font.weight: Font.Medium; color: Theme.primary }
+                    }
 
-                        MouseArea {
-                            id: allMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: VideoService.confirmFolderPlay(true)
-                        }
+                    MouseArea {
+                        id: allMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: VideoService.confirmFolderPlay(true)
                     }
                 }
             }

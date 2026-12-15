@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -99,6 +100,66 @@ func resolveXdgThumbnail(filePath string, thumbDir string) string {
 		}
 	}
 	return ""
+}
+
+func generateThumbnail(filePath, thumbDir string) string {
+	if thumbDir == "" {
+		return ""
+	}
+	abs, err := filepath.Abs(filePath)
+	if err != nil {
+		return ""
+	}
+	uri := "file://" + (&url.URL{Path: abs}).EscapedPath()
+	h := md5.Sum([]byte(uri))
+	fileName := hex.EncodeToString(h[:]) + ".png"
+	outDir := filepath.Join(thumbDir, "large")
+	_ = os.MkdirAll(outDir, 0o755)
+	outPath := filepath.Join(outDir, fileName)
+	if fi, err := os.Stat(outPath); err == nil && !fi.IsDir() && fi.Size() > 0 {
+		return outPath
+	}
+	if err := exec.Command("ffmpegthumbnailer", "-i", abs, "-o", outPath, "-s", "512").Run(); err == nil {
+		if fi, err := os.Stat(outPath); err == nil && fi.Size() > 0 {
+			return outPath
+		}
+	}
+	if err := exec.Command("ffmpeg", "-y", "-ss", "00:00:03", "-i", abs, "-vframes", "1", "-vf", "scale=512:-1", outPath).Run(); err == nil {
+		if fi, err := os.Stat(outPath); err == nil && fi.Size() > 0 {
+			return outPath
+		}
+	}
+	return ""
+}
+
+func fillMissingThumbnails(videos []VideoItem, thumbDir string) {
+	if thumbDir == "" || len(videos) == 0 {
+		return
+	}
+	jobs := make(chan int, len(videos))
+	for i := range videos {
+		if videos[i].Thumbnail == "" {
+			jobs <- i
+		}
+	}
+	close(jobs)
+	if len(jobs) == 0 {
+		return
+	}
+	var wg sync.WaitGroup
+	workers := 4
+	for w := 0; w < workers; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for idx := range jobs {
+				if tp := generateThumbnail(videos[idx].Path, thumbDir); tp != "" {
+					videos[idx].Thumbnail = tp
+				}
+			}
+		}()
+	}
+	wg.Wait()
 }
 
 func computeDateGroup(t time.Time, today, yesterday time.Time) string {
@@ -557,6 +618,8 @@ func ScanVideoGallery(rootDir string, excludedDirs []string, extraDirs ...string
 	}
 
 	// Sort videos newest first
+	fillMissingThumbnails(allVideos, thumbDir)
+
 	sort.Slice(allVideos, func(i, j int) bool {
 		if allVideos[i].SortTime != allVideos[j].SortTime {
 			return allVideos[i].SortTime > allVideos[j].SortTime

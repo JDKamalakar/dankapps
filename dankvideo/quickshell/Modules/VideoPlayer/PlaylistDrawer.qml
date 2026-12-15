@@ -170,7 +170,8 @@ Rectangle {
                                 model: [
                                     { label: "A-Z", mode: "az" },
                                     { label: "Z-A", mode: "za" },
-                                    { label: "Reverse", mode: "rev" }
+                                    { label: "Newest", mode: "newest" },
+                                    { label: "Oldest", mode: "oldest" }
                                 ]
                                 delegate: Rectangle {
                                     required property var modelData
@@ -199,8 +200,13 @@ Rectangle {
                                                 list.sort((a, b) => a.split("/").pop().localeCompare(b.split("/").pop()));
                                             } else if (modelData.mode === "za") {
                                                 list.sort((a, b) => b.split("/").pop().localeCompare(a.split("/").pop()));
-                                            } else if (modelData.mode === "rev") {
-                                                list.reverse();
+                                            } else if (modelData.mode === "newest" || modelData.mode === "oldest") {
+                                                const modMap = {};
+                                                const vids = (VideoService.galleryData && VideoService.galleryData.allVideos) ? VideoService.galleryData.allVideos : [];
+                                                for (let i = 0; i < vids.length; i++) {
+                                                    if (vids[i] && vids[i].path) modMap[vids[i].path] = vids[i].modTime || 0;
+                                                }
+                                                list.sort((a, b) => modelData.mode === "newest" ? ((modMap[b] || 0) - (modMap[a] || 0)) : ((modMap[a] || 0) - (modMap[b] || 0)));
                                             }
                                             VideoService.fileList = list;
                                             VideoService.currentIndex = Math.max(0, list.indexOf(curr));

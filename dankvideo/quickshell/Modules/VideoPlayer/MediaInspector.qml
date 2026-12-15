@@ -362,7 +362,7 @@ Rectangle {
 
                 // Audio Stream Section
                 SectionHeader {
-                    visible: audioCard.visible
+                    visible: audioCard.visible || VideoService.audioTracks.length > 0
                     title: "Audio Stream"
                     iconName: "audiotrack"
                 }
@@ -370,7 +370,7 @@ Rectangle {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 2
-                    visible: audioCard.visible
+                    visible: audioCard.visible || VideoService.audioTracks.length > 0
 
                     M3Card {
                         id: audioCard
@@ -379,6 +379,55 @@ Rectangle {
                         visible: VideoService.currentMeta.audioCodec !== undefined && VideoService.currentMeta.audioCodec !== ""
                         implicitHeight: aCodecRow.implicitHeight + 20
                         DetailRow { id: aCodecRow; anchors.fill: parent; anchors.margins: 10; label: "Codec"; value: VideoService.currentMeta.audioCodec ? VideoService.currentMeta.audioCodec.toUpperCase() : "" }
+                    }
+
+                    Repeater {
+                        model: VideoService.audioTracks
+                        delegate: M3Card {
+                            required property var modelData
+                            required property int index
+                            isFirst: index === 0 && !audioCard.visible
+                            isLast: index === VideoService.audioTracks.length - 1
+                            implicitHeight: aTrkRow.implicitHeight + 20
+                            DetailRow {
+                                id: aTrkRow
+                                anchors.fill: parent
+                                anchors.margins: 10
+                                label: "Audio " + (index + 1)
+                                value: (modelData.label || ("Track " + (index + 1))) + (VideoService.activeAudioTrack === modelData.index ? " (Active)" : "")
+                            }
+                        }
+                    }
+                }
+
+                // Subtitles / Captions Section
+                SectionHeader {
+                    visible: VideoService.subtitleTracks.length > 0
+                    title: "Subtitles & Captions"
+                    iconName: "subtitles"
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+                    visible: VideoService.subtitleTracks.length > 0
+
+                    Repeater {
+                        model: VideoService.subtitleTracks
+                        delegate: M3Card {
+                            required property var modelData
+                            required property int index
+                            isFirst: index === 0
+                            isLast: index === VideoService.subtitleTracks.length - 1
+                            implicitHeight: sTrkRow.implicitHeight + 20
+                            DetailRow {
+                                id: sTrkRow
+                                anchors.fill: parent
+                                anchors.margins: 10
+                                label: "Caption " + (index + 1)
+                                value: (modelData.label || ("Subtitle " + (index + 1))) + (VideoService.activeSubtitleTrack === modelData.index ? " (Active)" : "")
+                            }
+                        }
                     }
 
                     M3Card {

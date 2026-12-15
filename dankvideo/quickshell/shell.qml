@@ -32,6 +32,12 @@ ShellRoot {
 
     VideoPlayerWindow {
         id: playerWindow
+        pipVideoOutput: pipWindow.videoOutput
+    }
+
+    PipWindow {
+        id: pipWindow
+        videoCanvas: playerWindow.videoCanvas
     }
 
     SettingsModal {
