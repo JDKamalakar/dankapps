@@ -343,6 +343,7 @@ Singleton {
         id: favFileView
         path: root.favFilePath
         blockLoading: false
+        printErrors: false
         onLoaded: {
             try {
                 const text = favFileView.text();

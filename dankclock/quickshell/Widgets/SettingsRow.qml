@@ -106,7 +106,7 @@ T.Control {
     }
 
     function edgeRow(first) {
-        const siblings = parent?.visibleChildren || parent?.children;
+        const siblings = parent?.children;
         if (!siblings)
             return root;
         let last = null;

@@ -47,7 +47,6 @@ Rectangle {
             z: -1
             targetRadius: Theme.cornerRadiusXL
             targetColor: parent.color
-            level: Style.elevationLevel3
         }
 
         transform: Translate {

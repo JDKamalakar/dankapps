@@ -407,6 +407,8 @@ FloatingWindow {
                         spacing: Theme.spacingM
 
                         SettingsPage {
+
+                            anchors.fill: undefined
                             Layout.fillWidth: true
                             Layout.fillHeight: true
 

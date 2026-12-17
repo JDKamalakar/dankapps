@@ -90,7 +90,6 @@ Item {
             z: -1
             targetRadius: parent.radius
             targetColor: parent.color
-            level: Style.elevationLevel2
         }
 
         component ConnectedEditBtn: DActionButton {
@@ -433,7 +432,6 @@ Item {
             z: -1
             targetRadius: parent.radius
             targetColor: parent.color
-            level: Style.elevationLevel2
         }
 
         component BarSeparator: Rectangle {

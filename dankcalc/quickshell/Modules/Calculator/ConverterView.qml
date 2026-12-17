@@ -329,7 +329,7 @@ Item {
                                         Layout.fillWidth: true
                                         text: ConvLogic.getUnitName("currency", extraCard.modelData)
                                         font.pixelSize: Theme.fontSizeSmall
-                                        font.weight: Font.SemiBold
+                                        font.weight: Font.DemiBold
                                         color: Theme.primary
                                         horizontalAlignment: Text.AlignRight
                                     }
@@ -391,7 +391,7 @@ Item {
                                     Layout.fillWidth: true
                                     text: ConvLogic.getUnitName(CalculatorService.converterCategory, CalculatorService.converterToUnit)
                                     font.pixelSize: Theme.fontSizeMedium
-                                    font.weight: Font.SemiBold
+                                    font.weight: Font.DemiBold
                                     color: Theme.primary
                                     horizontalAlignment: Text.AlignRight
                                 }

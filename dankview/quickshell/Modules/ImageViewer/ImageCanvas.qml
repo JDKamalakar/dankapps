@@ -415,6 +415,7 @@ Item {
 
         // Drag handler to pan when zoomed
         DragHandler {
+            id: dragHandler
             target: null
             enabled: !ImageService.cropMode && !ImageService.drawMode
             onTranslationChanged: delta => {

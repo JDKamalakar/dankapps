@@ -13,8 +13,8 @@ DuxFloatingWindow {
     id: win
 
     title: "Game Hub - Harmony"
-    width: 1200
-    height: 780
+    implicitWidth: 1200
+    implicitHeight: 780
     color: Theme.windowSurface
     surfaceFormat.opaque: false
 

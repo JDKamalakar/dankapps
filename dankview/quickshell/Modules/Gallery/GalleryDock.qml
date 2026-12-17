@@ -50,7 +50,6 @@ Item {
         z: -1
         targetRadius: dockPill.radius
         targetColor: dockPill.color
-        level: Style.elevationLevel2
     }
 
     Rectangle {

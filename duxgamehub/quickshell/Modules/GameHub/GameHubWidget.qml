@@ -1596,7 +1596,7 @@ if not os.path.exists(desktop_path):
                                     id: chipLbl
                                     text: modelData
                                     font.pixelSize: Theme.fontSizeSmall - 1
-                                    font.weight: root.activeLauncherFilter === modelData ? Font.SemiBold : Font.Normal
+                                    font.weight: root.activeLauncherFilter === modelData ? Font.DemiBold : Font.Normal
                                     color: root.activeLauncherFilter === modelData ? Theme.primary : Theme.surfaceText
                                     anchors.centerIn: parent
                                 }

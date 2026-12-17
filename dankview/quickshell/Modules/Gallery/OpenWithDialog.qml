@@ -259,7 +259,7 @@ FloatingWindow {
                             Layout.fillWidth: true
                             text: modelData.name
                             font.pixelSize: Theme.fontSizeMedium
-                            font.weight: isSelected ? Font.SemiBold : Font.Medium
+                            font.weight: isSelected ? Font.DemiBold : Font.Medium
                             color: isSelected ? Theme.primary : Theme.surfaceText
                             elide: Text.ElideRight
                         }

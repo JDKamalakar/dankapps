@@ -122,7 +122,7 @@ Item {
                 id: heroVideoPlayer
                 anchors.fill: parent
                 source: detailRoot.activeTrailerUrl
-                fillMode: Video.PreserveAspectCrop
+                fillMode: VideoOutput.PreserveAspectCrop
                 visible: detailRoot.isPlayingTrailer
                 loops: 1
                 volume: 1.0

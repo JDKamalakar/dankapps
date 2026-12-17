@@ -63,7 +63,6 @@ Item {
             z: -1
             targetRadius: parent.radius
             targetColor: parent.color
-            level: Style.elevationLevel1
             visible: root.enabled
         }
 
