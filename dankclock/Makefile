@@ -11,9 +11,13 @@ ICON_DIR=$(DATA_DIR)/icons/hicolor/scalable/apps
 APPLICATIONS_DIR=$(DATA_DIR)/applications
 QUICKSHELL_DIR=$(DATA_DIR)/quickshell/$(SHELL_NAME)
 SHELL_DIR=quickshell
+
+# QTRUNTIME=1 embeds libdux-qt-runtime; it defaults to 1 only when none is installed.
+QTRUNTIME ?= $(or $(QTBASE),$(if $(shell /sbin/ldconfig -p 2>/dev/null | grep -E 'libdux-qt-(runtime|base)\.so\.0'),0,1))
+export QTRUNTIME
 ARGS ?=
 
-.PHONY: all build dev run clean test fmt vet install uninstall install-user uninstall-user help
+.PHONY: all build dev run clean test fmt vet check-build install uninstall install-user uninstall-user help
 
 all: build
 
@@ -24,7 +28,7 @@ dev:
 	@$(MAKE) -C $(CORE_DIR) dev
 
 run: dev
-	@DANKCLOCK_SHELL_DIR=$(SHELL_DIR) $(BUILD_DIR)/$(BINARY_NAME) run --qs-child $(ARGS)
+	@DANKCLOCK_SHELL_DIR=$(SHELL_DIR) $(BUILD_DIR)/$(BINARY_NAME) run $(ARGS)
 
 clean:
 	@$(MAKE) -C $(CORE_DIR) clean
@@ -38,7 +42,10 @@ fmt:
 vet:
 	@$(MAKE) -C $(CORE_DIR) vet
 
-install: build
+check-build:
+	@test -f $(BUILD_DIR)/$(BINARY_NAME) || { echo "$(BUILD_DIR)/$(BINARY_NAME) not found; run 'make' first"; exit 1; }
+
+install: check-build
 	@install -D -m 755 $(BUILD_DIR)/$(BINARY_NAME) $(DESTDIR)$(INSTALL_DIR)/$(BINARY_NAME)
 	@install -D -m 644 distro/$(ICON_NAME).desktop $(DESTDIR)$(APPLICATIONS_DIR)/$(ICON_NAME).desktop
 	@install -D -m 644 assets/$(ICON_NAME).svg $(DESTDIR)$(ICON_DIR)/$(ICON_NAME).svg

@@ -1,3 +1,3 @@
-[submodule "dankclock/dux-qt-base"]
-	path = dankclock/dux-qt-base
-	url = https://github.com/duxlabs-dev/dux-qt-base.git
+[submodule "dux-qt-runtime"]
+	path = dux-qt-runtime
+	url = https://github.com/duxlabs-dev/dux-qt-runtime.git

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	"github.com/hthienloc/dankview/core/internal/exif"
 	"github.com/hthienloc/dankview/core/internal/fs"
 	"github.com/hthienloc/dankview/core/internal/gphotos"
+	"github.com/hthienloc/dankview/core/internal/qtruntimeembed"
 	"github.com/hthienloc/dankview/core/internal/theme"
 )
 
@@ -72,6 +72,8 @@ func findQuickshellDir(specified string) (string, error) {
 }
 
 func main() {
+	qtruntimeembed.MaybeRunAndExit()
+
 	configDir := flag.String("c", "", "path to quickshell configuration directory")
 	fullscreen := flag.Bool("f", false, "open in fullscreen mode")
 	showVersion := flag.Bool("v", false, "show version")
@@ -316,14 +318,8 @@ func main() {
 		env = append(env, "DVIEW_FULLSCREEN=1")
 	}
 
-	cmd := exec.Command("quickshell", "-p", qsDir)
-	cmd.Env = env
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	cmd.Stdin = os.Stdin
-
-	if err := cmd.Run(); err != nil {
-		fmt.Fprintf(os.Stderr, "Error running quickshell: %v\n", err)
+	if err := qtruntimeembed.Exec(qsDir, env); err != nil {
+		fmt.Fprintf(os.Stderr, "Error starting dview UI: %v\n", err)
 		os.Exit(1)
 	}
 }

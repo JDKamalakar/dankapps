@@ -3,10 +3,9 @@ package main
 import (
 	"os"
 
-	"github.com/duxlabs-dev/dux-clock/core/internal/qtbaseembed"
+	"github.com/duxlabs-dev/dux-clock/core/internal/qtruntimeembed"
 	"github.com/duxlabs-dev/dux-clock/core/internal/shellembed"
 	"github.com/duxlabs-dev/dux-go/log"
-	"github.com/duxlabs-dev/dux-go/qtbase"
 	"github.com/duxlabs-dev/dux-go/shellapp"
 )
 
@@ -17,13 +16,13 @@ var (
 )
 
 var shellApp = shellapp.New(shellapp.Config{
-	ID:       "dankclock",
-	QSAppID:  "com.danklinux.dankclock",
-	Version:  Version,
-	Embedded: embeddedShell{},
-	QtBase:   qtbaseembed.Extract,
-	Boot:     bootBackend,
-	ExtraEnv: uiEnv,
+	ID:        "dankclock",
+	QSAppID:   "com.danklinux.dankclock",
+	Version:   Version,
+	Embedded:  embeddedShell{},
+	QtRuntime: qtruntimeembed.Extract,
+	Boot:      bootBackend,
+	ExtraEnv:  uiEnv,
 })
 
 func uiEnv(string) []string {
@@ -44,7 +43,7 @@ func (embeddedShell) Prune(baseDir, keep string) {
 
 func main() {
 	log.SetEnvPrefix("DCLOCK")
-	qtbase.MaybeRunAndExit(qtbaseembed.Extract)
+	qtruntimeembed.MaybeRunAndExit()
 	if err := rootCmd.Execute(); err != nil {
 		log.Errorf("%v", err)
 		os.Exit(1)

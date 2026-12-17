@@ -1,3 +1,6 @@
 
 # Reference clones (not part of dankclock)
 Ref/
+
+/build/
+*/core/internal/qtruntimeembed/lib/

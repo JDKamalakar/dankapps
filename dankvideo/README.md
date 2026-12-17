@@ -72,8 +72,8 @@ dankvideo/
 ## Requirements
 
 - **Linux** (Wayland or X11)
-- **Go** (1.22+)
-- **Quickshell** (0.0.9+ with `QtMultimedia` support)
+- **Go** (1.27+)
+- **dux-qt-runtime** (the `dux-qt-runtime` package; without it, `make` builds it from the submodule and embeds it)
 - **GStreamer** or **FFmpeg** plugins for QtMultimedia
 - Optional: `ffprobe` (for detailed stream inspection)
 
@@ -107,7 +107,7 @@ make test
 make install-user
 
 # Or install system-wide
-sudo make install
+make && sudo make install
 ```
 
 ---

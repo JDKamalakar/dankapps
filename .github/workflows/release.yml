@@ -24,7 +24,8 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.26'
+          go-version: '1.27'
+          cache-dependency-path: '*/core/go.sum'
 
       - name: Install nfpm
         run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
@@ -43,14 +44,22 @@ jobs:
         run: |
           mkdir -p dist
           VERSION="${{ steps.ver.outputs.version }}"
-          APPS="dankvideo dankview dankclock dankcalc duxgamehub"
+          APPS="dankvideo dankview dankclock dankcalc duxgamehub duzzle"
 
           for app in $APPS; do
             echo "=== Building $app ($VERSION) ==="
-            make -C "$app" build
+            make -C "$app" build QTRUNTIME=0
             STAGE="$(pwd)/stage-$app"
             rm -rf "$STAGE"
             make -C "$app" install PREFIX=/usr DESTDIR="$STAGE"
+
+            DEB_DEPS='"libdux-qt-runtime0 | libdux-qt-runtime0-git"'
+            RPM_DEPS='"libdux-qt-runtime.so.0()(64bit)"'
+            # The runtime package doesn't pull in Qt Multimedia's QML module.
+            if grep -rqs --include='*.qml' '^import QtMultimedia' "$app/quickshell"; then
+              DEB_DEPS="$DEB_DEPS, \"qml6-module-qtmultimedia\""
+              RPM_DEPS="$RPM_DEPS, \"qt6-qtmultimedia\""
+            fi
 
             # Source tarball
             tar -czf "dist/${app}-${VERSION}-src.tar.gz" --exclude="$app/core/bin" "$app"
@@ -67,6 +76,11 @@ jobs:
           description: "Dux Shell ${app} application"
           homepage: "https://github.com/${{ github.repository }}"
           license: "MIT"
+          overrides:
+            deb:
+              depends: [${DEB_DEPS}]
+            rpm:
+              depends: [${RPM_DEPS}]
           contents:
             - src: "${STAGE}/usr"
               dst: "/usr"

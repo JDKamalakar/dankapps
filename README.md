@@ -50,9 +50,6 @@ curl -fsSL https://raw.githubusercontent.com/JDKamalakar/dankapps/main/install.s
 
 # Install specific apps (e.g. Game Hub, Gallery, and Calculator)
 curl -fsSL https://raw.githubusercontent.com/JDKamalakar/dankapps/main/install.sh | bash -s -- --apps gamehub,view,calc
-
-# System-wide install (requires sudo)
-curl -fsSL https://raw.githubusercontent.com/JDKamalakar/dankapps/main/install.sh | bash -s -- --system --apps clock,video
 ```
 
 Available app names for `--apps`: `clock`, `calc`, `video`, `view` (or `gallery`), `duzzle`, `gamehub`.
@@ -64,6 +61,15 @@ git clone --recursive https://github.com/JDKamalakar/dankapps.git
 cd dankapps
 ./install.sh --all
 ```
+
+Or build and install one app system-wide:
+
+```bash
+cd dankvideo
+make && sudo make install
+```
+
+The apps run on [dux-qt-runtime](https://github.com/duxlabs-dev/dux-qt-runtime), with or without DMS. `make` uses the installed `dux-qt-runtime` package, or builds the runtime from the submodule and embeds it, which needs Qt 6, CMake, Ninja and the runtime's own build dependencies. `QTRUNTIME=0` or `QTRUNTIME=1` forces either way.
 
 ---
 

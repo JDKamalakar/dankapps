@@ -127,10 +127,9 @@ Always leverage components from `qs.DCommon.Widgets` before implementing custom 
 ## 5. Development & Testing Workflow
 
 ### Prerequisites
-- [Dux Shell](https://github.com/duxlabs-dev/dux-shell) 2.0.0 or newer (required runtime environment; formerly DankMaterialShell)
-- [Quickshell](https://quickshell.outfoxxed.me/) 0.3.2 or newer
-- Go 1.26.7 or newer (required by `core/go.mod`)
-- `dms` CLI (for trash, wallpaper, clipboard & system operations)
+- [dux-qt-runtime](https://github.com/duxlabs-dev/dux-qt-runtime) (the `dux-qt-runtime` package; without it, `make` builds it from the submodule and embeds it)
+- Go 1.27 or newer (required by `core/go.mod`)
+- Optional: [Dux Shell](https://github.com/duxlabs-dev/dux-shell) 2.0.0 or newer and its `dms` CLI (for trash, wallpaper, clipboard & system operations)
 
 ### Common Commands
 
@@ -145,7 +144,7 @@ make test
 make run [path/to/image.png]
 
 # 4. Verify QML syntax & syntax loading
-timeout 3s quickshell -p dankview/quickshell
+timeout 3s core/bin/dview qs -p quickshell
 
 # 5. User-level install (~/.local/bin and ~/.local/share/quickshell/dankview)
 make install-user

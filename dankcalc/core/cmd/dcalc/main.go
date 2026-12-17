@@ -4,10 +4,10 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 
 	"github.com/hthienloc/dankcalc/core/internal/calc"
+	"github.com/hthienloc/dankcalc/core/internal/qtruntimeembed"
 	"github.com/hthienloc/dankcalc/core/internal/theme"
 )
 
@@ -66,6 +66,8 @@ func findQuickshellDir(specified string) (string, error) {
 }
 
 func main() {
+	qtruntimeembed.MaybeRunAndExit()
+
 	configDir := flag.String("c", "", "path to quickshell configuration directory")
 	evalExpr := flag.String("e", "", "evaluate mathematical expression and exit")
 	useRad := flag.Bool("rad", true, "use radians for trigonometric functions in eval mode")
@@ -123,14 +125,8 @@ func main() {
 		env = append(env, "DCALC_MONO_FONT="+fontCfg.Mono)
 	}
 
-	cmd := exec.Command("quickshell", "-p", qsDir)
-	cmd.Env = env
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	cmd.Stdin = os.Stdin
-
-	if err := cmd.Run(); err != nil {
-		fmt.Fprintf(os.Stderr, "Error running quickshell: %v\n", err)
+	if err := qtruntimeembed.Exec(qsDir, env); err != nil {
+		fmt.Fprintf(os.Stderr, "Error starting dcalc UI: %v\n", err)
 		os.Exit(1)
 	}
 }

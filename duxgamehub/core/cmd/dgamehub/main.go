@@ -4,9 +4,9 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 
+	"github.com/duxlabs/duxgamehub/core/internal/qtruntimeembed"
 	"github.com/duxlabs/duxgamehub/core/internal/theme"
 )
 
@@ -65,6 +65,8 @@ func findQuickshellDir(specified string) (string, error) {
 }
 
 func main() {
+	qtruntimeembed.MaybeRunAndExit()
+
 	configDir := flag.String("c", "", "path to quickshell configuration directory")
 	showVersion := flag.Bool("v", false, "show version")
 
@@ -104,14 +106,8 @@ func main() {
 		env = append(env, "DGAMEHUB_MONO_FONT="+fontCfg.Mono)
 	}
 
-	cmd := exec.Command("quickshell", "-p", qsDir)
-	cmd.Env = env
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	cmd.Stdin = os.Stdin
-
-	if err := cmd.Run(); err != nil {
-		fmt.Fprintf(os.Stderr, "Error running quickshell: %v\n", err)
+	if err := qtruntimeembed.Exec(qsDir, env); err != nil {
+		fmt.Fprintf(os.Stderr, "Error starting dgamehub UI: %v\n", err)
 		os.Exit(1)
 	}
 }

@@ -2,8 +2,8 @@
 
 Image viewer for [Dux Shell](https://github.com/duxlabs-dev/dux-shell), formerly DankMaterialShell (DMS).
 
-> [!IMPORTANT]
-> **Dux Shell Required**: DankView is designed as a first-party viewer for Dux Shell. It currently integrates with DMS-compatible theme tokens, the `dms` CLI (trash, wallpaper, notifications), and DMS IPC services. It is not intended for standalone use.
+> [!NOTE]
+> DankView runs on [dux-qt-runtime](https://github.com/duxlabs-dev/dux-qt-runtime) with or without Dux Shell. With Dux Shell it follows the shell theme and uses the `dms` CLI for trash, wallpaper, clipboard and notifications; without it those actions are unavailable.
 
 <p align="center">
   <img src="assets/preview.png" alt="DankView Preview" width="49%">
@@ -63,9 +63,9 @@ yay -S dankview-git
 
 #### Dependencies
 
-- [Dux Shell](https://github.com/duxlabs-dev/dux-shell) 2.0.0 or newer (required; formerly DankMaterialShell)
-- [Quickshell](https://quickshell.outfoxxed.me/) 0.3.2 or newer
-- Go 1.26.7 or newer (required by `core/go.mod`)
+- [Dux Shell](https://github.com/duxlabs-dev/dux-shell) 2.0.0 or newer (optional; needed for trash, wallpaper, clipboard and notifications)
+- [dux-qt-runtime](https://github.com/duxlabs-dev/dux-qt-runtime) (the `dux-qt-runtime` package; without it, `make` builds it from the submodule and embeds it)
+- Go 1.27 or newer (required by `core/go.mod`)
 
 #### Install the 0.1.0 source release
 
@@ -95,7 +95,7 @@ make test
 make install-user
 
 # Or install system-wide
-sudo make install
+make && sudo make install
 ```
 
 ## Performance & Benchmarks
