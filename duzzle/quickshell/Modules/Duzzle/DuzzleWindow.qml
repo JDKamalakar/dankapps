@@ -108,7 +108,7 @@ FloatingWindow {
                         iconName: "arrow_back"
                         size: "s"
                         variant: "standard"
-                        tooltipText: I18n.trFor("duzzle", "Back to Library (Esc)")
+                        tooltipText: I18n.tr("Back to Library (Esc)")
                         Accessible.name: "Back to Library"
                         onClicked: root.currentView = "gallery"
                     }

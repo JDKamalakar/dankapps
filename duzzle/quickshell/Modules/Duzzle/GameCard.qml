@@ -53,7 +53,7 @@ Rectangle {
                 GradientStop {
                     position: 0.0
                     color: root.enabledGame
-                        ? M3E.alpha(root.accentColor, 0.40)
+                        ? Theme.withAlpha(root.accentColor, 0.40)
                         : Theme.surfaceContainerHighest
                 }
                 GradientStop {
@@ -94,7 +94,7 @@ Rectangle {
                         id: genreText
                         anchors.centerIn: parent
                         text: root.tag || "Puzzle"
-                        font.pixelSize: Style.fontSizeXXS
+                        font.pixelSize: Style.fontSizeSmall - 2
                         font.weight: Font.Bold
                         color: Theme.surfaceText
                     }
@@ -115,7 +115,7 @@ Rectangle {
                         id: badgeLabel
                         anchors.centerIn: parent
                         text: root.badgeText
-                        font.pixelSize: Style.fontSizeXXS
+                        font.pixelSize: Style.fontSizeSmall - 2
                         font.weight: Font.Bold
                         color: root.enabledGame ? Theme.primaryText : Theme.surfaceVariantText
                     }
@@ -193,6 +193,7 @@ Rectangle {
 
                     // Stat / Feature pill (Score vs Time aware)
                     Row {
+                        id: bestRow
                         spacing: Style.spacingXS
                         visible: root.enabledGame
 
@@ -202,9 +203,9 @@ Rectangle {
 
                         DIcon {
                             anchors.verticalCenter: parent.verticalCenter
-                            name: (hasScore && bestSc > 0) ? "emoji_events" : (bestTm > 0 && bestTm < 999999 ? "timer" : "sports_esports")
+                            name: (bestRow.hasScore && bestRow.bestSc > 0) ? "emoji_events" : (bestRow.bestTm > 0 && bestRow.bestTm < 999999 ? "timer" : "sports_esports")
                             size: 14
-                            color: ((hasScore && bestSc > 0) || (bestTm > 0 && bestTm < 999999))
+                            color: ((bestRow.hasScore && bestRow.bestSc > 0) || (bestRow.bestTm > 0 && bestRow.bestTm < 999999))
                                 ? Theme.primary
                                 : Theme.surfaceVariantText
                         }
@@ -212,14 +213,14 @@ Rectangle {
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             text: {
-                                if (hasScore && bestSc > 0) return "Best: " + bestSc;
-                                if (bestTm > 0 && bestTm < 999999) return "Best: " + StatsService.formatTime(bestTm);
+                                if (bestRow.hasScore && bestRow.bestSc > 0) return "Best: " + bestRow.bestSc;
+                                if (bestRow.bestTm > 0 && bestRow.bestTm < 999999) return "Best: " + StatsService.formatTime(bestRow.bestTm);
                                 return root.gameId === "snake" ? "3 Speeds" : (root.gameId === "2048" ? "3 Sizes" : "3 Difficulties");
                             }
                             font.family: SettingsData.monoFontFamily || "monospace"
-                            font.pixelSize: Style.fontSizeXXS
+                            font.pixelSize: Style.fontSizeSmall - 2
                             font.weight: Font.DemiBold
-                            color: ((hasScore && bestSc > 0) || (bestTm > 0 && bestTm < 999999))
+                            color: ((bestRow.hasScore && bestRow.bestSc > 0) || (bestRow.bestTm > 0 && bestRow.bestTm < 999999))
                                 ? Theme.surfaceText
                                 : Theme.surfaceVariantText
                         }
@@ -258,8 +259,8 @@ Rectangle {
 
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: root.enabledGame ? I18n.trFor("duzzle", "Play") : I18n.trFor("duzzle", "Soon")
-                                font.pixelSize: Style.fontSizeXXS
+                                text: root.enabledGame ? I18n.tr("Play") : I18n.tr("Soon")
+                                font.pixelSize: Style.fontSizeSmall - 2
                                 font.weight: Font.Bold
                                 color: root.enabledGame
                                     ? (mouseArea.containsMouse ? Theme.primaryText : Theme.surfaceText)

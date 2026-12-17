@@ -70,7 +70,7 @@ Item {
 
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: I18n.trFor("duzzle", "Game Shelf")
+                            text: I18n.tr("Game Shelf")
                             font.pixelSize: Style.fontSizeMedium
                             font.weight: Font.Bold
                             color: Theme.surfaceText
@@ -89,8 +89,8 @@ Item {
                         Text {
                             id: countText
                             anchors.centerIn: parent
-                            text: GameRegistry.getAllGames().length + " " + I18n.trFor("duzzle", "Games")
-                            font.pixelSize: Style.fontSizeXXS
+                            text: GameRegistry.getAllGames().length + " " + I18n.tr("Games")
+                            font.pixelSize: Style.fontSizeSmall - 2
                             font.weight: Font.DemiBold
                             color: Theme.surfaceVariantText
                         }
@@ -112,9 +112,9 @@ Item {
 
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: StatsService.totalPlayed + " " + I18n.trFor("duzzle", "played")
+                            text: StatsService.totalPlayed + " " + I18n.tr("played")
                             font.family: SettingsData.monoFontFamily || "monospace"
-                            font.pixelSize: Style.fontSizeXXS
+                            font.pixelSize: Style.fontSizeSmall - 2
                             font.weight: Font.DemiBold
                             color: Theme.surfaceVariantText
                         }
@@ -143,9 +143,9 @@ Item {
 
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: StatsService.totalWon + " " + I18n.trFor("duzzle", "wins")
+                            text: StatsService.totalWon + " " + I18n.tr("wins")
                             font.family: SettingsData.monoFontFamily || "monospace"
-                            font.pixelSize: Style.fontSizeXXS
+                            font.pixelSize: Style.fontSizeSmall - 2
                             font.weight: Font.DemiBold
                             color: Theme.surfaceText
                         }

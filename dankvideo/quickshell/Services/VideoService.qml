@@ -1077,7 +1077,7 @@ Singleton {
                     } else if (msg.cmd === "next") {
                         if (root.fileList.length > 1 && root.currentIndex < root.fileList.length - 1) {
                             root.currentIndex = root.currentIndex + 1;
-                        } else if (root.isLooping && root.fileList.length > 0) {
+                        } else if (root.playlistLoopMode === 1 && root.fileList.length > 0) {
                             root.currentIndex = 0;
                         }
                     } else if (msg.cmd === "previous") {
@@ -1095,9 +1095,9 @@ Singleton {
                     } else if (msg.cmd === "setRate") {
                         root.playbackRate = Math.max(0.25, Math.min(4.0, msg.value));
                     } else if (msg.cmd === "setLoopStatus") {
-                        root.isLooping = (msg.value === "Track" || msg.value === "Playlist");
+                        root.playlistLoopMode = msg.value === "Playlist" ? 1 : (msg.value === "Track" ? 2 : 0);
                     } else if (msg.cmd === "setShuffle") {
-                        if (root.isShuffled !== !!msg.value) root.toggleShufflePlaylist();
+                        if (root.playlistShuffled !== !!msg.value) root.toggleShufflePlaylist();
                     }
                 } catch (e) {}
             }
@@ -1113,16 +1113,16 @@ Singleton {
         const url = hasMedia ? ("file://" + root.currentFilePath) : "";
         const payload = {
             playbackStatus: status,
-            loopStatus: root.isLooping ? "Track" : "None",
+            loopStatus: root.playlistLoopMode === 2 ? "Track" : (root.playlistLoopMode === 1 ? "Playlist" : "None"),
             rate: root.playbackRate,
-            shuffle: !!root.isShuffled,
+            shuffle: root.playlistShuffled,
             title: title,
             url: url,
             artUrl: "",
             lengthUs: Math.round(root.duration * 1000),
             positionUs: Math.round(root.position * 1000),
             volume: root.isMuted ? 0.0 : root.volume,
-            canGoNext: hasMedia && (root.currentIndex < root.fileList.length - 1 || root.isLooping),
+            canGoNext: hasMedia && (root.currentIndex < root.fileList.length - 1 || root.playlistLoopMode === 1),
             canGoPrevious: hasMedia && (root.currentIndex > 0 || root.position > 3000),
             canPlay: hasMedia,
             canPause: hasMedia,
@@ -1139,7 +1139,8 @@ Singleton {
         function onVolumeChanged() { root._syncMpris(); }
         function onIsMutedChanged() { root._syncMpris(); }
         function onPlaybackRateChanged() { root._syncMpris(); }
-        function onIsLoopingChanged() { root._syncMpris(); }
+        function onPlaylistLoopModeChanged() { root._syncMpris(); }
+        function onPlaylistShuffledChanged() { root._syncMpris(); }
         function onCurrentIndexChanged() { root._syncMpris(); }
     }
 

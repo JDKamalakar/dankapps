@@ -59,8 +59,6 @@ Item {
         all[currentViewKey] = cur;
         SettingsData.videoViewStates = all;
     }
-    onDateFilterChanged: _saveViewState()
-    onGridItemSizeChanged: _saveViewState()
 
     readonly property var filteredVideos: {
         const data = VideoService.galleryData;
@@ -2549,7 +2547,7 @@ Item {
                             else VideoService.selectAllPlaylists(parent.parent.allPlNames);
                         }
                     }
-                    DTooltipHost { target: plSelAllBtn; hoverArea: plSelAllMouse; text: parent.isAllPlSelected ? "Deselect All" : "Select All"; side: "top" }
+                    DTooltipHost { target: plSelAllBtn; hoverArea: plSelAllMouse; text: plSelAllBtn.parent.isAllPlSelected ? "Deselect All" : "Select All"; side: "top" }
                 }
 
                 Rectangle {
@@ -2559,7 +2557,7 @@ Item {
                     radius: (plSelPinMouse.containsMouse || plSelPinMouse.pressed) ? parent.outerR : parent.innerR
                     color: (allPinned || plSelPinMouse.containsMouse) ? Theme.withAlpha(Theme.primary, 0.25) : Theme.withAlpha(Theme.surfaceContainerHighest, 0.45)
                     border.width: 1; border.color: allPinned ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
-                    DIcon { anchors.centerIn: parent; name: "keep"; size: 16; color: allPinned ? Theme.primary : Theme.surfaceText }
+                    DIcon { anchors.centerIn: parent; name: "keep"; size: 16; color: plSelPinBtn.allPinned ? Theme.primary : Theme.surfaceText }
                     MouseArea {
                         id: plSelPinMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                         onClicked: {

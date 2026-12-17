@@ -206,7 +206,7 @@ Item {
                             }
                             return "Mine Detonated";
                         }
-                        font.pixelSize: Style.fontSizeXL
+                        font.pixelSize: Style.fontSizeXLarge
                         font.weight: Font.Bold
                         color: root.gameWon
                             ? Theme.primary
@@ -234,7 +234,7 @@ Item {
 
                             Text {
                                 text: "NEW BEST"
-                                font.pixelSize: Style.fontSizeXXS
+                                font.pixelSize: Style.fontSizeSmall - 2
                                 font.weight: Font.Bold
                                 color: Theme.surfaceContainerLowest
                                 anchors.verticalCenter: parent.verticalCenter
@@ -285,7 +285,7 @@ Item {
                     Text {
                         Layout.alignment: Qt.AlignHCenter
                         text: "FINAL SCORE"
-                        font.pixelSize: Style.fontSizeXXS
+                        font.pixelSize: Style.fontSizeSmall - 2
                         font.weight: Font.Bold
                         color: Theme.surfaceVariantText
                     }
@@ -324,7 +324,7 @@ Item {
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: (root.gameId === "2048" || root.score > 0) ? "Best Score" : "Time"
-                            font.pixelSize: Style.fontSizeXXS
+                            font.pixelSize: Style.fontSizeSmall - 2
                             font.weight: Font.DemiBold
                             color: Theme.surfaceVariantText
                         }
@@ -363,7 +363,7 @@ Item {
                                 if (root.gameId === "2048" || root.score > 0) return "Highest Tile";
                                 return "Personal Best";
                             }
-                            font.pixelSize: Style.fontSizeXXS
+                            font.pixelSize: Style.fontSizeSmall - 2
                             font.weight: Font.DemiBold
                             color: Theme.surfaceVariantText
                         }
@@ -429,7 +429,7 @@ Item {
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: (root.gameId === "2048" || root.score > 0) ? "Time" : "Total Wins"
-                            font.pixelSize: Style.fontSizeXXS
+                            font.pixelSize: Style.fontSizeSmall - 2
                             font.weight: Font.DemiBold
                             color: Theme.surfaceVariantText
                         }
@@ -600,7 +600,7 @@ Item {
             case 512: return Theme.primary;
             case 1024: return Theme.tertiary;
             case 2048: return Theme.primary;
-            default: return Theme.inversePrimary;
+            default: return Theme.inverseSurface;
         }
     }
 
@@ -617,7 +617,7 @@ Item {
             case 512:
             case 1024:
             case 2048: return Theme.surfaceContainerLowest;
-            default: return Theme.inverseSurfaceText;
+            default: return Theme.inverseOnSurface;
         }
     }
 }

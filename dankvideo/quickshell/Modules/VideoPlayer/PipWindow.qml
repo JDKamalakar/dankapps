@@ -49,7 +49,7 @@ PanelWindow {
             anchors.horizontalCenter: parent.horizontalCenter
             width: Math.min(parent.width - 24, pipSubText.implicitWidth + 16)
             height: pipSubText.implicitHeight + 8
-            radius: SettingsData.subtitleContainerRadius
+            radius: SettingsData.subtitleCornerRadius
             color: SettingsData.subtitleShowContainer ? Qt.alpha(SettingsData.subtitleContainerColor, SettingsData.subtitleContainerOpacity / 100.0) : "transparent"
 
             Behavior on anchors.bottomMargin { NumberAnimation { duration: 150 } }

@@ -60,7 +60,6 @@ FocusScope {
             z: -1
             targetRadius: parent.radius
             targetColor: parent.color
-            level: Style.elevationLevel3
         }
 
         MouseArea {

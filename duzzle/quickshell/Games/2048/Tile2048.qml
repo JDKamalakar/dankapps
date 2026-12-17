@@ -65,7 +65,7 @@ Rectangle {
             case 512: return Theme.primary;
             case 1024: return Theme.tertiary;
             case 2048: return Theme.primary;
-            default: return Theme.inversePrimary;
+            default: return Theme.inverseSurface;
         }
     }
 
@@ -82,7 +82,7 @@ Rectangle {
             case 512:
             case 1024:
             case 2048: return Theme.surfaceContainerLowest;
-            default: return Theme.inverseSurfaceText;
+            default: return Theme.inverseOnSurface;
         }
     }
 }

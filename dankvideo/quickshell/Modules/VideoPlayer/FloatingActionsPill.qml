@@ -21,7 +21,6 @@ Rectangle {
         z: -1
         targetRadius: parent.radius
         targetColor: parent.color
-        level: Style.elevationLevel2
     }
 
     RowLayout {

@@ -16,6 +16,21 @@ Rectangle {
     border.width: Style.outlineWidth
     clip: true
 
+    function aspectRatioText(w, h) {
+        if (!w || !h || w <= 0 || h <= 0) return "";
+        let a = w, b = h;
+        while (b !== 0) { const t = b; b = a % b; a = t; }
+        return Math.round(w / a) + ":" + Math.round(h / a);
+    }
+
+    function audioStream() {
+        const streams = VideoService.currentMeta.streams || [];
+        for (let i = 0; i < streams.length; i++) {
+            if (streams[i].codecType === "audio") return streams[i];
+        }
+        return null;
+    }
+
     MouseArea {
         anchors.fill: parent
         hoverEnabled: true
@@ -246,22 +261,7 @@ Rectangle {
                 anchors.margins: 14
                 spacing: 12
 
-                function aspectRatioText(w, h) {
-        if (!w || !h || w <= 0 || h <= 0) return "";
-        let a = w, b = h;
-        while (b !== 0) { const t = b; b = a % b; a = t; }
-        return Math.round(w / a) + ":" + Math.round(h / a);
-    }
-
-    function audioStream() {
-        const streams = VideoService.currentMeta.streams || [];
-        for (let i = 0; i < streams.length; i++) {
-            if (streams[i].codecType === "audio") return streams[i];
-        }
-        return null;
-    }
-
-    // File Information Section
+                // File Information Section
                 SectionHeader {
                     title: "File Information"
                     iconName: "description"

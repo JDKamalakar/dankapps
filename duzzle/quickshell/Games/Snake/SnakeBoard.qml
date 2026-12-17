@@ -338,7 +338,7 @@ Item {
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: root.isPaused ? "Press Space to resume" : "Swipe or use arrow keys"
-                    font.pixelSize: Style.fontSizeXXS
+                    font.pixelSize: Style.fontSizeSmall - 2
                     color: Theme.surfaceVariantText
                 }
             }
