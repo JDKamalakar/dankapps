@@ -108,11 +108,18 @@ jobs:
           "$(go env GOPATH)/bin/nfpm" package -f "nfpm-${APP}.yaml" -p deb -t "dist/${APP}_${VERSION}_amd64.deb"
           "$(go env GOPATH)/bin/nfpm" package -f "nfpm-${APP}.yaml" -p rpm -t "dist/${APP}-${VERSION}-1.x86_64.rpm"
 
+          {
+            echo "## ${APP} v${VERSION}"
+            echo ""
+            git log --pretty=format:"- %s" -n 15 -- "$APP"
+          } > release-notes.md
+
       - name: Create or Update GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.app }}
           name: ${{ steps.meta.outputs.app }} v${{ steps.meta.outputs.version }}
+          body_path: release-notes.md
           files: dist/*
           generate_release_notes: true
           make_latest: true
