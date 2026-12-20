@@ -65,13 +65,7 @@ jobs:
             VERSION="${{ github.event.inputs.version }}"
           fi
 
-          case "$APP" in
-            duxvideo) DIR="dankvideo" ;;
-            duxview) DIR="dankview" ;;
-            duxclock) DIR="dankclock" ;;
-            duxcalculator) DIR="dankcalc" ;;
-            *) DIR="$APP" ;;
-          esac
+          DIR="$APP"
 
           if [ -z "$VERSION" ] && [ -f "$DIR/quickshell/Widgets/SettingsContent.qml" ]; then
             VERSION=$(grep -oP 'v\K[0-9]+\.[0-9]+\.[0-9]+' "$DIR/quickshell/Widgets/SettingsContent.qml" | head -n 1 || true)

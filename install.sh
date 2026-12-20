@@ -60,7 +60,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 REMOTE_INSTALL=false
-if [ ! -d "$ROOT_DIR/dankclock" ]; then
+if [ ! -d "$ROOT_DIR/duxclock" ]; then
     REMOTE_INSTALL=true
 fi
 
@@ -242,14 +242,7 @@ for IDX in "${CHOSEN_INDICES[@]}"; do
     echo -e "${BOLD}${BLUE}>>> Installing $NAME ...${RESET}"
 
     if [ "$REMOTE_INSTALL" = true ]; then
-        RELEASE_TAG="$DIR"
-        case "$DIR" in
-            dankvideo) RELEASE_TAG="duxvideo" ;;
-            dankview) RELEASE_TAG="duxview" ;;
-            dankclock) RELEASE_TAG="duxclock" ;;
-            dankcalc) RELEASE_TAG="duxcalculator" ;;
-        esac
-        RELEASE_JSON=$(curl -fsSL "https://api.github.com/repos/JDKamalakar/dankapps/releases/tags/$RELEASE_TAG" 2>/dev/null || true)
+        RELEASE_JSON=$(curl -fsSL "https://api.github.com/repos/JDKamalakar/dankapps/releases/tags/$DIR" 2>/dev/null || true)
         TMP_DIR=$(mktemp -d)
         INSTALLED=false
         if command -v apt-get >/dev/null 2>&1; then
