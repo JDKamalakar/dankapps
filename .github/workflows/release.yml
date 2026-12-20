@@ -49,7 +49,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y cmake ninja-build pkg-config wayland-protocols \
             libwayland-dev libpipewire-0.3-dev libpam0g-dev libpolkit-gobject-1-dev \
-            libxkbcommon-dev libdrm-dev libgbm-dev libcli11-dev libvulkan-dev
+            libxkbcommon-dev libdrm-dev libgbm-dev libcli11-dev libvulkan-dev libpolkit-agent-1-dev
 
       - name: Install nfpm
         run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
