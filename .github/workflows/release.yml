@@ -3,18 +3,18 @@ name: Release App Package
 on:
   push:
     tags:
-      - 'dankvideo'
-      - 'dankview'
-      - 'dankclock'
-      - 'dankcalc'
+      - 'duxvideo'
+      - 'duxview'
+      - 'duxclock'
+      - 'duxcalculator'
       - 'duxgamehub'
       - 'duzzle'
   workflow_dispatch:
     inputs:
       app:
-        description: 'App to release (dankvideo, dankview, dankclock, dankcalc, duxgamehub, duzzle)'
+        description: 'App to release (duxvideo, duxview, duxclock, duxcalculator, duxgamehub, duzzle)'
         required: true
-        default: 'dankvideo'
+        default: 'duxvideo'
       version:
         description: 'Release version (optional, auto-detected from SettingsContent.qml if empty)'
         required: false
@@ -65,27 +65,37 @@ jobs:
             VERSION="${{ github.event.inputs.version }}"
           fi
 
-          if [ -z "$VERSION" ] && [ -f "$APP/quickshell/Widgets/SettingsContent.qml" ]; then
-            VERSION=$(grep -oP 'v\K[0-9]+\.[0-9]+\.[0-9]+' "$APP/quickshell/Widgets/SettingsContent.qml" | head -n 1 || true)
+          case "$APP" in
+            duxvideo) DIR="dankvideo" ;;
+            duxview) DIR="dankview" ;;
+            duxclock) DIR="dankclock" ;;
+            duxcalculator) DIR="dankcalc" ;;
+            *) DIR="$APP" ;;
+          esac
+
+          if [ -z "$VERSION" ] && [ -f "$DIR/quickshell/Widgets/SettingsContent.qml" ]; then
+            VERSION=$(grep -oP 'v\K[0-9]+\.[0-9]+\.[0-9]+' "$DIR/quickshell/Widgets/SettingsContent.qml" | head -n 1 || true)
           fi
           VERSION="${VERSION:-0.6.0}"
 
           echo "app=$APP" >> "$GITHUB_OUTPUT"
+          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Build and package ${{ steps.meta.outputs.app }} (${{ steps.meta.outputs.version }})
         run: |
           mkdir -p dist
           APP="${{ steps.meta.outputs.app }}"
+          DIR="${{ steps.meta.outputs.dir }}"
           VERSION="${{ steps.meta.outputs.version }}"
 
-          make -C "$APP" build
+          make -C "$DIR" build
           STAGE="$(pwd)/stage-$APP"
           rm -rf "$STAGE"
-          make -C "$APP" install PREFIX=/usr DESTDIR="$STAGE"
+          make -C "$DIR" install PREFIX=/usr DESTDIR="$STAGE"
 
           # Source tarball
-          tar -czf "dist/${APP}-${VERSION}-src.tar.gz" --exclude="$APP/core/bin" "$APP"
+          tar -czf "dist/${APP}-${VERSION}-src.tar.gz" --exclude="$DIR/core/bin" "$DIR"
 
           # nfpm config for .deb and .rpm
           cat > "nfpm-${APP}.yaml" <<EOF
@@ -111,7 +121,7 @@ jobs:
           {
             echo "## ${APP} v${VERSION}"
             echo ""
-            git log --pretty=format:"- %s" -n 15 -- "$APP"
+            git log --pretty=format:"- %s" -n 15 -- "$DIR"
           } > release-notes.md
 
       - name: Create or Update GitHub Release
