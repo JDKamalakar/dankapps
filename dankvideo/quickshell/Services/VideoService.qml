@@ -237,6 +237,12 @@ Singleton {
         showToast("Deleted playlist: " + name);
     }
 
+    property var _originalPlaylistNames: ({})
+
+    function getOriginalPlaylistName(name) {
+        return _originalPlaylistNames[name] || name;
+    }
+
     function renameCustomPlaylist(oldName, newName) {
         if (!oldName || !newName || oldName === newName || !customPlaylists[oldName]) return;
         const pls = Object.assign({}, customPlaylists);
@@ -246,6 +252,16 @@ Singleton {
         saveCustomPlaylists();
         const qa = (SettingsData.quickAccessPlaylists || []).map(p => p === oldName ? newName : p);
         SettingsData.quickAccessPlaylists = qa;
+        if (SettingsData.customPlaylistThumbnails && SettingsData.customPlaylistThumbnails[oldName]) {
+            const thumbs = Object.assign({}, SettingsData.customPlaylistThumbnails);
+            thumbs[newName] = thumbs[oldName];
+            delete thumbs[oldName];
+            SettingsData.customPlaylistThumbnails = thumbs;
+        }
+        const origMap = Object.assign({}, _originalPlaylistNames);
+        origMap[newName] = origMap[oldName] || oldName;
+        delete origMap[oldName];
+        _originalPlaylistNames = origMap;
         showToast("Renamed playlist to: " + newName);
     }
 
@@ -283,8 +299,20 @@ Singleton {
         if (!Array.isArray(paths) || paths.length === 0) return;
         root.fileList = paths.slice();
         root.currentIndex = Math.max(0, Math.min(paths.length - 1, startIndex || 0));
+        root.miniPlayerMode = false;
         root.galleryMode = false;
         root.isPlaying = true;
+    }
+
+    function addToQueue(path) {
+        if (!path) return;
+        if (root.fileList.length === 0) {
+            playVideoList([path], 0);
+            return;
+        }
+        const list = root.fileList.slice();
+        list.push(path);
+        root.fileList = list;
     }
 
     function playCustomPlaylist(name) {
@@ -314,6 +342,7 @@ Singleton {
     // Playback state bindings (driven by VideoCanvas / MediaPlayer)
     property bool isPlaying: false
     property bool pipMode: false
+    property bool miniPlayerMode: false
     property real position: 0 // in ms
     property real duration: 0 // in ms
     property real volume: 1.0
@@ -389,9 +418,13 @@ Singleton {
         }
     }
     function setCustomPlaylistThumbnail(playlistName, thumbPath) {
-        if (!playlistName || !thumbPath) return;
+        if (!playlistName) return;
         const all = Object.assign({}, SettingsData.customPlaylistThumbnails || {});
-        all[playlistName] = thumbPath;
+        if (!thumbPath) {
+            delete all[playlistName];
+        } else {
+            all[playlistName] = thumbPath;
+        }
         SettingsData.customPlaylistThumbnails = all;
     }
     property real _lastSavedPosMs: 0
@@ -826,6 +859,8 @@ Singleton {
 
     signal openFileDialogRequested()
     signal openSubtitleDialogRequested()
+    signal openCoverImageDialogRequested(string playlistName)
+    signal sessionRestorePromptRequested()
     function openSubtitleDialog() {
         openSubtitleDialogRequested();
     }
@@ -886,6 +921,22 @@ Singleton {
 
     function openFileDialog() {
         openFileDialogRequested();
+    }
+
+    function minimizeToMiniPlayer() {
+        if (currentFilePath === "") {
+            returnToGallery();
+            return;
+        }
+        if (isFullscreen) isFullscreen = false;
+        if (pipMode) pipMode = false;
+        miniPlayerMode = true;
+        galleryMode = true;
+    }
+
+    function expandFromMiniPlayer() {
+        miniPlayerMode = false;
+        galleryMode = false;
     }
 
     function togglePip() {
@@ -1131,17 +1182,88 @@ Singleton {
         mprisProc.write(JSON.stringify(payload) + "\n");
     }
 
+    property bool _restoringSession: false
+
+    function saveSessionState() {
+        if (_restoringSession || !currentFilePath || fileList.length === 0) return;
+        SettingsData.lastSessionFileList = fileList.slice();
+        SettingsData.lastSessionIndex = currentIndex;
+        SettingsData.lastSessionWasPlaying = isPlaying;
+        SettingsData.lastSessionWasMini = miniPlayerMode;
+        SettingsData.lastSessionWasFullscreen = isFullscreen;
+        SettingsData.lastSessionPlaylistName = activePlaylistName || "";
+    }
+
+    function restoreLastSession(modeOverride) {
+        const list = SettingsData.lastSessionFileList || [];
+        if (list.length === 0) return;
+        const mode = modeOverride || SettingsData.sessionRestoreMode || "paused_mini";
+        if (mode === "never") return;
+        if (mode === "ask") {
+            sessionRestorePromptRequested();
+            return;
+        }
+        root._restoringSession = true;
+        const targetIdx = Math.max(0, Math.min(list.length - 1, SettingsData.lastSessionIndex || 0));
+        root.fileList = list.slice();
+        root.currentIndex = targetIdx;
+        root.activePlaylistName = SettingsData.lastSessionPlaylistName || "";
+        if (mode === "paused_mini") {
+            root.isFullscreen = false;
+            root.miniPlayerMode = true;
+            root.galleryMode = true;
+            root.isPlaying = false;
+        } else if (mode === "playing_mini") {
+            root.isFullscreen = false;
+            root.miniPlayerMode = true;
+            root.galleryMode = true;
+            root.isPlaying = true;
+        } else if (mode === "playing_fullscreen") {
+            root.miniPlayerMode = false;
+            root.galleryMode = false;
+            root.isFullscreen = true;
+            root.isPlaying = true;
+        } else if (mode === "previous") {
+            const wasMini = !!SettingsData.lastSessionWasMini;
+            root.isFullscreen = !!SettingsData.lastSessionWasFullscreen;
+            root.miniPlayerMode = wasMini;
+            root.galleryMode = wasMini;
+            root.isPlaying = !!SettingsData.lastSessionWasPlaying;
+        }
+        root._restoringSession = false;
+        if (root.currentFilePath) {
+            Qt.callLater(() => {
+                root.restoreVideoPlaybackState(root.currentFilePath);
+                if (mode === "paused_mini") root.isPlaying = false;
+            });
+        }
+    }
+
+    Timer {
+        interval: 100
+        running: true
+        repeat: false
+        onTriggered: {
+            if (root.fileList.length === 0 && SettingsData.lastSessionFileList && SettingsData.lastSessionFileList.length > 0) {
+                root.restoreLastSession();
+            }
+        }
+    }
+
     Connections {
         target: root
-        function onIsPlayingChanged() { root._syncMpris(); }
-        function onCurrentFilePathChanged() { root._syncMpris(); }
+        function onFileListChanged() { root.saveSessionState(); }
+        function onIsPlayingChanged() { root._syncMpris(); root.saveSessionState(); }
+        function onCurrentFilePathChanged() { root._syncMpris(); root.saveSessionState(); }
         function onDurationChanged() { root._syncMpris(); }
         function onVolumeChanged() { root._syncMpris(); }
         function onIsMutedChanged() { root._syncMpris(); }
         function onPlaybackRateChanged() { root._syncMpris(); }
         function onPlaylistLoopModeChanged() { root._syncMpris(); }
         function onPlaylistShuffledChanged() { root._syncMpris(); }
-        function onCurrentIndexChanged() { root._syncMpris(); }
+        function onCurrentIndexChanged() { root._syncMpris(); root.saveSessionState(); }
+        function onMiniPlayerModeChanged() { root.saveSessionState(); }
+        function onIsFullscreenChanged() { root.saveSessionState(); }
     }
 
     Timer {

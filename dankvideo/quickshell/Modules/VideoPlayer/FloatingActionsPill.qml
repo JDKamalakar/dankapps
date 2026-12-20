@@ -68,11 +68,9 @@ Rectangle {
                 id: counterMouse
                 anchors.fill: parent
                 hoverEnabled: true
-                cursorShape: VideoService.uiLocked ? Qt.ArrowCursor : Qt.PointingHandCursor
+                cursorShape: Qt.PointingHandCursor
                 onClicked: {
-                    if (!VideoService.uiLocked) {
-                        VideoService.playlistDrawerOpen = !VideoService.playlistDrawerOpen;
-                    }
+                    VideoService.playlistDrawerOpen = !VideoService.playlistDrawerOpen;
                 }
             }
         }

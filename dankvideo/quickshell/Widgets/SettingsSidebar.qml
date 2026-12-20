@@ -14,7 +14,9 @@ Item {
         "theme mode color source preset custom radius strength shape density spacious comfortable compact dense typography font scale weight title bar opacity transparency foreground layers blur separation sidebar center motion duration bounce ripple reduce focus ring thickness",
         "auto hide controls external open folder ask play all single library play mode default tab rounded video corners",
         "add folder library watched rescan clear thumbnail cache",
-        "about version license github repository dux"
+        "about version license github repository dux",
+        "keyboard shortcuts hotkeys keys play pause seek volume mute fullscreen pip subtitles audio loop lock",
+        "media codecs h264 h265 hevc vp9 av1 aac opus mp3 flac ac3 dts dolby vision pgs supported installed unsupported"
     ]
 
     onQueryChanged: {
@@ -99,6 +101,20 @@ Item {
                 icon: "folder"
             }
         ], [
+            {
+                accent: "blue",
+                index: 4,
+                label: "Keyboard Shortcuts",
+                hint: "Keyboard controls",
+                icon: "keyboard"
+            },
+            {
+                accent: "teal",
+                index: 5,
+                label: "Media Codecs",
+                hint: "Supported & installed codecs",
+                icon: "video_settings"
+            },
             {
                 accent: "purple",
                 index: 3,

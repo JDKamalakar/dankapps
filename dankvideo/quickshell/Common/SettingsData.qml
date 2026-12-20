@@ -150,6 +150,13 @@ Singleton {
     property alias videoPlaybackStates: adapter.videoPlaybackStates
     property alias subtitleShowContainer: adapter.subtitleShowContainer
     property alias allowExtendedVolume: adapter.allowExtendedVolume
+    property alias sessionRestoreMode: adapter.sessionRestoreMode
+    property alias lastSessionFileList: adapter.lastSessionFileList
+    property alias lastSessionIndex: adapter.lastSessionIndex
+    property alias lastSessionWasPlaying: adapter.lastSessionWasPlaying
+    property alias lastSessionWasMini: adapter.lastSessionWasMini
+    property alias lastSessionWasFullscreen: adapter.lastSessionWasFullscreen
+    property alias lastSessionPlaylistName: adapter.lastSessionPlaylistName
     property alias subtitleContainerColor: adapter.subtitleContainerColor
     property alias subtitleContainerOpacity: adapter.subtitleContainerOpacity
     property alias subtitleCornerRadius: adapter.subtitleCornerRadius
@@ -247,6 +254,13 @@ Singleton {
             property var videoPlaybackStates: ({})
             property bool subtitleShowContainer: true
             property bool allowExtendedVolume: false
+            property string sessionRestoreMode: "paused_mini"
+            property var lastSessionFileList: []
+            property int lastSessionIndex: 0
+            property bool lastSessionWasPlaying: false
+            property bool lastSessionWasMini: false
+            property bool lastSessionWasFullscreen: false
+            property string lastSessionPlaylistName: ""
             property string subtitleContainerColor: "#000000"
             property int subtitleContainerOpacity: 72
             property int subtitleCornerRadius: 12

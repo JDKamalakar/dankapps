@@ -59,16 +59,9 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-# Auto-clone if invoked via curl | bash (repo directories not present next to script)
+REMOTE_INSTALL=false
 if [ ! -d "$ROOT_DIR/dankclock" ]; then
-    CLONE_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/dankapps"
-    echo "Repository not found locally. Syncing to $CLONE_DIR ..."
-    if [ -d "$CLONE_DIR/.git" ]; then
-        git -C "$CLONE_DIR" pull --ff-only || true
-    else
-        git clone --recursive https://github.com/JDKamalakar/dankapps.git "$CLONE_DIR" || exit 1
-    fi
-    ROOT_DIR="$CLONE_DIR"
+    REMOTE_INSTALL=true
 fi
 
 # Auto-launch inside a terminal emulator if invoked from file manager (GUI double-click)
@@ -247,6 +240,38 @@ for IDX in "${CHOSEN_INDICES[@]}"; do
     DIR="${APP_DIRS[$IDX]}"
     echo ""
     echo -e "${BOLD}${BLUE}>>> Installing $NAME ...${RESET}"
+
+    if [ "$REMOTE_INSTALL" = true ]; then
+        RELEASE_JSON=$(curl -fsSL "https://api.github.com/repos/JDKamalakar/dankapps/releases/tags/$DIR" 2>/dev/null || true)
+        TMP_DIR=$(mktemp -d)
+        INSTALLED=false
+        if command -v apt-get >/dev/null 2>&1; then
+            DEB_URL=$(echo "$RELEASE_JSON" | grep -oE "https://[^\"]+\.deb" | head -n 1 || true)
+            if [ -n "$DEB_URL" ] && curl -fsSL "$DEB_URL" -o "$TMP_DIR/$DIR.deb" && sudo apt-get install -y "$TMP_DIR/$DIR.deb"; then
+                INSTALLED=true
+            fi
+        elif command -v dnf >/dev/null 2>&1; then
+            RPM_URL=$(echo "$RELEASE_JSON" | grep -oE "https://[^\"]+\.rpm" | head -n 1 || true)
+            if [ -n "$RPM_URL" ] && curl -fsSL "$RPM_URL" -o "$TMP_DIR/$DIR.rpm" && sudo dnf install -y "$TMP_DIR/$DIR.rpm"; then
+                INSTALLED=true
+            fi
+        fi
+        if [ "$INSTALLED" = false ]; then
+            SRC_URL=$(echo "$RELEASE_JSON" | grep -oE "https://[^\"]+-src\.tar\.gz" | head -n 1 || true)
+            if [ -n "$SRC_URL" ] && curl -fsSL "$SRC_URL" -o "$TMP_DIR/$DIR.tar.gz" && tar -xzf "$TMP_DIR/$DIR.tar.gz" -C "$TMP_DIR" && make -C "$TMP_DIR/$DIR" install-user; then
+                INSTALLED=true
+            fi
+        fi
+        rm -rf "$TMP_DIR"
+        if [ "$INSTALLED" = true ]; then
+            echo -e "${GREEN}✓ Successfully installed $NAME${RESET}"
+            SUCCESS_APPS+=("$NAME")
+        else
+            echo -e "${RED}✗ Failed to install $NAME${RESET}"
+            FAILED_APPS+=("$NAME")
+        fi
+        continue
+    fi
 
     if [ ! -d "$ROOT_DIR/$DIR" ]; then
         echo -e "${RED}Error: Directory '$DIR' not found!${RESET}"

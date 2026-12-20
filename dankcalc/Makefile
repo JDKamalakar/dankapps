@@ -1,6 +1,6 @@
 BINARY_NAME=dcalc
 SHELL_NAME=dankcalc
-ICON_NAME=com.danklinux.dankcalc
+ICON_NAME=dev.duxlabs.duxcalculator
 CORE_DIR=core
 BUILD_DIR=$(CORE_DIR)/bin
 PREFIX ?= /usr/local

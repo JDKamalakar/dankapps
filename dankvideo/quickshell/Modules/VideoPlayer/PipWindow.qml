@@ -7,26 +7,20 @@ import qs.Common
 import qs.Services
 import qs.Widgets
 
-PanelWindow {
+FloatingWindow {
     id: pipWindow
 
     property var videoCanvas: null
     readonly property alias videoOutput: pipVideoOutput
+    readonly property real videoAspect: (pipVideoOutput.sourceRect.width > 0 && pipVideoOutput.sourceRect.height > 0)
+        ? (pipVideoOutput.sourceRect.width / pipVideoOutput.sourceRect.height)
+        : (16 / 9)
 
     visible: VideoService.pipMode && !VideoService.galleryMode
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.namespace: "dankvideo-pip"
-    exclusiveZone: 0
-    anchors {
-        bottom: true
-        right: true
-    }
-    margins {
-        bottom: 24
-        right: 24
-    }
+    title: "DUX Video PiP"
+    minimumSize: Qt.size(280, Math.round(280 / videoAspect))
     implicitWidth: 460
-    implicitHeight: 260
+    implicitHeight: Math.round(460 / videoAspect)
     color: "#000000"
 
     Item {
@@ -72,6 +66,7 @@ PanelWindow {
         MouseArea {
             anchors.fill: parent
             acceptedButtons: Qt.LeftButton
+            onPressed: pipWindow.startSystemMove()
             onDoubleClicked: VideoService.togglePip()
         }
 
@@ -84,7 +79,7 @@ PanelWindow {
             width: 32
             height: 32
             radius: width / 2
-            color: pipExpandM.containsMouse ? Theme.withAlpha(Theme.primary, 0.28) : Qt.alpha(Theme.surfaceContainerHighest, 0.85)
+            color: pipExpandM.containsMouse ? Theme.withAlpha(Theme.primary, 0.28) : Qt.alpha(Theme.surfaceContainerHighest, 0.7)
             border.width: 1
             border.color: pipExpandM.containsMouse ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
             opacity: pipHoverHandler.hovered ? 1.0 : 0.0
@@ -116,7 +111,7 @@ PanelWindow {
                 topLeftRadius: parent.outerR; bottomLeftRadius: parent.outerR
                 topRightRadius: (pipBackM.containsMouse || pipBackM.pressed) ? parent.outerR : parent.innerR
                 bottomRightRadius: (pipBackM.containsMouse || pipBackM.pressed) ? parent.outerR : parent.innerR
-                color: pipBackM.containsMouse ? Theme.withAlpha(Theme.primary, 0.22) : Theme.surfaceContainerHighest
+                color: pipBackM.containsMouse ? Theme.withAlpha(Theme.primary, 0.28) : Qt.alpha(Theme.surfaceContainerHighest, 0.72)
                 border.width: 1
                 border.color: pipBackM.containsMouse ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
                 scale: pipBackM.pressed ? 0.94 : (pipBackM.containsMouse ? 1.04 : 1.0)
@@ -135,7 +130,7 @@ PanelWindow {
                 implicitWidth: parent.btnSize
                 implicitHeight: parent.btnSize
                 radius: (pipPrevM.containsMouse || pipPrevM.pressed) ? parent.outerR : parent.innerR
-                color: pipPrevM.containsMouse ? Theme.withAlpha(Theme.primary, 0.22) : Theme.surfaceContainerHighest
+                color: pipPrevM.containsMouse ? Theme.withAlpha(Theme.primary, 0.28) : Qt.alpha(Theme.surfaceContainerHighest, 0.72)
                 border.width: 1
                 border.color: pipPrevM.containsMouse ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
                 scale: pipPrevM.pressed ? 0.94 : (pipPrevM.containsMouse ? 1.04 : 1.0)
@@ -152,7 +147,7 @@ PanelWindow {
                 implicitWidth: parent.btnSize + 8
                 implicitHeight: parent.btnSize
                 radius: (pipPlayM.containsMouse || pipPlayM.pressed) ? parent.outerR : parent.innerR
-                color: Theme.primary
+                color: Qt.alpha(Theme.primary, 0.85)
                 scale: pipPlayM.pressed ? 0.94 : (pipPlayM.containsMouse ? 1.04 : 1.0)
                 Behavior on radius { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                 Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
@@ -167,7 +162,7 @@ PanelWindow {
                 implicitWidth: parent.btnSize
                 implicitHeight: parent.btnSize
                 radius: (pipNextM.containsMouse || pipNextM.pressed) ? parent.outerR : parent.innerR
-                color: pipNextM.containsMouse ? Theme.withAlpha(Theme.primary, 0.22) : Theme.surfaceContainerHighest
+                color: pipNextM.containsMouse ? Theme.withAlpha(Theme.primary, 0.28) : Qt.alpha(Theme.surfaceContainerHighest, 0.72)
                 border.width: 1
                 border.color: pipNextM.containsMouse ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
                 scale: pipNextM.pressed ? 0.94 : (pipNextM.containsMouse ? 1.04 : 1.0)
@@ -186,7 +181,7 @@ PanelWindow {
                 topLeftRadius: (pipFwdM.containsMouse || pipFwdM.pressed) ? parent.outerR : parent.innerR
                 bottomLeftRadius: (pipFwdM.containsMouse || pipFwdM.pressed) ? parent.outerR : parent.innerR
                 topRightRadius: parent.outerR; bottomRightRadius: parent.outerR
-                color: pipFwdM.containsMouse ? Theme.withAlpha(Theme.primary, 0.22) : Theme.surfaceContainerHighest
+                color: pipFwdM.containsMouse ? Theme.withAlpha(Theme.primary, 0.28) : Qt.alpha(Theme.surfaceContainerHighest, 0.72)
                 border.width: 1
                 border.color: pipFwdM.containsMouse ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
                 scale: pipFwdM.pressed ? 0.94 : (pipFwdM.containsMouse ? 1.04 : 1.0)

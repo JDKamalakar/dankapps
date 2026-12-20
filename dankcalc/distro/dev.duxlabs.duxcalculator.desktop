@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=DUX Calculator
+GenericName=Calculator
+Comment=Calculator for DMS
+Exec=sh -c "PATH=$HOME/.local/bin:$PATH exec dcalc \"$@\"" -- %u
+Icon=dev.duxlabs.duxcalculator
+Terminal=false
+Type=Application
+Categories=Utility;Calculator;Qt;
+Keywords=calculator;math;scientific;dank;
+StartupNotify=true
+StartupWMClass=dev.duxlabs.duxcalculator

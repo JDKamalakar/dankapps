@@ -56,11 +56,12 @@ Item {
         color: "transparent"
     }
 
-    property var externalVideoOutput: null
+    readonly property alias videoOutputItem: videoOutput
+    property var pipVideoOutput: null
 
     MediaPlayer {
         id: player
-        videoOutput: root.externalVideoOutput ? root.externalVideoOutput : videoOutput
+        videoOutput: (VideoService.pipMode && root.pipVideoOutput) ? root.pipVideoOutput : videoOutput
         source: root.source
         audioOutput: AudioOutput {
             volume: VideoService.volume
@@ -93,6 +94,12 @@ Item {
                     if (st.position > 0 && (player.duration <= 0 || st.position < player.duration - 2000)) {
                         player.setPosition(st.position);
                     }
+                    const savedAudio = st.audioTrack;
+                    const savedSub = st.subtitleTrack;
+                    Qt.callLater(() => {
+                        if (savedAudio !== undefined) VideoService.activeAudioTrack = savedAudio;
+                        if (savedSub !== undefined) VideoService.activeSubtitleTrack = savedSub;
+                    });
                     if (st.playbackRate > 0) VideoService.playbackRate = st.playbackRate;
                     if (typeof st.audioTrack === "number" && st.audioTrack >= 0) player.activeAudioTrack = st.audioTrack;
                     if (typeof st.subtitleTrack === "number") player.activeSubtitleTrack = st.subtitleTrack;

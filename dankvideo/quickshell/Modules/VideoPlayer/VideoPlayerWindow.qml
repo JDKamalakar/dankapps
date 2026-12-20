@@ -1,8 +1,13 @@
 import QtQuick
+import QtQuick.Effects
 import QtMultimedia
 import QtCore
 import QtQuick
+import QtQuick.Effects
+import QtQuick
 import QtQuick.Controls
+import QtQuick
+import QtQuick.Effects
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -189,7 +194,11 @@ FloatingWindow {
 
             // Window & View Controls
             case Qt.Key_P:
-                VideoService.togglePip();
+                if (event.modifiers & Qt.ControlModifier) {
+                    VideoService.togglePip();
+                } else if (VideoService.fileList.length > 0) {
+                    VideoService.playlistDrawerOpen = !VideoService.playlistDrawerOpen;
+                }
                 event.accepted = true;
                 break;
             case Qt.Key_F:
@@ -273,7 +282,7 @@ FloatingWindow {
             // Main Video Canvas
             VideoCanvas {
                 id: videoCanvas
-                externalVideoOutput: VideoService.pipMode ? window.pipVideoOutput : null
+                pipVideoOutput: window.pipVideoOutput
                 MouseArea {
                     anchors.fill: parent
                     visible: !VideoService.galleryMode && !VideoService.uiLocked
@@ -298,6 +307,185 @@ FloatingWindow {
                 windowControls: windowControls
                 targetWindow: window
                 visible: VideoService.galleryMode
+            }
+
+            // In-app bottom-right Mini Player (PiP-style with enter/exit animation)
+            Rectangle {
+                id: miniPlayerCard
+                readonly property bool isActive: VideoService.miniPlayerMode && VideoService.galleryMode && VideoService.currentFilePath !== ""
+                readonly property real miniAspect: (videoCanvas.videoOutputItem.sourceRect.width > 0 && videoCanvas.videoOutputItem.sourceRect.height > 0)
+                    ? (videoCanvas.videoOutputItem.sourceRect.width / videoCanvas.videoOutputItem.sourceRect.height)
+                    : (16 / 9)
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.margins: 20
+                width: 420
+                height: Math.round(420 / miniAspect)
+                radius: 16
+                color: "#000000"
+                clip: true
+                layer.enabled: true
+                z: 60
+                border.width: 1
+                border.color: Qt.alpha(Theme.outlineVariant, 0.4)
+
+                transformOrigin: Item.BottomRight
+                opacity: isActive ? 1.0 : 0.0
+                visible: opacity > 0
+                scale: isActive ? 1.0 : 0.2
+                Behavior on opacity { NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
+                Behavior on scale { NumberAnimation { duration: 480; easing.type: Easing.OutCubic } }
+
+                HoverHandler { id: miniHover }
+
+                ShaderEffectSource {
+                    id: miniPlayerVideoOutput
+                    anchors.fill: parent
+                    sourceItem: videoCanvas.videoOutputItem
+                    live: true
+                    visible: false
+                }
+
+                MultiEffect {
+                    anchors.fill: miniPlayerVideoOutput
+                    source: miniPlayerVideoOutput
+                    maskEnabled: true
+                    maskSource: miniMaskRect
+                }
+
+                Rectangle {
+                    id: miniMaskRect
+                    anchors.fill: parent
+                    radius: 16
+                    layer.enabled: true
+                    visible: false
+                }
+
+                Rectangle {
+                    visible: VideoService.activeSubtitleTrack >= 0 && videoCanvas.subtitleText !== ""
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: miniHover.hovered ? 56 : 10
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: Math.min(parent.width - 24, miniSubText.implicitWidth + 16)
+                    height: miniSubText.implicitHeight + 8
+                    radius: SettingsData.subtitleContainerRadius
+                    color: SettingsData.subtitleShowContainer ? Qt.alpha(SettingsData.subtitleContainerColor, SettingsData.subtitleContainerOpacity / 100.0) : "transparent"
+                    Behavior on anchors.bottomMargin { NumberAnimation { duration: 150 } }
+
+                    Text {
+                        id: miniSubText
+                        anchors.centerIn: parent
+                        width: parent.width - 16
+                        text: videoCanvas.subtitleText
+                        color: SettingsData.subtitleTextColor
+                        font.pixelSize: Math.max(11, Math.round(SettingsData.subtitleFontSize * 0.68))
+                        font.family: Theme.fontFamily
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.WordWrap
+                        style: SettingsData.subtitleShowContainer ? Text.Normal : Text.Outline
+                        styleColor: "#000000"
+                    }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    onDoubleClicked: VideoService.expandFromMiniPlayer()
+                }
+
+                RowLayout {
+                    anchors.top: parent.top
+                    anchors.right: parent.right
+                    anchors.margins: 8
+                    spacing: 4
+                    opacity: miniHover.hovered ? 1.0 : 0.0
+                    visible: opacity > 0
+                    Behavior on opacity { NumberAnimation { duration: 150 } }
+
+                    readonly property int btnSize: 30
+                    readonly property real outerR: btnSize / 2
+                    readonly property real innerR: Theme.cornerRadiusS ?? 8
+
+                    Rectangle {
+                        implicitWidth: parent.btnSize; implicitHeight: parent.btnSize
+                        topLeftRadius: parent.outerR; bottomLeftRadius: parent.outerR
+                        topRightRadius: miniExpM.containsMouse ? parent.outerR : parent.innerR
+                        bottomRightRadius: miniExpM.containsMouse ? parent.outerR : parent.innerR
+                        color: miniExpM.containsMouse ? Theme.withAlpha(Theme.primary, 0.28) : Qt.alpha(Theme.surfaceContainerHighest, 0.72)
+                        DIcon { anchors.centerIn: parent; name: "open_in_full"; size: 15; color: miniExpM.containsMouse ? Theme.primary : Theme.surfaceText }
+                        MouseArea { id: miniExpM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: VideoService.expandFromMiniPlayer() }
+                    }
+
+                    Rectangle {
+                        implicitWidth: parent.btnSize; implicitHeight: parent.btnSize
+                        topLeftRadius: miniCloseM.containsMouse ? parent.outerR : parent.innerR
+                        bottomLeftRadius: miniCloseM.containsMouse ? parent.outerR : parent.innerR
+                        topRightRadius: parent.outerR; bottomRightRadius: parent.outerR
+                        color: miniCloseM.containsMouse ? Theme.withAlpha(Theme.error, 0.28) : Qt.alpha(Theme.surfaceContainerHighest, 0.72)
+                        DIcon { anchors.centerIn: parent; name: "close"; size: 15; color: miniCloseM.containsMouse ? Theme.error : Theme.surfaceText }
+                        MouseArea { id: miniCloseM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { VideoService.miniPlayerMode = false; VideoService.returnToGallery(); } }
+                    }
+                }
+
+                // Bottom-center grouped playback controls (matching PiP)
+                RowLayout {
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 10
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    spacing: 4
+                    opacity: miniHover.hovered ? 1.0 : 0.0
+                    visible: opacity > 0
+                    Behavior on opacity { NumberAnimation { duration: 150 } }
+
+                    readonly property int btnSize: 32
+                    readonly property real outerR: btnSize / 2
+                    readonly property real innerR: Theme.cornerRadiusS ?? 8
+
+                    Rectangle {
+                        implicitWidth: parent.btnSize; implicitHeight: parent.btnSize
+                        topLeftRadius: parent.outerR; bottomLeftRadius: parent.outerR
+                        topRightRadius: miniBackM.containsMouse ? parent.outerR : parent.innerR
+                        bottomRightRadius: miniBackM.containsMouse ? parent.outerR : parent.innerR
+                        color: miniBackM.containsMouse ? Theme.withAlpha(Theme.primary, 0.28) : Qt.alpha(Theme.surfaceContainerHighest, 0.72)
+                        DIcon { anchors.centerIn: parent; name: "replay_10"; size: 16; color: miniBackM.containsMouse ? Theme.primary : Theme.surfaceText }
+                        MouseArea { id: miniBackM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: VideoService.seekRelative(-10000) }
+                    }
+
+                    Rectangle {
+                        visible: VideoService.fileList.length > 1
+                        implicitWidth: parent.btnSize; implicitHeight: parent.btnSize
+                        radius: miniPrevM.containsMouse ? parent.outerR : parent.innerR
+                        color: miniPrevM.containsMouse ? Theme.withAlpha(Theme.primary, 0.28) : Qt.alpha(Theme.surfaceContainerHighest, 0.72)
+                        DIcon { anchors.centerIn: parent; name: "skip_previous"; size: 16; color: miniPrevM.containsMouse ? Theme.primary : Theme.surfaceText }
+                        MouseArea { id: miniPrevM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: VideoService.prevVideo() }
+                    }
+
+                    Rectangle {
+                        implicitWidth: parent.btnSize + 6; implicitHeight: parent.btnSize
+                        radius: miniPlayM.containsMouse ? parent.outerR : parent.innerR
+                        color: Qt.alpha(Theme.primary, 0.85)
+                        DIcon { anchors.centerIn: parent; name: VideoService.isPlaying ? "pause" : "play_arrow"; size: 18; color: Theme.primaryText }
+                        MouseArea { id: miniPlayM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: VideoService.isPlaying = !VideoService.isPlaying }
+                    }
+
+                    Rectangle {
+                        visible: VideoService.fileList.length > 1
+                        implicitWidth: parent.btnSize; implicitHeight: parent.btnSize
+                        radius: miniNextM.containsMouse ? parent.outerR : parent.innerR
+                        color: miniNextM.containsMouse ? Theme.withAlpha(Theme.primary, 0.28) : Qt.alpha(Theme.surfaceContainerHighest, 0.72)
+                        DIcon { anchors.centerIn: parent; name: "skip_next"; size: 16; color: miniNextM.containsMouse ? Theme.primary : Theme.surfaceText }
+                        MouseArea { id: miniNextM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: VideoService.nextVideo() }
+                    }
+
+                    Rectangle {
+                        implicitWidth: parent.btnSize; implicitHeight: parent.btnSize
+                        topLeftRadius: miniFwdM.containsMouse ? parent.outerR : parent.innerR
+                        bottomLeftRadius: miniFwdM.containsMouse ? parent.outerR : parent.innerR
+                        topRightRadius: parent.outerR; bottomRightRadius: parent.outerR
+                        color: miniFwdM.containsMouse ? Theme.withAlpha(Theme.primary, 0.28) : Qt.alpha(Theme.surfaceContainerHighest, 0.72)
+                        DIcon { anchors.centerIn: parent; name: "forward_10"; size: 16; color: miniFwdM.containsMouse ? Theme.primary : Theme.surfaceText }
+                        MouseArea { id: miniFwdM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: VideoService.seekRelative(10000) }
+                    }
+                }
             }
 
             // Dismiss inspector when clicking outside it
@@ -348,18 +536,13 @@ FloatingWindow {
                 readonly property bool shouldShow: !VideoService.galleryMode && VideoService.currentFilePath !== "" && !VideoService.inspectorOpen && !VideoService.playlistDrawerOpen && VideoService.fileList.length > 1 && (VideoService.uiLocked || window.showOverlays)
                 opacity: shouldShow ? (VideoService.uiLocked ? (pillHover.hovered ? 1.0 : 0.10) : 1.0) : 0.0
                 visible: opacity > 0.01
-                z: 40
+                z: 90
 
                 Behavior on anchors.topMargin {
-                    DAnim {
-                        duration: Style.shortDuration
-                        easing.bezierCurve: Style.expressiveCurves.standard
+                    NumberAnimation {
+                        duration: 200
+                        easing.type: Easing.OutCubic
                     }
-                }
-
-                transform: Translate {
-                    y: bottomBar.opacity > 0.01 ? 0 : (bottomBar.height + 32)
-                    Behavior on y { DAnim { duration: 480; easing.bezierCurve: Style.expressiveCurves.standard } }
                 }
 
                 HoverHandler {
@@ -701,7 +884,7 @@ FloatingWindow {
             Repeater {
                 model: [
                     { label: "Use as Video Thumbnail", icon: "image", action: "video_thumb" },
-                    { label: "Set As Playlist Thumbnail", icon: "playlist_play", action: "playlist_thumb" },
+                    { label: "Set As Cover For Playlist", icon: "playlist_play", action: "playlist_thumb" },
                     { label: "Export Frame", icon: "download", action: "export_frame" }
                 ]
                 delegate: Rectangle {
@@ -774,7 +957,7 @@ FloatingWindow {
             RowLayout {
                 Layout.fillWidth: true; spacing: 10
                 DIcon { name: "playlist_play"; size: 22; color: Theme.primary }
-                StyledText { Layout.fillWidth: true; text: "Set As Playlist Thumbnail"; font.pixelSize: Theme.fontSizeLarge; font.weight: Font.DemiBold; color: Theme.surfaceText }
+                StyledText { Layout.fillWidth: true; text: "Set As Cover For Playlist"; font.pixelSize: Theme.fontSizeLarge; font.weight: Font.DemiBold; color: Theme.surfaceText }
             }
             ListView {
                 Layout.fillWidth: true
@@ -846,6 +1029,111 @@ FloatingWindow {
                     }
                 }
             }
+        }
+    }
+
+    Popup {
+        id: sessionRestorePopup
+        parent: Overlay.overlay
+        anchors.centerIn: Overlay.overlay
+        width: 360
+        modal: true
+        focus: true
+        padding: 20
+        background: Rectangle {
+            color: Theme.surfaceContainer
+            radius: Theme.cornerRadiusL ?? 16
+            border.width: 1
+            border.color: Theme.outlineVariant
+        }
+        contentItem: ColumnLayout {
+            spacing: 14
+            RowLayout {
+                spacing: 10
+                DIcon { name: "history"; size: 22; color: Theme.primary }
+                StyledText {
+                    Layout.fillWidth: true
+                    text: "Restore Last Session?"
+                    font.pixelSize: Theme.fontSizeLarge
+                    font.weight: Font.DemiBold
+                    color: Theme.surfaceText
+                }
+            }
+            StyledText {
+                Layout.fillWidth: true
+                text: "Resume your last played video, queue, or playlist?"
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.surfaceVariantText
+                wrapMode: Text.WordWrap
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 4
+                readonly property real outerR: 18
+                readonly property real innerR: Theme.cornerRadiusS ?? 8
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: 38
+                    topLeftRadius: parent.outerR; bottomLeftRadius: parent.outerR
+                    topRightRadius: dismissSessM.containsMouse ? parent.outerR : parent.innerR
+                    bottomRightRadius: dismissSessM.containsMouse ? parent.outerR : parent.innerR
+                    Behavior on topRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on bottomRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    color: dismissSessM.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh
+                    border.width: 1
+                    border.color: dismissSessM.containsMouse ? Theme.outline : Theme.outlineVariant
+                    RowLayout {
+                        anchors.centerIn: parent
+                        spacing: 6
+                        DIcon { name: "close"; size: 16; color: Theme.surfaceText }
+                        StyledText { text: "Dismiss"; font.pixelSize: Theme.fontSizeSmall; font.weight: Font.Medium; color: Theme.surfaceText }
+                    }
+                    MouseArea { id: dismissSessM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: sessionRestorePopup.close() }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: 38
+                    topLeftRadius: resumeSessM.containsMouse ? parent.outerR : parent.innerR
+                    bottomLeftRadius: resumeSessM.containsMouse ? parent.outerR : parent.innerR
+                    topRightRadius: parent.outerR; bottomRightRadius: parent.outerR
+                    Behavior on topLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on bottomLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    color: resumeSessM.containsMouse ? Qt.lighter(Theme.primary, 1.1) : Theme.primary
+                    RowLayout {
+                        anchors.centerIn: parent
+                        spacing: 6
+                        DIcon { name: "play_arrow"; size: 16; color: Theme.onPrimary }
+                        StyledText { text: "Resume"; font.pixelSize: Theme.fontSizeSmall; font.weight: Font.Medium; color: Theme.onPrimary }
+                    }
+                    MouseArea {
+                        id: resumeSessM
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            sessionRestorePopup.close();
+                            VideoService.restoreLastSession("paused_mini");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    FileBrowserModal {
+        id: openCoverImageModal
+        property string targetPlaylist: ""
+        browserTitle: "Select Cover Image"
+        browserIcon: "image"
+        parentModal: window
+        fileExtensions: ["*.png", "*.jpg", "*.jpeg", "*.webp", "*.avif"]
+        onFileSelected: path => {
+            if (path && targetPlaylist) {
+                VideoService.setCustomPlaylistThumbnail(targetPlaylist, path);
+            }
+            close();
         }
     }
 
@@ -938,6 +1226,13 @@ FloatingWindow {
         function onOpenSubtitleDialogRequested() {
             openSubtitleModal.revealPath = VideoService.currentFilePath || "";
             openSubtitleModal.open();
+        }
+        function onOpenCoverImageDialogRequested(playlistName) {
+            openCoverImageModal.targetPlaylist = playlistName || "";
+            openCoverImageModal.open();
+        }
+        function onSessionRestorePromptRequested() {
+            sessionRestorePopup.open();
         }
         function onOpenAddFolderDialogRequested() {
             addFolderModal.open();

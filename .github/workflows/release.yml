@@ -1,15 +1,24 @@
-name: Release Packages
+name: Release App Package
 
 on:
   push:
     tags:
-      - 'v*'
+      - 'dankvideo'
+      - 'dankview'
+      - 'dankclock'
+      - 'dankcalc'
+      - 'duxgamehub'
+      - 'duzzle'
   workflow_dispatch:
     inputs:
+      app:
+        description: 'App to release (dankvideo, dankview, dankclock, dankcalc, duxgamehub, duzzle)'
+        required: true
+        default: 'dankvideo'
       version:
-        description: 'Release version (without leading v)'
+        description: 'Release version (optional, auto-detected from SettingsContent.qml if empty)'
         required: false
-        default: '0.6.0'
+        default: ''
 
 permissions:
   contents: write
@@ -24,77 +33,70 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.27'
-          cache-dependency-path: '*/core/go.sum'
+          go-version: '1.26'
 
       - name: Install nfpm
         run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
 
-      - name: Determine version
-        id: ver
+      - name: Determine app and version
+        id: meta
         run: |
-          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
-            VERSION="${GITHUB_REF_NAME#v}"
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            APP="${GITHUB_REF_NAME}"
+            VERSION=""
           else
+            APP="${{ github.event.inputs.app }}"
             VERSION="${{ github.event.inputs.version }}"
           fi
+
+          if [ -z "$VERSION" ] && [ -f "$APP/quickshell/Widgets/SettingsContent.qml" ]; then
+            VERSION=$(grep -oP 'v\K[0-9]+\.[0-9]+\.[0-9]+' "$APP/quickshell/Widgets/SettingsContent.qml" | head -n 1 || true)
+          fi
+          VERSION="${VERSION:-0.6.0}"
+
+          echo "app=$APP" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Build and package apps (.deb, .rpm, .tar.gz)
+      - name: Build and package ${{ steps.meta.outputs.app }} (${{ steps.meta.outputs.version }})
         run: |
           mkdir -p dist
-          VERSION="${{ steps.ver.outputs.version }}"
-          APPS="dankvideo dankview dankclock dankcalc duxgamehub duzzle"
+          APP="${{ steps.meta.outputs.app }}"
+          VERSION="${{ steps.meta.outputs.version }}"
 
-          for app in $APPS; do
-            echo "=== Building $app ($VERSION) ==="
-            make -C "$app" build QTRUNTIME=0
-            STAGE="$(pwd)/stage-$app"
-            rm -rf "$STAGE"
-            make -C "$app" install PREFIX=/usr DESTDIR="$STAGE"
+          make -C "$APP" build
+          STAGE="$(pwd)/stage-$APP"
+          rm -rf "$STAGE"
+          make -C "$APP" install PREFIX=/usr DESTDIR="$STAGE"
 
-            DEB_DEPS='"libdux-qt-runtime0 | libdux-qt-runtime0-git"'
-            RPM_DEPS='"libdux-qt-runtime.so.0()(64bit)"'
-            # The runtime package doesn't pull in Qt Multimedia's QML module.
-            if grep -rqs --include='*.qml' '^import QtMultimedia' "$app/quickshell"; then
-              DEB_DEPS="$DEB_DEPS, \"qml6-module-qtmultimedia\""
-              RPM_DEPS="$RPM_DEPS, \"qt6-qtmultimedia\""
-            fi
+          # Source tarball
+          tar -czf "dist/${APP}-${VERSION}-src.tar.gz" --exclude="$APP/core/bin" "$APP"
 
-            # Source tarball
-            tar -czf "dist/${app}-${VERSION}-src.tar.gz" --exclude="$app/core/bin" "$app"
-
-            # nfpm config for .deb and .rpm
-            cat > "nfpm-${app}.yaml" <<EOF
-          name: "${app}"
+          # nfpm config for .deb and .rpm
+          cat > "nfpm-${APP}.yaml" <<EOF
+          name: "${APP}"
           arch: "amd64"
           platform: "linux"
           version: "${VERSION}"
           section: "utils"
           priority: "optional"
           maintainer: "Dux Labs <duxlabs@users.noreply.github.com>"
-          description: "Dux Shell ${app} application"
+          description: "Dux Shell ${APP} application"
           homepage: "https://github.com/${{ github.repository }}"
           license: "MIT"
-          overrides:
-            deb:
-              depends: [${DEB_DEPS}]
-            rpm:
-              depends: [${RPM_DEPS}]
           contents:
             - src: "${STAGE}/usr"
               dst: "/usr"
               type: tree
           EOF
 
-            "$(go env GOPATH)/bin/nfpm" package -f "nfpm-${app}.yaml" -p deb -t "dist/${app}_${VERSION}_amd64.deb"
-            "$(go env GOPATH)/bin/nfpm" package -f "nfpm-${app}.yaml" -p rpm -t "dist/${app}-${VERSION}-1.x86_64.rpm"
-          done
+          "$(go env GOPATH)/bin/nfpm" package -f "nfpm-${APP}.yaml" -p deb -t "dist/${APP}_${VERSION}_amd64.deb"
+          "$(go env GOPATH)/bin/nfpm" package -f "nfpm-${APP}.yaml" -p rpm -t "dist/${APP}-${VERSION}-1.x86_64.rpm"
 
-      - name: Create GitHub Release
+      - name: Create or Update GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ steps.ver.outputs.version }}
-          name: Release v${{ steps.ver.outputs.version }}
+          tag_name: ${{ steps.meta.outputs.app }}
+          name: ${{ steps.meta.outputs.app }} v${{ steps.meta.outputs.version }}
           files: dist/*
           generate_release_notes: true
+          make_latest: true

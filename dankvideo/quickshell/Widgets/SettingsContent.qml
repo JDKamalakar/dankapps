@@ -24,6 +24,10 @@ Item {
                 return libraryPage;
             case 3:
                 return aboutPage;
+            case 4:
+                return shortcutsPage;
+            case 5:
+                return codecsPage;
             default:
                 return appearancePage;
             }
@@ -88,6 +92,32 @@ Item {
                     description: "Allow syncing volume above 100% with system sound"
                     checked: SettingsData.allowExtendedVolume
                     onToggled: val => SettingsData.allowExtendedVolume = val
+                }
+            }
+
+            SettingsCard {
+                title: "Session Restoration"
+                iconName: "history"
+
+                SettingsRow {
+                    iconName: "restore"
+                    title: "On app relaunch"
+                    subtitle: "How to restore your last played video, queue, or playlist"
+                    trailing: DDropdown {
+                        id: sessionRestoreDD
+                        implicitWidth: 200
+                        readonly property var modeKeys: ["paused_mini", "previous", "playing_fullscreen", "ask", "never"]
+                        readonly property var modeLabels: ["Restore in Miniplayer", "Previous State", "Playing in Fullscreen", "Always Ask", "Never Restore"]
+                        options: modeLabels
+                        currentValue: {
+                            const idx = modeKeys.indexOf(SettingsData.sessionRestoreMode);
+                            return idx >= 0 ? modeLabels[idx] : modeLabels[0];
+                        }
+                        onValueChanged: val => {
+                            const idx = modeLabels.indexOf(val);
+                            if (idx >= 0) SettingsData.sessionRestoreMode = modeKeys[idx];
+                        }
+                    }
                 }
             }
 
@@ -267,6 +297,32 @@ Item {
             }
 
             SettingsCard {
+                title: "Session Restoration"
+                iconName: "history"
+
+                SettingsRow {
+                    iconName: "restore"
+                    title: "On app relaunch"
+                    subtitle: "How to restore your last played video, queue, or playlist"
+                    trailing: DDropdown {
+                        id: sessionRestoreDD
+                        implicitWidth: 200
+                        readonly property var modeKeys: ["paused_mini", "previous", "playing_fullscreen", "ask", "never"]
+                        readonly property var modeLabels: ["Restore in Miniplayer", "Previous State", "Playing in Fullscreen", "Always Ask", "Never Restore"]
+                        options: modeLabels
+                        currentValue: {
+                            const idx = modeKeys.indexOf(SettingsData.sessionRestoreMode);
+                            return idx >= 0 ? modeLabels[idx] : modeLabels[0];
+                        }
+                        onValueChanged: val => {
+                            const idx = modeLabels.indexOf(val);
+                            if (idx >= 0) SettingsData.sessionRestoreMode = modeKeys[idx];
+                        }
+                    }
+                }
+            }
+
+            SettingsCard {
                 title: "Subtitles"
                 iconName: "subtitles"
 
@@ -397,6 +453,141 @@ Item {
     }
 
     Component {
+        id: shortcutsPage
+
+        SettingsPage {
+            SettingsCard {
+                title: "Playback Shortcuts"
+                iconName: "keyboard"
+
+                Repeater {
+                    model: [
+                        { key: "Space / K", desc: "Play / Pause" },
+                        { key: "Left / Right", desc: "Seek Back / Forward 10s" },
+                        { key: "Up / Down", desc: "Volume Up / Down 5%" },
+                        { key: "M", desc: "Mute / Unmute" },
+                        { key: "F / F11", desc: "Toggle Fullscreen" },
+                        { key: "Ctrl+P", desc: "Picture-in-Picture" },
+                        { key: "P", desc: "Toggle Playlist / Queue" },
+                        { key: "C", desc: "Cycle Subtitles" },
+                        { key: "X", desc: "Cycle Audio Track" },
+                        { key: "Z", desc: "Toggle Loop" },
+                        { key: "L", desc: "Lock / Unlock Controls" },
+                        { key: "I", desc: "Media Info" },
+                        { key: "Backspace", desc: "Minimize to Mini Player" }
+                    ]
+
+                    delegate: SettingsRow {
+                        required property var modelData
+                        iconName: "keyboard_command_key"
+                        title: modelData.desc
+                        trailing: Rectangle {
+                            implicitWidth: keyText.implicitWidth + 16
+                            implicitHeight: 26
+                            radius: 8
+                            color: Theme.surfaceContainerHigh
+                            border.width: 1
+                            border.color: Theme.outlineVariant
+                            StyledText {
+                                id: keyText
+                                anchors.centerIn: parent
+                                text: modelData.key
+                                font.pixelSize: 12
+                                font.weight: Font.Medium
+                                color: Theme.primary
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Component {
+        id: codecsPage
+
+        SettingsPage {
+            SettingsCard {
+                title: "Supported & Installed"
+                iconName: "check_circle"
+
+                Repeater {
+                    model: [
+                        { name: "H.264 (AVC)", detail: "MP4, MKV, MOV" },
+                        { name: "H.265 (HEVC)", detail: "MP4, MKV" },
+                        { name: "VP9 / AV1", detail: "WebM, MKV, MP4" },
+                        { name: "AAC / Opus / MP3 / FLAC / Vorbis", detail: "Audio streams" }
+                    ]
+                    delegate: SettingsRow {
+                        required property var modelData
+                        iconName: "movie"
+                        title: modelData.name
+                        subtitle: modelData.detail
+                        trailing: Rectangle {
+                            implicitWidth: instTxt.implicitWidth + 14
+                            implicitHeight: 24
+                            radius: 12
+                            color: Theme.withAlpha(Theme.primary, 0.18)
+                            StyledText { id: instTxt; anchors.centerIn: parent; text: "Installed"; font.pixelSize: 11; font.weight: Font.Medium; color: Theme.primary }
+                        }
+                    }
+                }
+            }
+
+            SettingsCard {
+                title: "Not Installed (Optional Plugins)"
+                iconName: "download"
+
+                Repeater {
+                    model: [
+                        { name: "Dolby AC-3 / E-AC-3", detail: "Requires gstreamer-libav / ffmpeg" },
+                        { name: "DTS Audio", detail: "Requires gstreamer-plugins-bad" },
+                        { name: "MPEG-2", detail: "Requires gstreamer-plugins-ugly" }
+                    ]
+                    delegate: SettingsRow {
+                        required property var modelData
+                        iconName: "extension"
+                        title: modelData.name
+                        subtitle: modelData.detail
+                        trailing: Rectangle {
+                            implicitWidth: notInstTxt.implicitWidth + 14
+                            implicitHeight: 24
+                            radius: 12
+                            color: Theme.surfaceContainerHigh
+                            StyledText { id: notInstTxt; anchors.centerIn: parent; text: "Not Installed"; font.pixelSize: 11; font.weight: Font.Medium; color: Theme.surfaceVariantText }
+                        }
+                    }
+                }
+            }
+
+            SettingsCard {
+                title: "Unsupported (QtMultimedia)"
+                iconName: "block"
+
+                Repeater {
+                    model: [
+                        { name: "Dolby Vision (Profile 5/7/8)", detail: "Requires libmpv / hardware DV pipeline" },
+                        { name: "Blu-ray PGS / VobSub", detail: "Bitmap subtitles not supported by QtMultimedia" }
+                    ]
+                    delegate: SettingsRow {
+                        required property var modelData
+                        iconName: "error_outline"
+                        title: modelData.name
+                        subtitle: modelData.detail
+                        trailing: Rectangle {
+                            implicitWidth: unsupTxt.implicitWidth + 14
+                            implicitHeight: 24
+                            radius: 12
+                            color: Theme.withAlpha(Theme.error, 0.16)
+                            StyledText { id: unsupTxt; anchors.centerIn: parent; text: "Unsupported"; font.pixelSize: 11; font.weight: Font.Medium; color: Theme.error }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Component {
         id: aboutPage
 
         SettingsPage {
@@ -404,7 +595,7 @@ Item {
 
             DHeroCard {
                 brand: "DUX Video Player"
-                caption: "v0.6.0 • Part of the Dux Shell ecosystem."
+                caption: "v0.7.0 • Part of the Dux Shell ecosystem."
 
                 DButton {
                     anchors.horizontalCenter: parent.horizontalCenter

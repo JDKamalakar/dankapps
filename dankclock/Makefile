@@ -1,6 +1,6 @@
 BINARY_NAME=dclock
 SHELL_NAME=dankclock
-ICON_NAME=com.danklinux.dankclock
+ICON_NAME=dev.duxlabs.duxclock
 CORE_DIR=core
 BUILD_DIR=$(CORE_DIR)/bin
 PREFIX ?= /usr/local

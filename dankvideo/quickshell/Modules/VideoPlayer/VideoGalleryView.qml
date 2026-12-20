@@ -1,6 +1,10 @@
 import QtQuick
+import QtQuick.Dialogs
+import QtQuick
 import QtQuick.Controls
+import QtQuick
 import QtQuick.Layouts
+import QtQuick
 import QtQuick.Effects
 import Quickshell.Widgets
 import qs.Common
@@ -684,13 +688,21 @@ Item {
                                 Behavior on anchors.margins { DAnim { duration: Theme.shortDuration; easing.bezierCurve: Theme.expressiveCurves.standard } }
 
                                 Image {
+                                    id: plCardCoverImg
                                     anchors.fill: parent
                                     readonly property string customPlThumb: (SettingsData.customPlaylistThumbnails && SettingsData.customPlaylistThumbnails[plDelegate.modelData.name]) ? SettingsData.customPlaylistThumbnails[plDelegate.modelData.name] : ""
                                     readonly property string resolvedThumb: customPlThumb || ((plDelegate.plVideos.length > 0 && plDelegate.plVideos[0].thumbnail) ? plDelegate.plVideos[0].thumbnail : "")
-                                    visible: resolvedThumb !== ""
-                                    source: resolvedThumb ? ("file://" + resolvedThumb) : ""
+                                    visible: opacity > 0
+                                    opacity: (resolvedThumb !== "" && status === Image.Ready) ? 1.0 : 0.0
+                                    Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
+                                    source: resolvedThumb ? ((resolvedThumb.startsWith("http://") || resolvedThumb.startsWith("https://") || resolvedThumb.startsWith("file://")) ? resolvedThumb : ("file://" + resolvedThumb)) : ""
                                     fillMode: Image.PreserveAspectCrop
                                     asynchronous: true
+                                }
+
+                                DLoadingIndicator {
+                                    anchors.centerIn: parent
+                                    visible: plCardCoverImg.resolvedThumb !== "" && plCardCoverImg.status === Image.Loading
                                 }
 
                                 DIcon {
@@ -2179,9 +2191,9 @@ Item {
         z: 100
 
         function open() {
-            playlistNameInput.text = "";
+            unifiedPlaylistNameInput.text = "";
             visible = true;
-            playlistNameInput.forceActiveFocus();
+            unifiedPlaylistNameInput.forceActiveFocus();
         }
 
         function close() {
@@ -2225,11 +2237,11 @@ Item {
                     height: 40
                     radius: 20
                     color: Theme.surfaceContainerHighest
-                    border.color: playlistNameInput.activeFocus ? Theme.primary : Theme.withAlpha(Theme.outlineVariant, 0.3)
+                    border.color: unifiedPlaylistNameInput.activeFocus ? Theme.primary : Theme.withAlpha(Theme.outlineVariant, 0.3)
                     border.width: 1
 
                     TextInput {
-                        id: playlistNameInput
+                        id: unifiedPlaylistNameInput
                         anchors.fill: parent
                         anchors.leftMargin: 12
                         anchors.rightMargin: 12
@@ -2244,7 +2256,7 @@ Item {
                             color: Theme.withAlpha(Theme.surfaceVariantText, 0.6)
                             font.pixelSize: Theme.fontSizeMedium
                             verticalAlignment: Text.AlignVCenter
-                            visible: !playlistNameInput.text && !playlistNameInput.activeFocus
+                            visible: !unifiedPlaylistNameInput.text && !unifiedPlaylistNameInput.activeFocus
                         }
                     }
                 }
@@ -2267,7 +2279,7 @@ Item {
                         backgroundColor: Theme.primary
                         textColor: Theme.onPrimary
                         onClicked: {
-                            const name = playlistNameInput.text.trim();
+                            const name = unifiedPlaylistNameInput.text.trim();
                             if (name) {
                                 VideoService.createCustomPlaylist(name);
                                 newPlaylistDialog.close();
@@ -2687,6 +2699,7 @@ Item {
             Repeater {
                 model: [
                     { label: "Play", icon: "play_arrow", action: "play", danger: false },
+                    { label: "Add to queue", icon: "queue_music", action: "add_to_queue", danger: false },
                     { label: VideoService.isSelected(galleryContextMenu.targetPath) ? "Deselect" : "Select", icon: "check_circle", action: "select", danger: false },
                     { label: "Add to playlist", icon: "playlist_add", action: "add_to_playlist", danger: false },
                     { label: "Copy path", icon: "content_copy", action: "copy", danger: false }
@@ -2695,7 +2708,7 @@ Item {
                     required property var modelData
                     required property int index
                     readonly property bool isFirst: index === 0
-                    readonly property bool isLast: index === 3
+                    readonly property bool isLast: index === 4
                     Layout.fillWidth: true
                     implicitHeight: 38
                     topLeftRadius: itemMouse.containsMouse ? parent.outerR : (isFirst ? parent.outerR : parent.innerR)
@@ -2745,6 +2758,7 @@ Item {
                             const act = modelData.action;
                             galleryContextMenu.close();
                             if (act === "play") VideoService.playVideoList([fp], 0);
+                            else if (act === "add_to_queue") VideoService.addToQueue(fp);
                             else if (act === "select") VideoService.toggleSelect(fp);
                             else if (act === "add_to_playlist") addToPlaylistPopup.openFor([fp]);
                             else if (act === "copy") VideoService.copyText(fp);
@@ -3366,13 +3380,14 @@ Item {
                     { label: root.quickAccessPlaylists.indexOf(playlistContextMenu.targetPlaylist) !== -1 ? "Unpin from Quick Access" : "Pin to Quick Access", icon: "keep", action: "pin", danger: false },
                     { label: "Rename playlist", icon: "edit", action: "rename", danger: false },
                     { label: "Move to playlist", icon: "drive_file_move", action: "move", danger: false },
+                    { label: "Set Custom Cover", icon: "image", action: "custom_cover", danger: false },
                     { label: "Delete playlist", icon: "delete", action: "delete", danger: true }
                 ]
                 delegate: Rectangle {
                     required property var modelData
                     required property int index
                     readonly property bool isFirst: index === 0
-                    readonly property bool isLast: index === 4
+                    readonly property bool isLast: index === 5
                     Layout.fillWidth: true
                     implicitHeight: 38
                     topLeftRadius: plMenuMouse.containsMouse ? parent.outerR : (isFirst ? parent.outerR : parent.innerR)
@@ -3413,8 +3428,9 @@ Item {
                             playlistContextMenu.close();
                             if (act === "select") VideoService.toggleSelectPlaylist(pl);
                             else if (act === "pin") root.toggleQuickAccessPlaylist(pl);
-                            else if (act === "rename") renamePlaylistPopup.openFor(pl);
+                            else if (act === "rename") customCoverPopup.openFor(pl, true);
                             else if (act === "move") movePlaylistPopup.openFor(pl);
+                            else if (act === "custom_cover") customCoverPopup.openFor(pl, false);
                             else if (act === "delete") deletePlaylistConfirmPopup.openFor(pl);
                         }
                     }
@@ -3759,4 +3775,519 @@ Item {
     }
 }
 }
+
+    Popup {
+        id: customCoverPopup
+        property string targetPlaylist: ""
+        property string originalPlaylistName: ""
+        property bool showUrlInput: false
+        readonly property var playlistVideos: (VideoService.customPlaylists && VideoService.customPlaylists[targetPlaylist]) ? VideoService.customPlaylists[targetPlaylist] : []
+        readonly property string currentCover: {
+            const c = (targetPlaylist && SettingsData.customPlaylistThumbnails && SettingsData.customPlaylistThumbnails[targetPlaylist]) ? SettingsData.customPlaylistThumbnails[targetPlaylist] : "";
+            const raw = c || (targetPlaylist ? addToPlaylistPopup.playlistThumb(targetPlaylist) : "");
+            if (!raw) return "";
+            return (raw.startsWith("http://") || raw.startsWith("https://") || raw.startsWith("file://")) ? raw : ("file://" + raw);
+        }
+        readonly property bool isNameDirty: customCoverNameInput.text.trim() !== "" && customCoverNameInput.text.trim() !== targetPlaylist
+
+        function openFor(plName, focusRename) {
+            targetPlaylist = plName || "";
+            originalPlaylistName = VideoService.getOriginalPlaylistName(targetPlaylist);
+            showUrlInput = false;
+            coverUrlInput.text = "";
+            customCoverNameInput.text = focusRename ? "" : targetPlaylist;
+            open();
+            if (focusRename) {
+                Qt.callLater(() => customCoverNameInput.forceActiveFocus());
+            }
+        }
+
+        parent: Overlay.overlay
+        anchors.centerIn: Overlay.overlay
+        width: 400
+        modal: true
+        focus: true
+        padding: 0
+        background: Rectangle {
+            color: Theme.surfaceContainer
+            radius: Theme.cornerRadiusL ?? 16
+            border.width: 1
+            border.color: Theme.outlineVariant
+        }
+
+        contentItem: ColumnLayout {
+            spacing: 12
+
+            // Header: Edit Playlist + Reset button
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.topMargin: 18
+                Layout.leftMargin: 20
+                Layout.rightMargin: 20
+                spacing: 10
+
+                DIcon { name: "edit"; size: 20; color: Theme.primary }
+                StyledText {
+                    Layout.fillWidth: true
+                    text: "Edit Playlist"
+                    font.pixelSize: Theme.fontSizeLarge
+                    font.weight: Font.DemiBold
+                    color: Theme.surfaceText
+                }
+
+                Rectangle {
+                    implicitWidth: resetPlRow.implicitWidth + 18
+                    implicitHeight: 28
+                    radius: 14
+                    color: resetPlM.containsMouse ? Theme.withAlpha(Theme.primary, 0.22) : Theme.surfaceContainerHigh
+                    border.width: 1
+                    border.color: resetPlM.containsMouse ? Theme.primary : Theme.outlineVariant
+
+                    RowLayout {
+                        id: resetPlRow
+                        anchors.centerIn: parent
+                        spacing: 4
+                        DIcon { name: "restart_alt"; size: 14; color: resetPlM.containsMouse ? Theme.primary : Theme.surfaceVariantText }
+                        StyledText { text: "Reset"; font.pixelSize: 12; font.weight: Font.Medium; color: resetPlM.containsMouse ? Theme.primary : Theme.surfaceText }
+                    }
+
+                    MouseArea {
+                        id: resetPlM
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (customCoverPopup.targetPlaylist) {
+                                VideoService.setCustomPlaylistThumbnail(customCoverPopup.targetPlaylist, "");
+                                if (customCoverPopup.originalPlaylistName && customCoverPopup.targetPlaylist !== customCoverPopup.originalPlaylistName) {
+                                    VideoService.renameCustomPlaylist(customCoverPopup.targetPlaylist, customCoverPopup.originalPlaylistName);
+                                    customCoverPopup.targetPlaylist = customCoverPopup.originalPlaylistName;
+                                }
+                                customCoverNameInput.text = customCoverPopup.targetPlaylist;
+                                coverUrlInput.text = "";
+                                customCoverPopup.showUrlInput = false;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // YouTube-style stacked playlist card
+            Item {
+                Layout.fillWidth: true
+                Layout.leftMargin: 20
+                Layout.rightMargin: 20
+                implicitHeight: Math.round((400 - 40) * 9 / 16) + 10
+
+                // Stacked top layers
+                Rectangle {
+                    anchors.top: parent.top
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: parent.width - 28
+                    height: 16
+                    radius: 8
+                    color: Qt.alpha(Theme.surfaceContainerHighest, 0.55)
+                }
+                Rectangle {
+                    anchors.top: parent.top
+                    anchors.topMargin: 5
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: parent.width - 14
+                    height: 16
+                    radius: 10
+                    color: Qt.alpha(Theme.surfaceContainerHighest, 0.8)
+                }
+
+                // Main 16:9 cover thumbnail
+                Rectangle {
+                    id: coverPreviewBox
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    height: parent.height - 10
+                    radius: 12
+                    color: Theme.surfaceContainerHigh
+                    clip: true
+
+                    Image {
+                        id: coverPreviewImg
+                        anchors.fill: parent
+                        source: customCoverPopup.currentCover
+                        fillMode: Image.PreserveAspectFit
+                        asynchronous: true
+                        visible: false
+                    }
+
+                    MultiEffect {
+                        anchors.fill: coverPreviewImg
+                        source: coverPreviewImg
+                        maskEnabled: true
+                        maskSource: coverPreviewMask
+                        opacity: (customCoverPopup.currentCover !== "" && coverPreviewImg.status === Image.Ready) ? 1.0 : 0.0
+                        Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
+                    }
+
+                    DLoadingIndicator {
+                        anchors.centerIn: parent
+                        visible: customCoverPopup.currentCover !== "" && coverPreviewImg.status === Image.Loading
+                    }
+
+                    Rectangle {
+                        id: coverPreviewMask
+                        anchors.fill: parent
+                        radius: 12
+                        layer.enabled: true
+                        visible: false
+                    }
+
+                    DIcon {
+                        anchors.centerIn: parent
+                        name: "playlist_play"
+                        size: 48
+                        color: Theme.surfaceVariantText
+                        visible: customCoverPopup.currentCover === ""
+                    }
+
+                    // Bottom-right video count badge (themed pill)
+                    Rectangle {
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        anchors.margins: 8
+                        height: 26
+                        width: countRow.implicitWidth + 16
+                        radius: 13
+                        color: Qt.alpha(Theme.surfaceContainerHighest, 0.82)
+                        border.width: 1
+                        border.color: Qt.alpha(Theme.outlineVariant, 0.4)
+
+                        RowLayout {
+                            id: countRow
+                            anchors.centerIn: parent
+                            spacing: 4
+                            DIcon { name: "playlist_play"; size: 14; color: Theme.surfaceText }
+                            StyledText {
+                                text: customCoverPopup.playlistVideos.length + " videos"
+                                font.pixelSize: 11
+                                font.weight: Font.Medium
+                                color: Theme.surfaceText
+                            }
+                        }
+                    }
+
+                    // Custom grouped 2-button overlay on thumbnail (top-right)
+                    RowLayout {
+                        anchors.top: parent.top
+                        anchors.right: parent.right
+                        anchors.margins: 8
+                        spacing: 4
+
+                        readonly property int btnH: 32
+                        readonly property real outerR: btnH / 2
+                        readonly property real innerR: Theme.cornerRadiusS ?? 8
+
+                        Rectangle {
+                            implicitWidth: linkBtnRow.implicitWidth + 20
+                            implicitHeight: parent.btnH
+                            topLeftRadius: parent.outerR; bottomLeftRadius: parent.outerR
+                            topRightRadius: linkBtnM.containsMouse ? parent.outerR : parent.innerR
+                            bottomRightRadius: linkBtnM.containsMouse ? parent.outerR : parent.innerR
+                            Behavior on topRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                            Behavior on bottomRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                            color: linkBtnM.containsMouse ? Theme.withAlpha(Theme.primary, 0.35) : Qt.alpha(Theme.surfaceContainerHighest, 0.82)
+                            border.width: 1
+                            border.color: linkBtnM.containsMouse ? Theme.primary : Qt.alpha(Theme.outlineVariant, 0.4)
+                            RowLayout {
+                                id: linkBtnRow
+                                anchors.centerIn: parent
+                                spacing: 5
+                                DIcon { name: "link"; size: 15; color: linkBtnM.containsMouse ? Theme.primary : Theme.surfaceText }
+                                StyledText { text: "Image Link"; font.pixelSize: 12; font.weight: Font.Medium; color: Theme.surfaceText }
+                            }
+                            MouseArea {
+                                id: linkBtnM
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    customCoverPopup.showUrlInput = true;
+                                    coverUrlInput.forceActiveFocus();
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            implicitWidth: localBtnRow.implicitWidth + 20
+                            implicitHeight: parent.btnH
+                            topLeftRadius: localBtnM.containsMouse ? parent.outerR : parent.innerR
+                            bottomLeftRadius: localBtnM.containsMouse ? parent.outerR : parent.innerR
+                            topRightRadius: parent.outerR; bottomRightRadius: parent.outerR
+                            Behavior on topLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                            Behavior on bottomLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                            color: localBtnM.containsMouse ? Theme.withAlpha(Theme.primary, 0.35) : Qt.alpha(Theme.surfaceContainerHighest, 0.82)
+                            border.width: 1
+                            border.color: localBtnM.containsMouse ? Theme.primary : Qt.alpha(Theme.outlineVariant, 0.4)
+                            RowLayout {
+                                id: localBtnRow
+                                anchors.centerIn: parent
+                                spacing: 5
+                                DIcon { name: "folder_open"; size: 15; color: localBtnM.containsMouse ? Theme.primary : Theme.surfaceText }
+                                StyledText { text: "Select Local"; font.pixelSize: 12; font.weight: Font.Medium; color: Theme.surfaceText }
+                            }
+                            MouseArea {
+                                id: localBtnM
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    customCoverPopup.close();
+                                    VideoService.openCoverImageDialogRequested(customCoverPopup.targetPlaylist);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Playlist title (editable) & metadata below thumbnail
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.leftMargin: 20
+                Layout.rightMargin: 20
+                Layout.bottomMargin: customCoverPopup.showUrlInput ? 0 : 18
+                spacing: 6
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: customCoverPopup.isNameDirty ? 4 : 0
+                    Behavior on spacing { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                    readonly property real outerR: 18
+                    readonly property real innerR: Theme.cornerRadiusS ?? 8
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 36
+                        topLeftRadius: parent.outerR; bottomLeftRadius: parent.outerR
+                        topRightRadius: customCoverPopup.isNameDirty ? parent.innerR : parent.outerR
+                        bottomRightRadius: customCoverPopup.isNameDirty ? parent.innerR : parent.outerR
+                        Behavior on topRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                        Behavior on bottomRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                        color: Theme.surfaceContainerHigh
+                        border.width: 1
+                        border.color: customCoverNameInput.activeFocus ? Theme.primary : Theme.outlineVariant
+
+                        DIcon {
+                            anchors.left: parent.left
+                            anchors.leftMargin: 12
+                            anchors.verticalCenter: parent.verticalCenter
+                            name: "edit"
+                            size: 16
+                            color: customCoverNameInput.activeFocus ? Theme.primary : Theme.surfaceVariantText
+                        }
+
+                        TextInput {
+                            id: customCoverNameInput
+                            anchors.fill: parent
+                            anchors.leftMargin: 34
+                            anchors.rightMargin: 12
+                            verticalAlignment: TextInput.AlignVCenter
+                            color: Theme.surfaceText
+                            font.pixelSize: Theme.fontSizeMedium
+                            font.weight: Font.DemiBold
+                            font.family: Theme.fontFamily
+                            clip: true
+                            selectByMouse: true
+                            onAccepted: {
+                                const newName = customCoverNameInput.text.trim();
+                                if (newName !== "" && newName !== customCoverPopup.targetPlaylist) {
+                                    VideoService.renameCustomPlaylist(customCoverPopup.targetPlaylist, newName);
+                                    customCoverPopup.targetPlaylist = newName;
+                                }
+                                customCoverPopup.close();
+                            }
+
+                            StyledText {
+                                anchors.fill: parent
+                                verticalAlignment: Text.AlignVCenter
+                                text: customCoverPopup.originalPlaylistName
+                                color: Theme.surfaceVariantText
+                                font.pixelSize: Theme.fontSizeMedium
+                                visible: customCoverNameInput.text === ""
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        implicitWidth: customCoverPopup.isNameDirty ? (saveNameRow.implicitWidth + 24) : 0
+                        implicitHeight: 36
+                        clip: true
+                        opacity: customCoverPopup.isNameDirty ? 1.0 : 0.0
+                        visible: implicitWidth > 0
+                        topLeftRadius: saveNameBtnM.containsMouse ? parent.outerR : parent.innerR
+                        bottomLeftRadius: saveNameBtnM.containsMouse ? parent.outerR : parent.innerR
+                        topRightRadius: parent.outerR; bottomRightRadius: parent.outerR
+                        Behavior on implicitWidth { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                        Behavior on topLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                        Behavior on bottomLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                        color: Theme.primary
+
+                        RowLayout {
+                            id: saveNameRow
+                            anchors.centerIn: parent
+                            spacing: 5
+                            DIcon { name: "check"; size: 15; color: Theme.onPrimary }
+                            StyledText {
+                                text: "Save"
+                                font.pixelSize: Theme.fontSizeSmall
+                                font.weight: Font.Medium
+                                color: Theme.onPrimary
+                            }
+                        }
+
+                        MouseArea {
+                            id: saveNameBtnM
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            enabled: customCoverPopup.isNameDirty
+                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: {
+                                const newName = customCoverNameInput.text.trim();
+                                if (newName !== "" && newName !== customCoverPopup.targetPlaylist) {
+                                    VideoService.renameCustomPlaylist(customCoverPopup.targetPlaylist, newName);
+                                    customCoverPopup.targetPlaylist = newName;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Item {
+                Layout.fillWidth: true
+                Layout.leftMargin: 20
+                Layout.rightMargin: 20
+                Layout.bottomMargin: 18
+                implicitHeight: customCoverPopup.showUrlInput ? 40 : 0
+                opacity: customCoverPopup.showUrlInput ? 1.0 : 0.0
+                visible: implicitHeight > 0
+                clip: true
+
+                Behavior on implicitHeight { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+
+                RowLayout {
+                    anchors.fill: parent
+                    spacing: 4
+
+                    readonly property real outerR: 20
+                    readonly property real innerR: Theme.cornerRadiusS ?? 8
+
+                    // First: URL TextInput container
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        topLeftRadius: parent.outerR; bottomLeftRadius: parent.outerR
+                        topRightRadius: parent.innerR; bottomRightRadius: parent.innerR
+                        color: Theme.surfaceContainerHigh
+                        border.width: 1
+                        border.color: coverUrlInput.activeFocus ? Theme.primary : Theme.outlineVariant
+
+                        DIcon {
+                            anchors.left: parent.left
+                            anchors.leftMargin: 12
+                            anchors.verticalCenter: parent.verticalCenter
+                            name: "link"
+                            size: 16
+                            color: coverUrlInput.activeFocus ? Theme.primary : Theme.surfaceVariantText
+                        }
+
+                        TextInput {
+                            id: coverUrlInput
+                            anchors.fill: parent
+                            anchors.leftMargin: 34
+                            anchors.rightMargin: 10
+                            verticalAlignment: TextInput.AlignVCenter
+                            color: Theme.surfaceText
+                            font.pixelSize: Theme.fontSizeSmall
+                            font.family: Theme.fontFamily
+                            clip: true
+                            selectByMouse: true
+                            onAccepted: {
+                                const u = text.trim();
+                                if (u !== "" && customCoverPopup.targetPlaylist) {
+                                    VideoService.setCustomPlaylistThumbnail(customCoverPopup.targetPlaylist, u);
+                                    customCoverPopup.close();
+                                }
+                            }
+
+                            StyledText {
+                                anchors.fill: parent
+                                verticalAlignment: Text.AlignVCenter
+                                text: "https://example.com/cover.jpg"
+                                color: Theme.surfaceVariantText
+                                font.pixelSize: Theme.fontSizeSmall
+                                visible: coverUrlInput.text === "" && !coverUrlInput.activeFocus
+                            }
+                        }
+                    }
+
+                    // Last: Apply button
+                    Rectangle {
+                        id: applyCoverUrlBtn
+                        implicitWidth: applyCoverRow.implicitWidth + 24
+                        Layout.fillHeight: true
+                        topLeftRadius: applyCoverM.containsMouse ? parent.outerR : parent.innerR
+                        bottomLeftRadius: applyCoverM.containsMouse ? parent.outerR : parent.innerR
+                        topRightRadius: parent.outerR; bottomRightRadius: parent.outerR
+                        Behavior on topLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                        Behavior on bottomLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                        color: coverUrlInput.text.trim() !== ""
+                            ? (applyCoverM.containsMouse ? Qt.lighter(Theme.primary, 1.1) : Theme.primary)
+                            : Theme.surfaceContainerHighest
+                        opacity: coverUrlInput.text.trim() !== "" ? 1.0 : 0.5
+
+                        RowLayout {
+                            id: applyCoverRow
+                            anchors.centerIn: parent
+                            spacing: 5
+                            DIcon { name: "check"; size: 15; color: coverUrlInput.text.trim() !== "" ? Theme.onPrimary : Theme.surfaceVariantText }
+                            StyledText {
+                                text: "Apply"
+                                font.pixelSize: Theme.fontSizeSmall
+                                font.weight: Font.Medium
+                                color: coverUrlInput.text.trim() !== "" ? Theme.onPrimary : Theme.surfaceVariantText
+                            }
+                        }
+
+                        MouseArea {
+                            id: applyCoverM
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            enabled: coverUrlInput.text.trim() !== ""
+                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: {
+                                const u = coverUrlInput.text.trim();
+                                if (u !== "" && customCoverPopup.targetPlaylist) {
+                                    VideoService.setCustomPlaylistThumbnail(customCoverPopup.targetPlaylist, u);
+                                    customCoverPopup.close();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    FileDialog {
+        id: coverImageModal
+        title: "Select Cover Image"
+        nameFilters: ["Image files (*.png *.jpg *.jpeg *.webp *.avif)"]
+        onAccepted: {
+            const path = selectedFile.toString().replace(/^file:\/\//, "");
+            if (path && customCoverPopup.targetPlaylist) {
+                VideoService.setCustomPlaylistThumbnail(customCoverPopup.targetPlaylist, path);
+            }
+        }
+    }
 }

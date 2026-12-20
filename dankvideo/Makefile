@@ -1,6 +1,6 @@
 BINARY_NAME=dplay
 SHELL_NAME=dankvideo
-ICON_NAME=com.danklinux.dankvideo
+ICON_NAME=dev.duxlabs.duxvideo
 CORE_DIR=core
 BUILD_DIR=$(CORE_DIR)/bin
 PREFIX ?= /usr/local
@@ -62,6 +62,7 @@ uninstall:
 
 install-user: build
 	@$(MAKE) install PREFIX=$(HOME)/.local
+	@bash scripts/install-pip-rule.sh
 
 uninstall-user:
 	@$(MAKE) uninstall PREFIX=$(HOME)/.local

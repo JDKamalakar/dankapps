@@ -82,17 +82,30 @@ Rectangle {
             Layout.fillWidth: true
             spacing: 10
 
-            StyledText {
-                text: VideoService.formatTime(VideoService.position)
-                font.family: Theme.monoFontFamily
-                font.pixelSize: Style.fontSizeSmall
-                font.weight: Font.Medium
-                color: Theme.surfaceText
+            Rectangle {
+                implicitWidth: posTimeText.implicitWidth + 20
+                implicitHeight: 26
+                radius: 13
+                color: Theme.surfaceContainerHighest
+                border.width: 1
+                border.color: Theme.outlineMedium ?? Theme.outlineVariant
+                Layout.alignment: Qt.AlignVCenter
+
+                StyledText {
+                    id: posTimeText
+                    anchors.centerIn: parent
+                    text: VideoService.formatTime(VideoService.position)
+                    font.family: Theme.monoFontFamily
+                    font.pixelSize: Style.fontSizeSmall
+                    font.weight: Font.Medium
+                    color: Theme.surfaceText
+                }
             }
 
             Item {
                 id: trackArea
                 Layout.fillWidth: true
+                Layout.alignment: Qt.AlignVCenter
                 height: 36
                 readonly property bool showSlider: trackHover.hovered || seekSlider.pressed || seekSlider.visualFocus
 
@@ -169,30 +182,72 @@ Rectangle {
                 }
             }
 
-            StyledText {
-                text: VideoService.formatTime(VideoService.duration)
-                font.family: Theme.monoFontFamily
-                font.pixelSize: Style.fontSizeSmall
-                font.weight: Font.Medium
-                color: Theme.surfaceVariantText
+            Rectangle {
+                implicitWidth: durTimeText.implicitWidth + 20
+                implicitHeight: 26
+                radius: 13
+                color: Theme.surfaceContainerHighest
+                border.width: 1
+                border.color: Theme.outlineMedium ?? Theme.outlineVariant
+                Layout.alignment: Qt.AlignVCenter
+
+                StyledText {
+                    id: durTimeText
+                    anchors.centerIn: parent
+                    text: VideoService.formatTime(VideoService.duration)
+                    font.family: Theme.monoFontFamily
+                    font.pixelSize: Style.fontSizeSmall
+                    font.weight: Font.Medium
+                    color: Theme.surfaceVariantText
+                }
             }
 
-            DIconButton {
-                iconName: VideoService.pipMode ? "close_fullscreen" : "picture_in_picture_alt"
-                variant: "standard"
-                size: "xs"
-                tooltipText: VideoService.pipMode ? "Exit PiP (P)" : "Picture in Picture (P)"
+            // Segmented PiP & Fullscreen buttons
+            RowLayout {
+                spacing: 4
                 Layout.alignment: Qt.AlignVCenter
-                onClicked: VideoService.togglePip()
-            }
+                readonly property real outerR: Style.buttonHeightXS / 2
+                readonly property real innerR: Theme.cornerRadiusS ?? 8
 
-            DIconButton {
-                iconName: VideoService.isFullscreen ? "fullscreen_exit" : "fullscreen"
-                variant: "standard"
-                size: "xs"
-                tooltipText: VideoService.isFullscreen ? "Exit Fullscreen (F)" : "Fullscreen (F)"
-                Layout.alignment: Qt.AlignVCenter
-                onClicked: VideoService.isFullscreen = !VideoService.isFullscreen
+                Rectangle {
+                    id: pipSegBtn
+                    implicitWidth: Style.buttonHeightXS
+                    implicitHeight: Style.buttonHeightXS
+                    topLeftRadius: parent.outerR; bottomLeftRadius: parent.outerR
+                    topRightRadius: (pipSegM.containsMouse || pipSegM.pressed) ? parent.outerR : parent.innerR
+                    bottomRightRadius: (pipSegM.containsMouse || pipSegM.pressed) ? parent.outerR : parent.innerR
+                    color: pipSegM.containsMouse ? Theme.withAlpha(Theme.primary, 0.22) : Theme.surfaceContainerHighest
+                    border.width: 1
+                    border.color: pipSegM.containsMouse ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
+                    scale: pipSegM.pressed ? 0.94 : (pipSegM.containsMouse ? 1.04 : 1.0)
+                    Behavior on topRightRadius { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                    Behavior on bottomRightRadius { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                    Behavior on color { ColorAnimation { duration: 150 } }
+                    Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                    DIcon { anchors.centerIn: parent; name: VideoService.pipMode ? "close_fullscreen" : "picture_in_picture_alt"; size: Style.iconSizeSmall; color: pipSegM.containsMouse ? Theme.primary : Theme.surfaceText }
+                    MouseArea { id: pipSegM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: VideoService.togglePip() }
+                    DTooltipHost { target: pipSegBtn; hoverArea: pipSegM; text: VideoService.pipMode ? "Exit PiP (Ctrl+P)" : "Picture in Picture (Ctrl+P)"; side: "top" }
+                }
+
+                Rectangle {
+                    id: fsSegBtn
+                    implicitWidth: Style.buttonHeightXS
+                    implicitHeight: Style.buttonHeightXS
+                    topLeftRadius: (fsSegM.containsMouse || fsSegM.pressed) ? parent.outerR : parent.innerR
+                    bottomLeftRadius: (fsSegM.containsMouse || fsSegM.pressed) ? parent.outerR : parent.innerR
+                    topRightRadius: parent.outerR; bottomRightRadius: parent.outerR
+                    color: fsSegM.containsMouse ? Theme.withAlpha(Theme.primary, 0.22) : Theme.surfaceContainerHighest
+                    border.width: 1
+                    border.color: fsSegM.containsMouse ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
+                    scale: fsSegM.pressed ? 0.94 : (fsSegM.containsMouse ? 1.04 : 1.0)
+                    Behavior on topLeftRadius { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                    Behavior on bottomLeftRadius { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                    Behavior on color { ColorAnimation { duration: 150 } }
+                    Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                    DIcon { anchors.centerIn: parent; name: VideoService.isFullscreen ? "fullscreen_exit" : "fullscreen"; size: Style.iconSizeSmall; color: fsSegM.containsMouse ? Theme.primary : Theme.surfaceText }
+                    MouseArea { id: fsSegM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: VideoService.isFullscreen = !VideoService.isFullscreen }
+                    DTooltipHost { target: fsSegBtn; hoverArea: fsSegM; text: VideoService.isFullscreen ? "Exit Fullscreen (F)" : "Fullscreen (F)"; side: "top" }
+                }
             }
         }
 
@@ -459,13 +514,13 @@ Rectangle {
                     id: audioDropdown
                     visible: VideoService.audioTracks.length > 1
                     showLabel: true
-                    dropdownWidth: 110
+                    dropdownWidth: 136
                     popupWidth: 180
                     openUpwards: true
                     options: VideoService.audioTracks.length > 0 ? VideoService.audioTracks.map(t => t.label) : ["Default"]
                     optionValues: VideoService.audioTracks.length > 0 ? VideoService.audioTracks.map(t => String(t.index)) : ["0"]
                     optionIcons: options.map(() => "audiotrack")
-                    currentValue: (VideoService.audioTracks[VideoService.activeAudioTrack] && VideoService.audioTracks[VideoService.activeAudioTrack].label) ? VideoService.audioTracks[VideoService.activeAudioTrack].label : "Default"
+                    currentValue: VideoService.audioTracks.length > 0 ? String(VideoService.activeAudioTrack) : "0"
                     onValueChanged: val => {
                         const i = optionValues.indexOf(val);
                         if (i >= 0) VideoService.requestAudioTrack(parseInt(optionValues[i], 10));
@@ -475,13 +530,13 @@ Rectangle {
                 DDropdown {
                     id: subtitleDropdown
                     showLabel: true
-                    dropdownWidth: 110
+                    dropdownWidth: 136
                     popupWidth: 180
                     openUpwards: true
                     options: ["Off"].concat(VideoService.subtitleTracks.map(t => t.label)).concat(["Select file..."])
                     optionValues: ["-1"].concat(VideoService.subtitleTracks.map(t => String(t.index))).concat(["__select_file__"])
                     optionIcons: ["subtitles_off"].concat(VideoService.subtitleTracks.map(() => "subtitles")).concat(["folder_open"])
-                    currentValue: VideoService.activeSubtitleTrack < 0 ? "Off" : ((VideoService.subtitleTracks[VideoService.activeSubtitleTrack] && VideoService.subtitleTracks[VideoService.activeSubtitleTrack].label) ? VideoService.subtitleTracks[VideoService.activeSubtitleTrack].label : "Off")
+                    currentValue: VideoService.activeSubtitleTrack < 0 ? "-1" : String(VideoService.activeSubtitleTrack)
                     onValueChanged: val => {
                         const i = optionValues.indexOf(val);
                         if (i >= 0) {

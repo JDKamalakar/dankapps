@@ -62,7 +62,7 @@ Rectangle {
         }
 
         HoverHandler { id: backHover }
-        MouseArea { id: backMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: VideoService.returnToGallery() }
+        MouseArea { id: backMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: VideoService.minimizeToMiniPlayer() }
     }
 
     // Trailing segmented action buttons (Open, Info, Lock, Settings)

@@ -1,6 +1,6 @@
 BINARY_NAME=dview
 SHELL_NAME=dankview
-ICON_NAME=com.danklinux.dankview
+ICON_NAME=dev.duxlabs.duxview
 CORE_DIR=core
 BUILD_DIR=$(CORE_DIR)/bin
 PREFIX ?= /usr/local
