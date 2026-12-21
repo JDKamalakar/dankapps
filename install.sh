@@ -23,7 +23,7 @@ show_help() {
     echo "  -y, --yes            Skip interactive prompts"
     echo "  -h, --help           Show this help message"
     echo ""
-    echo "Available apps: clock (dankclock), calc (dankcalc), video (dankvideo), view/gallery (dankview), duzzle, gamehub (duxgamehub)"
+    echo "Available apps: clock (duxclock), calc (duxcalculator), video (duxvideo), view/gallery (duxview), duzzle, gamehub (duxgamehub)"
 }
 
 while [[ $# -gt 0 ]]; do
@@ -65,7 +65,7 @@ if [ ! -d "$ROOT_DIR/duxclock" ]; then
 fi
 
 # Auto-launch inside a terminal emulator if invoked from file manager (GUI double-click)
-if [ "$NON_INTERACTIVE" = false ] && { [ ! -t 0 ] || [ ! -t 1 ]; }; then
+if [ "$REMOTE_INSTALL" = false ] && [ -f "$ROOT_DIR/install.sh" ] && [ "$NON_INTERACTIVE" = false ] && { [ ! -t 0 ] || [ ! -t 1 ]; }; then
     TERMINALS=(
         "kitty"
         "konsole"
@@ -136,10 +136,10 @@ echo -e "${BOLD}${CYAN}====================================================${RES
 echo ""
 
 APP_DIRS=(
-    "dankclock"
-    "dankcalc"
-    "dankvideo"
-    "dankview"
+    "duxclock"
+    "duxcalculator"
+    "duxvideo"
+    "duxview"
     "duzzle"
     "duxgamehub"
 )
@@ -166,7 +166,7 @@ if [ "$NON_INTERACTIVE" = true ]; then
             IDX=-1
             case "$TOKEN" in
                 clock|dankclock|duxclock|dclock) IDX=0 ;;
-                calc|dankcalc|duxcalc|dcalc) IDX=1 ;;
+                calc|dankcalc|duxcalc|duxcalculator|dcalc) IDX=1 ;;
                 video|dankvideo|duxvideo|dplay) IDX=2 ;;
                 view|gallery|galary|dankview|duxview|duxgallery|duxgalary|dview) IDX=3 ;;
                 duzzle) IDX=4 ;;
@@ -192,7 +192,14 @@ else
     echo ""
     echo -e "${YELLOW}Tip: You can enter multiple numbers separated by spaces or commas (e.g. '1 2 4' or '1,3').${RESET}"
     echo ""
-    read -r -p "Enter your choice: " USER_INPUT
+    if [ -t 0 ]; then
+        read -r -p "Enter your choice: " USER_INPUT
+    elif [ -r /dev/tty ]; then
+        read -r -p "Enter your choice: " USER_INPUT </dev/tty
+    else
+        echo -e "${RED}No interactive terminal available. Re-run with --all or --apps <list>.${RESET}"
+        exit 1
+    fi
 
     # Clean up input
     USER_INPUT=$(echo "$USER_INPUT" | tr ',' ' ' | tr -d '\r')
@@ -241,6 +248,11 @@ for IDX in "${CHOSEN_INDICES[@]}"; do
     echo ""
     echo -e "${BOLD}${BLUE}>>> Installing $NAME ...${RESET}"
 
+    for old_id in com.danklinux.dankvideo dev.duxlabs.dankvideo com.danklinux.dankview dev.duxlabs.dankview com.danklinux.dankclock dev.duxlabs.dankclock com.danklinux.dankcalc dev.duxlabs.dankcalc; do
+        rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/${old_id}.desktop"
+        rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps/${old_id}.svg"
+    done
+
     if [ "$REMOTE_INSTALL" = true ]; then
         RELEASE_JSON=$(curl -fsSL "https://api.github.com/repos/JDKamalakar/dankapps/releases/tags/$DIR" 2>/dev/null || true)
         TMP_DIR=$(mktemp -d)
@@ -259,6 +271,12 @@ for IDX in "${CHOSEN_INDICES[@]}"; do
         if [ "$INSTALLED" = false ]; then
             SRC_URL=$(echo "$RELEASE_JSON" | grep -oE "https://[^\"]+-src\.tar\.gz" | head -n 1 || true)
             if [ -n "$SRC_URL" ] && curl -fsSL "$SRC_URL" -o "$TMP_DIR/$DIR.tar.gz" && tar -xzf "$TMP_DIR/$DIR.tar.gz" -C "$TMP_DIR" && make -C "$TMP_DIR/$DIR" install-user; then
+                INSTALLED=true
+            fi
+        fi
+        if [ "$INSTALLED" = false ]; then
+            echo -e "${YELLOW}No prebuilt release found for '$DIR'; falling back to building from main...${RESET}"
+            if git clone --depth 1 --recursive https://github.com/JDKamalakar/dankapps.git "$TMP_DIR/repo" && [ -d "$TMP_DIR/repo/$DIR" ] && make -C "$TMP_DIR/repo/$DIR" install-user; then
                 INSTALLED=true
             fi
         fi
@@ -306,4 +324,10 @@ fi
 echo -e "${BOLD}${CYAN}====================================================${RESET}"
 echo ""
 update-desktop-database ~/.local/share/applications 2>/dev/null || true
-read -r -p "Press Enter to exit..."
+if [ "$NON_INTERACTIVE" = false ]; then
+    if [ -t 0 ]; then
+        read -r -p "Press Enter to exit..."
+    elif [ -r /dev/tty ]; then
+        read -r -p "Press Enter to exit..." </dev/tty
+    fi
+fi
