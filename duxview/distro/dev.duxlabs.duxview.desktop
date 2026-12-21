@@ -1,6 +1,6 @@
 [Desktop Entry]
-Name=DUX Gallery
-Comment=Image viewer for Dux Shell
+Name=Gallery
+Comment=Image gallery for the dux desktop
 GenericName=Image Viewer
 Exec=sh -c "PATH=$HOME/.local/bin:$PATH exec dview \"$@\"" -- %F
 Icon=dev.duxlabs.duxview

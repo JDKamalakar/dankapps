@@ -1,7 +1,7 @@
 [Desktop Entry]
-Name=DUX Clock
+Name=Clock
 GenericName=Clock & Timer
-Comment=Clock, Alarm, Timer & Stopwatch for DMS
+Comment=Clock, alarm, timer & stopwatch for the dux desktop
 Exec=sh -c "PATH=$HOME/.local/bin:$PATH exec dclock \"$@\"" -- %u
 Icon=dev.duxlabs.duxclock
 Terminal=false

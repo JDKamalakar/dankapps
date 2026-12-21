@@ -11,8 +11,85 @@ Singleton {
 
     property var fileList: []
     property var gphotosStatus: ({ signedIn: false, email: "", name: "", itemCount: 0, albumCount: 0, lastSync: 0, error: "" })
+    readonly property string currentRemoteUrl: {
+        if (!currentFilePath || !galleryData || !galleryData.allImages) return "";
+        const imgs = galleryData.allImages;
+        for (let i = 0; i < imgs.length; i++) {
+            if (imgs[i] && imgs[i].path === currentFilePath) {
+                return imgs[i].remoteUrl || "";
+            }
+        }
+        return "";
+    }
     property bool gphotosBusy: false
     property string _gphotosAction: ""
+    property string gphotosFullMediaPath: ""
+    property string _gphotosFullMediaFor: ""
+    property bool gphotosFullMediaLoading: false
+
+    Process {
+        id: gphotosFetchProc
+        stdout: SplitParser {
+            splitMarker: ""
+            onRead: data => {
+                try {
+                    const res = JSON.parse(data);
+                    if (res.path && root._gphotosFullMediaFor === root.currentFilePath) {
+                        root.gphotosFullMediaPath = res.path;
+                    }
+                } catch (e) {}
+            }
+        }
+        onExited: root.gphotosFullMediaLoading = false
+    }
+
+    function fetchGPhotosFullMedia(filePath) {
+        if (!filePath || filePath.indexOf("/dankview/gphotos/") === -1 || filePath.indexOf("/full/") !== -1) {
+            root.gphotosFullMediaPath = "";
+            root._gphotosFullMediaFor = "";
+            root.gphotosFullMediaLoading = false;
+            return;
+        }
+        if (root._gphotosFullMediaFor === filePath && (root.gphotosFullMediaPath !== "" || root.gphotosFullMediaLoading)) return;
+        root.gphotosFullMediaPath = "";
+        root._gphotosFullMediaFor = filePath;
+        root.gphotosFullMediaLoading = true;
+        if (gphotosFetchProc.running) gphotosFetchProc.running = false;
+        gphotosFetchProc.command = [dviewBin, "-gphotos-fetch", filePath];
+        gphotosFetchProc.running = true;
+    }
+
+    Connections {
+        target: root
+        function onCurrentFilePathChanged() {
+            root.fetchGPhotosFullMedia(root.currentFilePath);
+        }
+    }
+
+    Timer {
+        interval: 800
+        repeat: false
+        running: true
+        onTriggered: root.refreshGPhotosStatus()
+    }
+
+    Timer {
+        interval: 15000
+        repeat: false
+        running: SettingsData.gphotosAutoSync
+        onTriggered: {
+            if (SettingsData.gphotosAutoSync && root.gphotosStatus.signedIn && !root.gphotosBusy) {
+                root.syncGPhotosLibrary();
+            }
+        }
+    }
+
+    Timer {
+        interval: 45000
+        repeat: true
+        running: SettingsData.gphotosAutoSync && root.gphotosStatus.signedIn && !root.gphotosBusy
+        onTriggered: root.syncGPhotosLibrary()
+    }
 
     Process {
         id: gphotosProc
@@ -54,6 +131,13 @@ Singleton {
         gphotosBusy = true;
         _gphotosAction = "sync";
         gphotosProc.command = [dviewBin, "-gphotos-sync"];
+        gphotosProc.running = true;
+    }
+
+    function setGPhotosBrowser(browser) {
+        if (gphotosProc.running || !browser) return;
+        _gphotosAction = "status";
+        gphotosProc.command = [dviewBin, "-gphotos-browser", browser];
         gphotosProc.running = true;
     }
 

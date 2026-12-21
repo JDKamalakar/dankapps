@@ -1,6 +1,6 @@
 [Desktop Entry]
-Name=DUX Video Player
-Comment=Video player for DMS
+Name=Video Player
+Comment=Video player for the dux desktop
 Exec=sh -c "PATH=$HOME/.local/bin:$PATH exec dplay \"$@\"" -- %F
 Icon=dev.duxlabs.duxvideo
 Terminal=false

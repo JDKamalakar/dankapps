@@ -47,6 +47,7 @@ type GalleryImage struct {
 	DateGroup string `json:"dateGroup"`
 	Category  string `json:"category"`
 	IsVideo   bool   `json:"isVideo"`
+	RemoteURL string `json:"remoteUrl,omitempty"`
 }
 
 // GalleryGroup groups images under a specific date header (e.g., "Today", "Yesterday").
@@ -122,6 +123,13 @@ func resolveXdgThumbnail(filePath string, thumbDir string) string {
 		}
 	}
 	return ""
+}
+
+func ComputeDateGroup(modTime int64) string {
+	now := time.Now()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	yesterday := today.AddDate(0, 0, -1)
+	return computeDateGroup(time.Unix(modTime, 0), today, yesterday)
 }
 
 func computeDateGroup(t time.Time, today, yesterday time.Time) string {

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Effects
 import qs.Common
 import qs.DCommon.Common
 import qs.DCommon.Widgets
@@ -35,6 +36,7 @@ ColumnLayout {
             readonly property bool isLastInGroup: index === (root.model ? root.model.length - 1 : 0)
             readonly property string itemText: (modelData && modelData.text) ? modelData.text : ""
             readonly property string itemIcon: (modelData && modelData.icon) ? modelData.icon : ""
+            readonly property string itemIconUrl: (modelData && modelData.iconUrl) ? modelData.iconUrl : ""
             readonly property int badgeCount: (modelData && modelData.badgeCount !== undefined) ? modelData.badgeCount : 0
 
             readonly property real baseOuterRadius: Theme.groupedListOuterRadius ?? 16
@@ -84,9 +86,29 @@ ColumnLayout {
 
                 DIcon {
                     anchors.centerIn: parent
+                    visible: navItem.itemIconUrl === "" || navIconOnlyImg.status !== Image.Ready
                     name: navItem.itemIcon
                     size: Theme.iconSizeMedium
                     color: navItem.active ? Theme.primary : Theme.surfaceText
+                }
+
+                Image {
+                    id: navIconOnlyImg
+                    anchors.centerIn: parent
+                    width: Theme.iconSizeMedium
+                    height: Theme.iconSizeMedium
+                    source: navItem.itemIconUrl
+                    sourceSize: Qt.size(Theme.iconSizeMedium * 2, Theme.iconSizeMedium * 2)
+                    fillMode: Image.PreserveAspectFit
+                    visible: false
+                }
+
+                MultiEffect {
+                    anchors.fill: navIconOnlyImg
+                    source: navIconOnlyImg
+                    visible: navItem.itemIconUrl !== "" && navIconOnlyImg.status === Image.Ready
+                    colorization: 1.0
+                    colorizationColor: navItem.active ? Theme.primary : Theme.surfaceText
                 }
 
                 Rectangle {
@@ -124,9 +146,29 @@ ColumnLayout {
 
                     DIcon {
                         anchors.centerIn: parent
+                        visible: navItem.itemIconUrl === "" || navIconSmallImg.status !== Image.Ready
                         name: navItem.itemIcon
                         size: Theme.iconSizeSmall + 2
                         color: navItem.active ? Theme.primary : Theme.surfaceText
+                    }
+
+                    Image {
+                        id: navIconSmallImg
+                        anchors.centerIn: parent
+                        width: Theme.iconSizeSmall + 2
+                        height: Theme.iconSizeSmall + 2
+                        source: navItem.itemIconUrl
+                        sourceSize: Qt.size((Theme.iconSizeSmall + 2) * 2, (Theme.iconSizeSmall + 2) * 2)
+                        fillMode: Image.PreserveAspectFit
+                        visible: false
+                    }
+
+                    MultiEffect {
+                        anchors.fill: navIconSmallImg
+                        source: navIconSmallImg
+                        visible: navItem.itemIconUrl !== "" && navIconSmallImg.status === Image.Ready
+                        colorization: 1.0
+                        colorizationColor: navItem.active ? Theme.primary : Theme.surfaceText
                     }
 
                     Rectangle {
@@ -178,9 +220,29 @@ ColumnLayout {
 
                     DIcon {
                         anchors.centerIn: parent
+                        visible: navItem.itemIconUrl === "" || navIconStdImg.status !== Image.Ready
                         name: navItem.itemIcon
                         size: Theme.iconSizeSmall + 2
                         color: navItem.active ? Theme.primary : Theme.surfaceText
+                    }
+
+                    Image {
+                        id: navIconStdImg
+                        anchors.centerIn: parent
+                        width: Theme.iconSizeSmall + 2
+                        height: Theme.iconSizeSmall + 2
+                        source: navItem.itemIconUrl
+                        sourceSize: Qt.size((Theme.iconSizeSmall + 2) * 2, (Theme.iconSizeSmall + 2) * 2)
+                        fillMode: Image.PreserveAspectFit
+                        visible: false
+                    }
+
+                    MultiEffect {
+                        anchors.fill: navIconStdImg
+                        source: navIconStdImg
+                        visible: navItem.itemIconUrl !== "" && navIconStdImg.status === Image.Ready
+                        colorization: 1.0
+                        colorizationColor: navItem.active ? Theme.primary : Theme.surfaceText
                     }
                 }
 

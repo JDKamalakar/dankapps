@@ -20,8 +20,9 @@ Item {
     signal dragEnded()
 
     readonly property bool isFavAlbum: Boolean(album && album.isFavorites)
+    readonly property bool isCloudAlbum: Boolean(album && album.name === "Google Photos")
     readonly property bool isQuickAccess: Boolean(album && (album.isQuickAccess || album.isPinned))
-    readonly property bool canEditCard: editMode && !isFavAlbum
+    readonly property bool canEditCard: editMode && !isFavAlbum && !isCloudAlbum
 
     width: cardWidth
     height: previewHeight + 36
@@ -129,7 +130,7 @@ Item {
                 width: 28
                 height: 28
                 radius: 14
-                visible: !root.isFavAlbum && !root.canEditCard && (cardHover.hovered || root.isQuickAccess)
+                visible: !root.isFavAlbum && !root.isCloudAlbum && !root.canEditCard && (cardHover.hovered || root.isQuickAccess)
                 color: root.isQuickAccess ? Theme.withAlpha(Theme.primary, 0.2) : Theme.withAlpha(Theme.surfaceContainerHighest, 0.85)
                 border.color: root.isQuickAccess ? Theme.primary : Theme.outlineVariant
                 border.width: 1

@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import qs.Common
 import qs.Widgets
@@ -387,33 +388,6 @@ Item {
                 }
 
                 SettingsRow {
-                    iconName: "key"
-                    title: "OAuth Client ID"
-                    subtitle: "Google Cloud Desktop OAuth Client ID"
-
-                    DTextField {
-                        width: 240
-                        text: SettingsData.gphotosClientId
-                        placeholderText: "123456-abc.apps.googleusercontent.com"
-                        onTextChanged: SettingsData.gphotosClientId = text
-                    }
-                }
-
-                SettingsRow {
-                    iconName: "lock"
-                    title: "OAuth Client Secret"
-                    subtitle: "Google Cloud Desktop OAuth Client Secret"
-
-                    DTextField {
-                        width: 240
-                        text: SettingsData.gphotosClientSecret
-                        echoMode: TextInput.Password
-                        placeholderText: "GOCSPX-..."
-                        onTextChanged: SettingsData.gphotosClientSecret = text
-                    }
-                }
-
-                SettingsRow {
                     iconName: "login"
                     title: ImageService.gphotosStatus.signedIn ? "Account Actions" : "Sign in with Google"
                     subtitle: ImageService.gphotosStatus.error ? ImageService.gphotosStatus.error : (ImageService.gphotosBusy ? "Working... check browser if prompted" : "Opens browser for Google Photos authorization")
@@ -440,19 +414,28 @@ Item {
                             bottomLeftRadius: parent.outerR
                             topRightRadius: syncM.containsMouse ? parent.outerR : parent.innerR
                             bottomRightRadius: syncM.containsMouse ? parent.outerR : parent.innerR
-                            opacity: !ImageService.gphotosBusy ? 1.0 : 0.45
-                            color: syncM.containsMouse ? Theme.withAlpha(Theme.primary, 0.22) : Theme.surfaceContainerHighest
+                            Behavior on topRightRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                            Behavior on bottomRightRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                            Behavior on color { ColorAnimation { duration: 180 } }
+                            color: SettingsData.gphotosAutoSync
+                                ? (syncM.containsMouse ? Theme.withAlpha(Theme.primary, 0.30) : Theme.withAlpha(Theme.primary, 0.18))
+                                : (syncM.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh)
                             border.width: 1
-                            border.color: syncM.containsMouse ? Theme.primary : Theme.outlineVariant
+                            border.color: SettingsData.gphotosAutoSync ? Theme.primary : Theme.outlineVariant
                             Row {
                                 id: syncRow; anchors.centerIn: parent; spacing: 6
-                                DIcon { name: "sync"; size: 16; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
-                                StyledText { text: "Sync Library"; font.pixelSize: Theme.fontSizeSmall; font.weight: Font.Medium; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                                DIcon { name: SettingsData.gphotosAutoSync ? "sync" : "sync_disabled"; size: 16; color: SettingsData.gphotosAutoSync ? Theme.primary : Theme.surfaceVariantText; anchors.verticalCenter: parent.verticalCenter }
+                                StyledText { text: SettingsData.gphotosAutoSync ? "Auto Sync: On" : "Auto Sync: Off"; font.pixelSize: Theme.fontSizeSmall; font.weight: Font.Medium; color: SettingsData.gphotosAutoSync ? Theme.primary : Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
                             }
                             MouseArea {
-                                id: syncM; anchors.fill: parent; hoverEnabled: true; enabled: !ImageService.gphotosBusy
-                                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                onClicked: ImageService.syncGPhotosLibrary()
+                                id: syncM; anchors.fill: parent; hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    SettingsData.gphotosAutoSync = !SettingsData.gphotosAutoSync;
+                                    if (SettingsData.gphotosAutoSync && !ImageService.gphotosBusy) {
+                                        ImageService.syncGPhotosLibrary();
+                                    }
+                                }
                             }
                         }
 
@@ -461,6 +444,8 @@ Item {
                             implicitWidth: pickRow.implicitWidth + 24
                             implicitHeight: 36
                             radius: pickM.containsMouse ? parent.outerR : parent.innerR
+                            Behavior on radius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                            Behavior on color { ColorAnimation { duration: 180 } }
                             opacity: !ImageService.gphotosBusy ? 1.0 : 0.45
                             color: pickM.containsMouse ? Theme.withAlpha(Theme.primary, 0.88) : Theme.primary
                             Row {
@@ -471,7 +456,13 @@ Item {
                             MouseArea {
                                 id: pickM; anchors.fill: parent; hoverEnabled: true; enabled: !ImageService.gphotosBusy
                                 cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                onClicked: ImageService.pickGPhotos()
+                                onClicked: {
+                                    if (SettingsData.gphotosClientId.trim() === "" || SettingsData.gphotosClientSecret.trim() === "") {
+                                        oauthRequiredPopup.open();
+                                    } else {
+                                        ImageService.pickGPhotos();
+                                    }
+                                }
                             }
                         }
 
@@ -483,6 +474,9 @@ Item {
                             bottomLeftRadius: outM.containsMouse ? parent.outerR : parent.innerR
                             topRightRadius: parent.outerR
                             bottomRightRadius: parent.outerR
+                            Behavior on topLeftRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                            Behavior on bottomLeftRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                            Behavior on color { ColorAnimation { duration: 180 } }
                             opacity: !ImageService.gphotosBusy ? 1.0 : 0.45
                             color: outM.containsMouse ? Theme.withAlpha(Theme.error, 0.25) : Theme.errorContainer
                             Row {
@@ -496,6 +490,88 @@ Item {
                                 onClicked: ImageService.signOutGPhotos()
                             }
                         }
+                    }
+                }
+            }
+
+            SettingsCard {
+                title: "OAuth Credentials"
+                iconName: "key"
+
+                SettingsRow {
+                    iconName: "info"
+                    title: "Optional — Only required for Pick Photos"
+                    subtitle: "Background Auto Sync uses your browser session and does not need a Client ID or Secret"
+                }
+
+                SettingsRow {
+                    iconName: "key"
+                    title: "OAuth Client ID"
+                    subtitle: "Google Cloud Desktop OAuth Client ID"
+
+                    DTextField {
+                        width: 240
+                        text: SettingsData.gphotosClientId
+                        placeholderText: "123456-abc.apps.googleusercontent.com"
+                        onTextChanged: SettingsData.gphotosClientId = text
+                    }
+                }
+
+                SettingsRow {
+                    iconName: "lock"
+                    title: "OAuth Client Secret"
+                    subtitle: "Google Cloud Desktop OAuth Client Secret"
+
+                    DTextField {
+                        width: 240
+                        text: SettingsData.gphotosClientSecret
+                        echoMode: TextInput.Password
+                        placeholderText: "GOCSPX-..."
+                        onTextChanged: SettingsData.gphotosClientSecret = text
+                    }
+                }
+            }
+
+            Popup {
+                id: oauthRequiredPopup
+                parent: Overlay.overlay
+                anchors.centerIn: Overlay.overlay
+                width: 380
+                modal: true
+                focus: true
+                padding: 20
+                background: Rectangle {
+                    color: Theme.surfaceContainer
+                    radius: Theme.cornerRadiusL ?? 16
+                    border.width: 1
+                    border.color: Theme.outlineVariant
+                }
+                contentItem: ColumnLayout {
+                    spacing: 14
+                    RowLayout {
+                        spacing: 10
+                        DIcon { name: "key"; size: 22; color: Theme.primary }
+                        StyledText {
+                            Layout.fillWidth: true
+                            text: "OAuth Credentials Required"
+                            font.pixelSize: Theme.fontSizeLarge
+                            font.weight: Font.DemiBold
+                            color: Theme.surfaceText
+                        }
+                    }
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: "Pick Photos requires both a Google OAuth Client ID and Client Secret. Enter them in the OAuth Credentials section below."
+                        font.pixelSize: Theme.fontSizeSmall
+                        color: Theme.surfaceVariantText
+                        wrapMode: Text.WordWrap
+                    }
+                    DButton {
+                        Layout.alignment: Qt.AlignRight
+                        text: "OK"
+                        backgroundColor: Theme.primary
+                        textColor: Theme.onPrimary
+                        onClicked: oauthRequiredPopup.close()
                     }
                 }
             }

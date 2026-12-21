@@ -96,6 +96,56 @@ Item {
         border.width: Style.outlineWidth
         clip: true
 
+        // Refresh button placed before the search bar (First segmented button)
+        Rectangle {
+            id: galleryRefreshBtn
+            visible: ImageService.galleryTab !== "settings"
+            anchors.right: searchBarGroup.left
+            anchors.rightMargin: 4
+            anchors.verticalCenter: searchBarGroup.verticalCenter
+            width: 48
+            height: 48
+            topLeftRadius: 24
+            bottomLeftRadius: 24
+            topRightRadius: (refreshBtnM.containsMouse || refreshBtnM.pressed) ? 24 : 6
+            bottomRightRadius: (refreshBtnM.containsMouse || refreshBtnM.pressed) ? 24 : 6
+            Behavior on topRightRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            Behavior on bottomRightRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            z: 30
+            color: Theme.foregroundColor(
+                refreshBtnM.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh,
+                true
+            )
+            border.width: 1
+            border.color: refreshBtnM.containsMouse ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
+
+            DIcon {
+                anchors.centerIn: parent
+                visible: !ImageService.gphotosBusy
+                name: "refresh"
+                size: 20
+                color: refreshBtnM.containsMouse ? Theme.primary : Theme.surfaceText
+            }
+
+            DLoadingIndicator {
+                anchors.centerIn: parent
+                visible: ImageService.gphotosBusy
+                width: 22
+                height: 22
+            }
+
+            MouseArea {
+                id: refreshBtnM
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    ImageService.refreshGPhotosStatus();
+                    ImageService.refreshGallery();
+                }
+            }
+        }
+
         // Floating M3E Search Bar + Segmented Action Buttons (Refresh -> Search -> Filter)
         Item {
             id: searchBarGroup
@@ -153,8 +203,8 @@ Item {
                 anchors.top: parent.top
                 width: isCollapsed ? searchBarGroup.collapsedSearchWidth : searchBarGroup.expandedSearchWidth
                 height: 48
-                topLeftRadius: 24
-                bottomLeftRadius: 24
+                topLeftRadius: (searchInput.activeFocus || pillHover.hovered) ? 24 : 6
+                bottomLeftRadius: (searchInput.activeFocus || pillHover.hovered) ? 24 : 6
                 topRightRadius: isCollapsed ? 6 : 24
                 bottomRightRadius: isCollapsed ? 6 : 24
                 Behavior on topLeftRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }

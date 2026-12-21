@@ -181,8 +181,16 @@ Item {
         dropTargetIndex = -1;
     }
 
+    readonly property var cloudAlbums: {
+        const qa = ImageService.quickAccessFolderAlbums || [];
+        const fd = ImageService.folderAlbums || [];
+        const combined = qa.concat(fd).filter(a => a && a.name === "Google Photos");
+        if (!query) return combined;
+        return combined.filter(a => (a._lowerName || (a.name || "").toLowerCase()).indexOf(query) !== -1);
+    }
+
     readonly property var filteredQuickAccessFolders: {
-        const list = ImageService.quickAccessFolderAlbums;
+        const list = (ImageService.quickAccessFolderAlbums || []).filter(a => a && a.name !== "Google Photos");
         if (!query) return list;
         return list.filter(a => (a._lowerName || (a.name || "").toLowerCase()).indexOf(query) !== -1);
     }
@@ -192,7 +200,7 @@ Item {
     }
 
     readonly property var filteredFolders: {
-        const list = ImageService.folderAlbums;
+        const list = (ImageService.folderAlbums || []).filter(a => a && a.name !== "Google Photos");
         if (!query) return list;
         return list.filter(a => (a._lowerName || (a.name || "").toLowerCase()).indexOf(query) !== -1);
     }
@@ -357,7 +365,7 @@ Item {
             Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: Style.buttonHeightXS
-                visible: root.query !== "" && root.effectiveQuickAccess.length === 0 && root.filteredFolders.length === 0
+                visible: root.query !== "" && root.effectiveQuickAccess.length === 0 && root.filteredFolders.length === 0 && root.cloudAlbums.length === 0
 
                 RowLayout {
                     anchors.centerIn: parent
@@ -392,6 +400,47 @@ Item {
                         onDragStarted: (alb, item, sx, sy) => root.startDrag(alb, item, sx, sy)
                         onDragMoved: (item, mx, my) => root.moveDrag(item, mx, my)
                         onDragEnded: () => root.finishDrag()
+                    }
+                }
+            }
+
+            // Cloud Section (Google Photos)
+            ColumnLayout {
+                id: cloudSection
+                Layout.fillWidth: true
+                spacing: Style.spacingM
+                visible: root.cloudAlbums.length > 0 && (ImageService.gphotosStatus.signedIn || SettingsData.gphotosAutoSync)
+
+                RowLayout {
+                    spacing: Style.spacingS
+
+                    DIcon {
+                        name: "cloud"
+                        size: Theme.iconSizeMedium
+                        color: Theme.primary
+                    }
+
+                    StyledText {
+                        text: "Cloud"
+                        font.pixelSize: Theme.fontSizeLarge
+                        font.weight: Theme.fontWeightBold
+                        color: Theme.surfaceText
+                    }
+                }
+
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: Style.spacingL
+
+                    Repeater {
+                        model: root.cloudAlbums
+
+                        delegate: AlbumCard {
+                            required property var modelData
+
+                            album: modelData
+                            cardWidth: 176
+                        }
                     }
                 }
             }

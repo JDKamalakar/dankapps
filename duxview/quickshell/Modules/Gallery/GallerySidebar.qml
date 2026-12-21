@@ -16,10 +16,18 @@ Item {
         items.push({ text: "Albums", icon: "collections_bookmark" });
         return items;
     }
-    readonly property var quickAccessItems: ImageService.quickAccessFolderAlbums.map(album => ({
+    readonly property var quickAccessAlbumsFiltered: ImageService.quickAccessFolderAlbums.filter(album => album.name !== "Google Photos")
+    readonly property var quickAccessItems: quickAccessAlbumsFiltered.map(album => ({
                 text: album.name,
                 icon: "folder"
             }))
+    readonly property bool showCloudSection: !!(ImageService.gphotosStatus.signedIn || SettingsData.gphotosAutoSync)
+    readonly property var cloudItems: showCloudSection ? [{
+                text: "Google Photos",
+                icon: "cloud",
+                iconUrl: Qt.resolvedUrl("../../assets/google-photos.svg").toString()
+            }] : []
+    readonly property int cloudIndex: (ImageService.galleryTab === "timeline" && ImageService.selectedCategory === "Google Photos") ? 0 : -1
     readonly property real quickAccessHeadingHeight: quickAccessItems.length > 0 ? 24 : 0
     readonly property real quickAccessAvailableHeight: Math.max(0, height - primaryNavigation.implicitHeight - utilityNavigation.implicitHeight - quickAccessHeadingHeight - Theme.spacingM * 2 - Theme.spacingS * 4)
     readonly property var utilityItems: [
@@ -45,7 +53,7 @@ Item {
     readonly property int quickAccessIndex: {
         if (ImageService.galleryTab !== "gallery" && ImageService.galleryTab !== "timeline")
             return -1;
-        return ImageService.quickAccessFolderAlbums.findIndex(album => album.name === ImageService.selectedCategory);
+        return root.quickAccessAlbumsFiltered.findIndex(album => album.name === ImageService.selectedCategory);
     }
     readonly property int utilityIndex: ImageService.settingsOpen ? 1 : ImageService.galleryTab === "trash" ? 0 : -1
 
@@ -128,7 +136,7 @@ Item {
     }
 
     function activateQuickAccess(index) {
-        const album = ImageService.quickAccessFolderAlbums[index];
+        const album = root.quickAccessAlbumsFiltered[index];
         if (!album)
             return;
 
@@ -237,6 +245,64 @@ Item {
                 model: root.quickAccessItems
                 currentIndex: root.quickAccessIndex
                 onActivated: index => root.activateQuickAccess(index)
+            }
+        }
+
+        Item {
+            id: cloudHeading
+
+            Layout.fillWidth: true
+            Layout.preferredHeight: root.showCloudSection ? 24 : 0
+            visible: root.showCloudSection
+
+            RowLayout {
+                anchors.left: parent.left
+                anchors.leftMargin: Theme.spacingS
+                anchors.right: parent.right
+                anchors.rightMargin: Theme.spacingS
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 4
+                visible: (SettingsData.sidebarStyle || "beside") !== "icons_only"
+
+                DIcon {
+                    name: "cloud"
+                    size: 14
+                    color: Theme.primary
+                }
+
+                StyledText {
+                    Layout.fillWidth: true
+                    text: "Cloud"
+                    font.pixelSize: Theme.fontSizeSmall - 1
+                    font.weight: Theme.fontWeightBold
+                    color: Theme.surfaceVariantText
+                    horizontalAlignment: (SettingsData.sidebarStyle || "beside") === "below" ? Text.AlignHCenter : Text.AlignLeft
+                    elide: Text.ElideRight
+                }
+            }
+
+            Rectangle {
+                anchors.centerIn: parent
+                width: parent.width - Theme.spacingM * 2
+                height: 1
+                visible: (SettingsData.sidebarStyle || "beside") === "icons_only"
+                color: Theme.outlineVariant
+                opacity: 0.5
+            }
+        }
+
+        AppSidebarRail {
+            id: cloudNavigation
+            Layout.fillWidth: true
+            Layout.preferredHeight: implicitHeight
+            visible: root.showCloudSection
+            model: root.cloudItems
+            currentIndex: root.cloudIndex
+            onActivated: index => {
+                if (index === 0) {
+                    ImageService.galleryTab = "timeline";
+                    ImageService.selectedCategory = "Google Photos";
+                }
             }
         }
 

@@ -15,6 +15,8 @@ Item {
     clip: true
 
     readonly property string source: {
+        if (ImageService.gphotosFullMediaPath) return "file://" + encodeURI(ImageService.gphotosFullMediaPath).replace(/#/g, "%23").replace(/\?/g, "%3F");
+        if (ImageService.currentRemoteUrl) return ImageService.currentRemoteUrl;
         if (!ImageService.currentFilePath) return "";
         const base = "file://" + encodeURI(ImageService.currentFilePath).replace(/#/g, "%23").replace(/\?/g, "%3F");
         return ImageService.reloadToken > 0 ? (base + "?v=" + ImageService.reloadToken) : base;
@@ -264,6 +266,12 @@ Item {
                         easing.type: Theme.standardEasing
                     }
                 }
+            }
+
+            DLoadingIndicator {
+                anchors.centerIn: parent
+                visible: imageElement.visible && (imageElement.status === Image.Loading || ImageService.gphotosFullMediaLoading)
+                z: 20
             }
 
             AnimatedImage {
@@ -676,10 +684,16 @@ Item {
                 }
 
                 DSlider {
+                    id: videoSeekSlider
                     Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignVCenter
                     minimum: 0
                     maximum: Math.max(1, videoPlayer.duration)
                     value: videoPlayer.position
+                    showValue: true
+                    function formatValue(v) {
+                        return videoControlsDock.fmtTime(v);
+                    }
                     onSliderValueChanged: val => {
                         if (Math.abs(val - videoPlayer.position) > 500) {
                             videoPlayer.position = val;

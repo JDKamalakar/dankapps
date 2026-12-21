@@ -47,6 +47,7 @@ type State struct {
 	Email        string      `json:"email"`
 	Name         string      `json:"name"`
 	LastSync     int64       `json:"lastSync"`
+	Browser      string      `json:"browser,omitempty"`
 	Items        []MediaItem `json:"items"`
 	Albums       []AlbumInfo `json:"albums"`
 }
@@ -57,8 +58,10 @@ type Status struct {
 	Name       string `json:"name"`
 	ItemCount  int    `json:"itemCount"`
 	AlbumCount int    `json:"albumCount"`
-	LastSync   int64  `json:"lastSync"`
-	Error      string `json:"error,omitempty"`
+	LastSync          int64    `json:"lastSync"`
+	Browser           string   `json:"browser,omitempty"`
+	AvailableBrowsers []string `json:"availableBrowsers,omitempty"`
+	Error             string   `json:"error,omitempty"`
 }
 
 func statePath() string {
@@ -108,16 +111,32 @@ func SaveState(st *State) error {
 func GetStatus() Status {
 	st, err := LoadState()
 	if err != nil {
-		return Status{Error: err.Error()}
+		return Status{AvailableBrowsers: DetectBrowsers(), Error: err.Error()}
+	}
+	browser := st.Browser
+	if browser == "" {
+		browser = DefaultBrowser()
 	}
 	return Status{
-		SignedIn:   st.AccessToken != "" || st.RefreshToken != "",
-		Email:      st.Email,
-		Name:       st.Name,
-		ItemCount:  len(st.Items),
-		AlbumCount: len(st.Albums),
-		LastSync:   st.LastSync,
+		SignedIn:          st.AccessToken != "" || st.RefreshToken != "",
+		Email:             st.Email,
+		Name:              st.Name,
+		ItemCount:         len(st.Items),
+		AlbumCount:        len(st.Albums),
+		LastSync:          st.LastSync,
+		Browser:           browser,
+		AvailableBrowsers: DetectBrowsers(),
 	}
+}
+
+func SetBrowser(browser string) Status {
+	st, err := LoadState()
+	if err != nil {
+		return Status{AvailableBrowsers: DetectBrowsers(), Error: err.Error()}
+	}
+	st.Browser = browser
+	_ = SaveState(st)
+	return GetStatus()
 }
 
 func Logout() Status {
@@ -297,6 +316,37 @@ func fetchUserInfo(token string) (string, string, error) {
 }
 
 func downloadThumb(id, baseURL, token string, sendAuth bool) string {
+	return downloadThumbWithCookie(id, baseURL, token, sendAuth, "")
+}
+
+func isValidImageFile(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	buf := make([]byte, 12)
+	n, err := f.Read(buf)
+	if err != nil || n < 4 {
+		return false
+	}
+	// JPEG, PNG, GIF, WEBP magic bytes
+	if buf[0] == 0xFF && buf[1] == 0xD8 && buf[2] == 0xFF {
+		return true
+	}
+	if buf[0] == 0x89 && buf[1] == 'P' && buf[2] == 'N' && buf[3] == 'G' {
+		return true
+	}
+	if buf[0] == 'G' && buf[1] == 'I' && buf[2] == 'F' {
+		return true
+	}
+	if n >= 12 && string(buf[0:4]) == "RIFF" && string(buf[8:12]) == "WEBP" {
+		return true
+	}
+	return false
+}
+
+func downloadThumbWithCookie(id, baseURL, token string, sendAuth bool, cookie string) string {
 	if baseURL == "" {
 		return ""
 	}
@@ -304,15 +354,20 @@ func downloadThumb(id, baseURL, token string, sendAuth bool) string {
 	_ = os.MkdirAll(dir, 0o755)
 	h := sha1.Sum([]byte(id))
 	out := filepath.Join(dir, hex.EncodeToString(h[:])+".jpg")
-	if info, err := os.Stat(out); err == nil && info.Size() > 0 {
+	if info, err := os.Stat(out); err == nil && info.Size() > 0 && isValidImageFile(out) {
 		return out
 	}
+	_ = os.Remove(out)
 	req, err := http.NewRequest("GET", baseURL+"=w512-h512", nil)
 	if err != nil {
 		return ""
 	}
 	if sendAuth && token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	if cookie != "" {
+		req.Header.Set("Cookie", cookie)
+		req.Header.Set("Referer", "https://photos.google.com/")
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil || resp.StatusCode != 200 {
@@ -322,11 +377,19 @@ func downloadThumb(id, baseURL, token string, sendAuth bool) string {
 		return ""
 	}
 	defer resp.Body.Close()
+	ct := resp.Header.Get("Content-Type")
+	if ct != "" && !strings.HasPrefix(ct, "image/") {
+		return ""
+	}
 	data, err := io.ReadAll(resp.Body)
 	if err != nil || len(data) == 0 {
 		return ""
 	}
 	if err := os.WriteFile(out, data, 0o644); err != nil {
+		return ""
+	}
+	if !isValidImageFile(out) {
+		_ = os.Remove(out)
 		return ""
 	}
 	return out
@@ -349,7 +412,7 @@ func SyncLibrary() Status {
 		return Status{Error: err.Error()}
 	}
 	if err := ensureToken(st); err != nil {
-		return Status{Error: err.Error()}
+		return ScrapeLibrary(st)
 	}
 
 	req, _ := http.NewRequest("GET", "https://photoslibrary.googleapis.com/v1/mediaItems?pageSize=100", nil)
@@ -361,11 +424,7 @@ func SyncLibrary() Status {
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode == 403 {
-		return Status{
-			SignedIn: true, Email: st.Email, Name: st.Name,
-			ItemCount: len(st.Items), AlbumCount: len(st.Albums), LastSync: st.LastSync,
-			Error: "Library API restricted by Google (403). Use 'Pick Photos' instead.",
-		}
+		return ScrapeLibrary(st)
 	}
 	if resp.StatusCode != 200 {
 		return Status{
@@ -464,7 +523,7 @@ func PickPhotos() Status {
 		return Status{Error: err.Error()}
 	}
 	if err := ensureToken(st); err != nil {
-		return Status{Error: err.Error()}
+		return ScrapeLibrary(st)
 	}
 
 	req, _ := http.NewRequest("POST", "https://photospicker.googleapis.com/v1/sessions", bytes.NewReader([]byte("{}")))
@@ -477,11 +536,7 @@ func PickPhotos() Status {
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode == 403 {
-		return Status{
-			SignedIn: true, Email: st.Email, Name: st.Name,
-			ItemCount: len(st.Items), AlbumCount: len(st.Albums), LastSync: st.LastSync,
-			Error: "Library API restricted by Google (403). Use 'Pick Photos' instead.",
-		}
+		return ScrapeLibrary(st)
 	}
 	if resp.StatusCode != 200 {
 		return Status{SignedIn: true, Email: st.Email, Name: st.Name, Error: fmt.Sprintf("Picker API error (%d): %s", resp.StatusCode, string(body))}

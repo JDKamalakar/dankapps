@@ -144,6 +144,7 @@ Singleton {
     property alias viewerBackgroundMode: adapter.viewerBackgroundMode
     property alias viewerRoundedCorners: adapter.viewerRoundedCorners
     property alias gphotosClientId: adapter.gphotosClientId
+    property alias gphotosAutoSync: adapter.gphotosAutoSync
     property alias gphotosClientSecret: adapter.gphotosClientSecret
     property string galleryThumbnailLayout: {
         const layout = adapter.galleryThumbnailLayout;
@@ -236,6 +237,7 @@ Singleton {
             property int galleryItemSize: 160
             property bool galleryScanVideos: false
             property string gphotosClientId: ""
+            property bool gphotosAutoSync: true
             property string gphotosClientSecret: ""
             property bool filterIncludeHidden: false
             property bool showQuickAccessInSidebar: true

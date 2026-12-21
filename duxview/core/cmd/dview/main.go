@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -90,6 +91,8 @@ func main() {
 	gphotosLogoutFlag := flag.Bool("gphotos-logout", false, "sign out of Google Photos")
 	gphotosClientIDFlag := flag.String("gphotos-client-id", "", "Google OAuth Client ID")
 	gphotosClientSecretFlag := flag.String("gphotos-client-secret", "", "Google OAuth Client Secret")
+	gphotosBrowserFlag := flag.String("gphotos-browser", "", "preferred browser for Google Photos scraping")
+	gphotosFetchFlag := flag.String("gphotos-fetch", "", "fetch full resolution Google Photos item by id or thumbnail path")
 
 	flag.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: dview [options] [image-path]\n\n")
@@ -104,9 +107,18 @@ func main() {
 		return
 	}
 
-	if *gphotosStatusFlag || *gphotosAuthFlag || *gphotosSyncFlag || *gphotosPickFlag || *gphotosLogoutFlag {
+	if *gphotosFetchFlag != "" {
+		res := gphotos.FetchFullMedia(*gphotosFetchFlag)
+		enc := json.NewEncoder(os.Stdout)
+		_ = enc.Encode(res)
+		return
+	}
+
+	if *gphotosStatusFlag || *gphotosAuthFlag || *gphotosSyncFlag || *gphotosPickFlag || *gphotosLogoutFlag || *gphotosBrowserFlag != "" {
 		var st gphotos.Status
 		switch {
+		case *gphotosBrowserFlag != "":
+			st = gphotos.SetBrowser(*gphotosBrowserFlag)
 		case *gphotosAuthFlag:
 			st = gphotos.Authenticate(*gphotosClientIDFlag, *gphotosClientSecretFlag)
 		case *gphotosSyncFlag:
@@ -160,7 +172,7 @@ func main() {
 					Name:      it.Filename,
 					ModTime:   it.ModTime,
 					SortTime:  it.ModTime,
-					DateGroup: "Google Photos",
+					DateGroup: fs.ComputeDateGroup(it.ModTime),
 					Category:  "Google Photos",
 					IsVideo:   strings.HasPrefix(it.MimeType, "video/"),
 				}
@@ -171,7 +183,39 @@ func main() {
 				}
 			}
 			if len(gpImages) > 0 {
-				data.Groups = append([]fs.GalleryGroup{{DateGroup: "Google Photos", Images: gpImages}}, data.Groups...)
+				groupIdx := make(map[string]int, len(data.Groups))
+				for i, g := range data.Groups {
+					groupIdx[g.DateGroup] = i
+				}
+				for _, gi := range gpImages {
+					if idx, ok := groupIdx[gi.DateGroup]; ok {
+						data.Groups[idx].Images = append(data.Groups[idx].Images, gi)
+					} else {
+						groupIdx[gi.DateGroup] = len(data.Groups)
+						data.Groups = append(data.Groups, fs.GalleryGroup{
+							DateGroup: gi.DateGroup,
+							Images:    []fs.GalleryImage{gi},
+						})
+					}
+				}
+				for i := range data.Groups {
+					sort.Slice(data.Groups[i].Images, func(a, b int) bool {
+						return data.Groups[i].Images[a].SortTime > data.Groups[i].Images[b].SortTime
+					})
+				}
+				sort.Slice(data.Groups, func(a, b int) bool {
+					var ta, tb int64
+					if len(data.Groups[a].Images) > 0 {
+						ta = data.Groups[a].Images[0].SortTime
+					}
+					if len(data.Groups[b].Images) > 0 {
+						tb = data.Groups[b].Images[0].SortTime
+					}
+					return ta > tb
+				})
+				sort.Slice(data.AllImages, func(a, b int) bool {
+					return data.AllImages[a].SortTime > data.AllImages[b].SortTime
+				})
 				data.Albums = append([]fs.GalleryAlbum{{
 					Name:       "Google Photos",
 					Path:       filepath.Dir(gpImages[0].Path),
