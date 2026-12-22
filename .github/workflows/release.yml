@@ -115,11 +115,24 @@ jobs:
           {
             echo "## ${APP} v${VERSION}"
             echo ""
-            NOTES=$(git log --format="%B" -n 15 -- "$DIR" | grep -E "^\[(feat|fix)\]" || true)
+            if [ -f "$DIR/CHANGELOG.md" ]; then
+              NOTES=$(awk -v ver="## v${VERSION}" '
+                $0 == ver { flag=1; next }
+                /^## v/ { flag=0 }
+                flag { print }
+              ' "$DIR/CHANGELOG.md" | sed '/./,$!d')
+            else
+              NOTES=""
+            fi
             if [ -n "$NOTES" ]; then
               echo "$NOTES"
             else
-              git log --pretty=format:"- %s" -n 10 -- "$DIR"
+              NOTES=$(git log --format="%B" -n 15 -- "$DIR" | grep -E "^\[(feat|fix)\]" || true)
+              if [ -n "$NOTES" ]; then
+                echo "$NOTES"
+              else
+                git log --pretty=format:"- %s" -n 10 -- "$DIR"
+              fi
             fi
           } > release-notes.md
 
