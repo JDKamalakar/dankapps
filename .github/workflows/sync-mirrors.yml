@@ -1,0 +1,36 @@
+name: Sync App Mirror Repos
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app:
+          - duxview
+          - duxvideo
+          - duxcalculator
+          - duxclock
+          - duxgamehub
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Sync ${{ matrix.app }} to mirror repo
+        env:
+          MIRROR_TOKEN: ${{ secrets.MIRROR_TOKEN }}
+        run: |
+          if [ -z "$MIRROR_TOKEN" ]; then
+            echo "MIRROR_TOKEN secret is not configured; skipping mirror push."
+            exit 0
+          fi
+          git subtree split --prefix="${{ matrix.app }}" -b "split-${{ matrix.app }}"
+          git push "https://x-access-token:${MIRROR_TOKEN}@github.com/JDKamalakar/${{ matrix.app }}.git" "split-${{ matrix.app }}:main" --force

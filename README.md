@@ -21,11 +21,11 @@ A unified suite of **Material 3 Expressive** desktop apps for **DankMaterialShel
 
 | App | Command | Description |
 |---|---|---|
-| [DUX Galary](./dankview/) | `dview` | Image viewer & gallery with albums, favorites, Quick Access, and EXIF info |
-| [DUX Video Player](./dankvideo/) | `dplay` | Hardware-accelerated video library & player with albums, playlists, and group-by-date |
-| [DUX Calculator](./dankcalc/) | `dcalc` | Scientific calculator, unit converter, and live currency converter |
-| [DUX Clock](./dankclock/) | `dclock` | Clock, world clock, alarm, timer, Pomodoro, and stopwatch |
-| [DUX Game Hub](./duxgamehub/) | `dgamehub` | Unified Linux game launcher & fullscreen hub for Steam, Epic, Ubisoft, EA, Prime, and Bottles |
+| [DUX Gallery](https://github.com/JDKamalakar/duxview) | `dview` | Image viewer & gallery with albums, favorites, Quick Access, and EXIF info |
+| [DUX Video Player](https://github.com/JDKamalakar/duxvideo) | `dplay` | Hardware-accelerated video library & player with albums, playlists, and group-by-date |
+| [DUX Calculator](https://github.com/JDKamalakar/duxcalculator) | `dcalc` | Scientific calculator, unit converter, and live currency converter |
+| [DUX Clock](https://github.com/JDKamalakar/duxclock) | `dclock` | Clock, world clock, alarm, timer, Pomodoro, and stopwatch |
+| [DUX Game Hub](https://github.com/JDKamalakar/duxgamehub) | `dgamehub` | Unified Linux game launcher & fullscreen hub for Steam, Epic, Ubisoft, EA, Prime, and Bottles |
 | [Duzzle](./duzzle/) | `duzzle` | Puzzle and arcade games |
 
 ---
