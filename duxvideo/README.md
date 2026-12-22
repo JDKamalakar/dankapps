@@ -1,7 +1,7 @@
 <div align="center">
 
 <a href="https://github.com/JDKamalakar/duxvideo">
-    <img src="https://raw.githubusercontent.com/AvengeMedia/DankMaterialShell/f2df53afcd0870445e7f3cd45e91ac135a04442e/assets/danklogo.svg" alt="DUX Video Player Logo" title="DUX Video Player Logo" width="80"/>
+    <img src="assets/dev.duxlabs.duxvideo.svg" alt="DUX Video Player Logo" title="DUX Video Player Logo" width="80"/>
 </a>
 
 # [DUX Video Player](#)
@@ -23,14 +23,12 @@ A sleek, translucent video library and player for **DankMaterialShell (DMS)** an
 
 ## Features
 
-- **Audio & Subtitle Selectors**: Unified fixed-width `DDropdown` buttons with always-visible icons, live track switching, and external subtitle picker.
-- **Subtitle Customization**: Configure container toggle, color, opacity, corner radius, font size, and text color in Settings.
-- **Session Restoration**: Remembers last video, queue/playlist/folder, timestamp, playback speed, selected audio track, and subtitle track (configurable in Settings).
-- **Playlists & Library**: Per-playlist shuffle/loop state persistence, sort popup (`A-Z`, `Z-A`, `Reverse`), animated drawer, and group-by-date library view.
-- **Picture-in-Picture (PIP)**: Floating PIP playback window with quick controls.
-- **Media Codec Info**: Settings category showing supported, installed, missing, and unsupported codecs.
-- **Locked State**: Click the playlist/queue pill even when locked to open its sidebar.
-- **Right-Click Context Menu & Shortcuts**: `C` (subtitles), `X` (audio), `Z` (loop), `F` (fullscreen) with toast feedback.
+- **Audio & Subtitle Support**: Live audio/subtitle track switching, external subtitle loading, and customizable subtitle appearance.
+- **Session Restoration**: Remembers your last video, queue/playlist/folder, timestamp, playback speed, audio track, and subtitle track.
+- **Playlists & Library**: Persistent shuffle/loop per playlist, sorting, and group-by-date library view.
+- **Picture-in-Picture (PIP)**: Floating playback window with quick controls.
+- **Media Codec Info**: Inspect supported, installed, missing, and unsupported codecs in Settings.
+- **Keyboard Shortcuts**: Quick controls for subtitles (`C`), audio (`X`), loop (`Z`), and fullscreen (`F`).
 
 ## Installation
 

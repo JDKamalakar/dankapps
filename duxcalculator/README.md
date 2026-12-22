@@ -1,7 +1,7 @@
 <div align="center">
 
 <a href="https://github.com/JDKamalakar/duxcalculator">
-    <img src="https://raw.githubusercontent.com/AvengeMedia/DankMaterialShell/f2df53afcd0870445e7f3cd45e91ac135a04442e/assets/danklogo.svg" alt="DUX Calculator Logo" title="DUX Calculator Logo" width="80"/>
+    <img src="assets/dev.duxlabs.duxcalculator.svg" alt="DUX Calculator Logo" title="DUX Calculator Logo" width="80"/>
 </a>
 
 # [DUX Calculator](#)
@@ -23,10 +23,10 @@ A clean **Material 3 Expressive** scientific calculator with built-in unit conve
 
 ## Features
 
-- **Scientific Calculator**: Full expression support with clean M3E button styling and history.
-- **Live Currency Converter**: Dedicated **Currency** sidebar tab with live exchange rates.
+- **Scientific Calculator**: Full expression support with calculation history.
+- **Live Currency Converter**: Dedicated currency tab with live exchange rates.
 - **Unit Converter**: Convert length, weight, temperature, volume, speed, and more.
-- **Unified M3E UI**: Synchronized themes, translucent windows, and customizable segmented/floating sidebar.
+- **Unified M3E UI**: Synchronized themes, translucent blur, and customizable sidebar.
 
 ## Installation
 

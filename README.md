@@ -21,12 +21,12 @@ A unified suite of **Material 3 Expressive** desktop apps for **DankMaterialShel
 
 | App | Command | Description | Download |
 | :--- | :--- | :--- | :--- |
-| [DUX Gallery](https://github.com/JDKamalakar/duxview) | `dview` | Image viewer & gallery with Cloud (Google Photos) sync, timeline merging, albums, and EXIF info | [Releases](https://github.com/JDKamalakar/duxview/releases) |
-| [DUX Video Player](https://github.com/JDKamalakar/duxvideo) | `dplay` | Hardware-accelerated video player with session restore, playlists, audio/subtitle tracks, and PIP | [Releases](https://github.com/JDKamalakar/duxvideo/releases) |
-| [DUX Calculator](https://github.com/JDKamalakar/duxcalculator) | `dcalc` | Scientific calculator, unit converter, and live currency converter | [Releases](https://github.com/JDKamalakar/duxcalculator/releases) |
-| [DUX Clock](https://github.com/JDKamalakar/duxclock) | `dclock` | World clock, fullscreen alarms, custom timers, Pomodoro, and stopwatch | [Releases](https://github.com/JDKamalakar/duxclock/releases) |
-| [DUX Game Hub](https://github.com/JDKamalakar/duxgamehub) | `dgamehub` | Unified Linux game launcher & fullscreen hub for Steam, Epic, Ubisoft, EA, Prime, and Bottles | [Releases](https://github.com/JDKamalakar/duxgamehub/releases) |
-| [Duzzle](./duzzle/) | `duzzle` | Puzzle and arcade games | [Releases](https://github.com/JDKamalakar/dankapps/releases) |
+| <img src="./duxview/assets/dev.duxlabs.duxview.svg" width="22" align="absmiddle"/> [DUX Gallery](https://github.com/JDKamalakar/duxview) | `dview` | Image viewer & gallery with Cloud (Google Photos) sync, timeline, albums, and EXIF info | [Releases](https://github.com/JDKamalakar/duxview/releases) |
+| <img src="./duxvideo/assets/dev.duxlabs.duxvideo.svg" width="22" align="absmiddle"/> [DUX Video Player](https://github.com/JDKamalakar/duxvideo) | `dplay` | Hardware-accelerated video player with playlists, audio/subtitle tracks, session restore, and PIP | [Releases](https://github.com/JDKamalakar/duxvideo/releases) |
+| <img src="./duxcalculator/assets/dev.duxlabs.duxcalculator.svg" width="22" align="absmiddle"/> [DUX Calculator](https://github.com/JDKamalakar/duxcalculator) | `dcalc` | Scientific calculator, unit converter, and live currency converter | [Releases](https://github.com/JDKamalakar/duxcalculator/releases) |
+| <img src="./duxclock/assets/dev.duxlabs.duxclock.svg" width="22" align="absmiddle"/> [DUX Clock](https://github.com/JDKamalakar/duxclock) | `dclock` | World clock, fullscreen alarms, custom timers, Pomodoro, and stopwatch | [Releases](https://github.com/JDKamalakar/duxclock/releases) |
+| <img src="./duxgamehub/assets/dev.duxlabs.duxgamehub.svg" width="22" align="absmiddle"/> [DUX Game Hub](https://github.com/JDKamalakar/duxgamehub) | `dgamehub` | Unified Linux game launcher & fullscreen hub for Steam, Epic, Ubisoft, EA, Prime, and Bottles | [Releases](https://github.com/JDKamalakar/duxgamehub/releases) |
+| <img src="./duzzle/assets/com.danklinux.duzzle.svg" width="22" align="absmiddle"/> [Duzzle](./duzzle/) | `duzzle` | Puzzle and arcade games | [Releases](https://github.com/JDKamalakar/dankapps/releases) |
 
 ## Installation
 

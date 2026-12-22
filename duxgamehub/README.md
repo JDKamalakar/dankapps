@@ -1,7 +1,7 @@
 <div align="center">
 
 <a href="https://github.com/JDKamalakar/duxgamehub">
-    <img src="https://raw.githubusercontent.com/AvengeMedia/DankMaterialShell/f2df53afcd0870445e7f3cd45e91ac135a04442e/assets/danklogo.svg" alt="DUX Game Hub Logo" title="DUX Game Hub Logo" width="80"/>
+    <img src="assets/dev.duxlabs.duxgamehub.svg" alt="DUX Game Hub Logo" title="DUX Game Hub Logo" width="80"/>
 </a>
 
 # [DUX Game Hub](#)
@@ -26,7 +26,7 @@ A **Material 3 Expressive** standalone launcher and fullscreen hub for Steam, Ep
 - **Multi-Platform Library**: Unified hub for Steam, Epic, Ubisoft, EA, Prime, and Bottles with platform filtering.
 - **Metadata Enrichment**: Automatic cover art and game details.
 - **Controller Support**: Navigate and launch games directly with a gamepad.
-- **Unified M3E UI**: Synchronized theme mode, accent colors, translucent windows, and fullscreen hub layout.
+- **Unified M3E UI**: Synchronized themes, translucent blur, and fullscreen hub layout.
 
 ## Installation
 

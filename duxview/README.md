@@ -1,7 +1,7 @@
 <div align="center">
 
 <a href="https://github.com/JDKamalakar/duxview">
-    <img src="https://raw.githubusercontent.com/AvengeMedia/DankMaterialShell/f2df53afcd0870445e7f3cd45e91ac135a04442e/assets/danklogo.svg" alt="DUX Gallery Logo" title="DUX Gallery Logo" width="80"/>
+    <img src="assets/dev.duxlabs.duxview.svg" alt="DUX Gallery Logo" title="DUX Gallery Logo" width="80"/>
 </a>
 
 # [DUX Gallery](#)
@@ -24,12 +24,10 @@ A fast, translucent **Material 3 Expressive** gallery and image viewer for **Dan
 ## Features
 
 - **Google Photos Cloud Sync**: Incremental background auto-sync via CDP browser session or Google Photos Picker.
-- **Dedicated Cloud Section**: Always-pinned **Cloud** header in both sidebar and Albums view with bundled Google Photos icon.
-- **Timeline Merging**: Cloud media is merged into the main Timeline chronologically by capture date.
-- **Lazy Full-Res Loading**: Syncs lightweight thumbnails first and fetches full-resolution media on open (with automatic 24h cache cleanup).
-- **Quick Refresh**: First-segment Refresh button with `DLoadingIndicator` directly next to the search bar.
-- **Split Account Settings**: Separate **Account**, **Account Actions** (with smooth hover animations), and **OAuth Credentials** (required only for Pick Photos, with validation popup).
-- **Built-in Video Player**: Integrated video playback with `DSlider` formatted drag-bar timestamp pill (`mm:ss`).
+- **Dedicated Cloud Section**: Always-pinned Cloud header in both sidebar and Albums view.
+- **Timeline**: Chronologically sorted media files combining local folders and cloud providers.
+- **Lazy Full-Res Loading for Cloud Media**: Syncs lightweight thumbnails first and fetches full-resolution media on open (with automatic 24h cache cleanup).
+- **Built-in Video Player**: Integrated minimal video playback.
 - **Unified M3E UI**: Synchronized themes, translucent blur, EXIF inspector, favorites, and customizable sidebar.
 
 ## Installation
