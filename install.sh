@@ -271,6 +271,8 @@ echo -e "${BOLD}${CYAN}Starting installation ($INSTALL_SOURCE)...${RESET}"
 
 FAILED_APPS=()
 SUCCESS_APPS=()
+BATCH_PKGS=()
+BATCH_PKG_NAMES=()
 
 for IDX in "${CHOSEN_INDICES[@]}"; do
     NAME="${APP_NAMES[$IDX]}"
@@ -287,33 +289,58 @@ for IDX in "${CHOSEN_INDICES[@]}"; do
         TMP_DIR=$(mktemp -d)
         INSTALLED=false
         if [ "$INSTALL_SOURCE" = "git" ]; then
-            echo -e "${CYAN}Installing latest '$DIR' from Git (main)...${RESET}"
-            if git clone --depth 1 --recursive https://github.com/JDKamalakar/dankapps.git "$TMP_DIR/repo" && [ -d "$TMP_DIR/repo/$DIR" ] && make -C "$TMP_DIR/repo/$DIR" install-user; then
-                INSTALLED=true
+            echo -e "${CYAN}Installing latest '$DIR' from Git...${RESET}"
+            if [ "$DIR" = "duzzle" ]; then
+                if git clone --depth 1 --recursive https://github.com/JDKamalakar/dankapps.git "$TMP_DIR/repo" && [ -d "$TMP_DIR/repo/$DIR" ] && make -C "$TMP_DIR/repo/$DIR" install-user; then
+                    INSTALLED=true
+                fi
+            else
+                if git clone --depth 1 --recursive "https://github.com/JDKamalakar/$DIR.git" "$TMP_DIR/repo" && make -C "$TMP_DIR/repo" install-user; then
+                    INSTALLED=true
+                fi
             fi
         else
-            RELEASE_JSON=$(curl -fsSL "https://api.github.com/repos/JDKamalakar/dankapps/releases/tags/$DIR" 2>/dev/null || true)
+            if [ "$DIR" = "duzzle" ]; then
+                RELEASE_JSON=$(curl -fsSL "https://api.github.com/repos/JDKamalakar/dankapps/releases/tags/$DIR" 2>/dev/null || true)
+            else
+                RELEASE_JSON=$(curl -fsSL "https://api.github.com/repos/JDKamalakar/$DIR/releases/latest" 2>/dev/null || true)
+            fi
+
             if command -v apt-get >/dev/null 2>&1; then
                 DEB_URL=$(echo "$RELEASE_JSON" | grep -oE "https://[^\"]+\.deb" | head -n 1 || true)
-                if [ -n "$DEB_URL" ] && curl -fsSL "$DEB_URL" -o "$TMP_DIR/$DIR.deb" && sudo apt-get install -y "$TMP_DIR/$DIR.deb"; then
-                    INSTALLED=true
+                if [ -n "$DEB_URL" ] && curl -fsSL "$DEB_URL" -o "$TMP_DIR/$DIR.deb"; then
+                    BATCH_PKGS+=("$TMP_DIR/$DIR.deb")
+                    BATCH_PKG_NAMES+=("$NAME")
+                    continue
                 fi
             elif command -v dnf >/dev/null 2>&1; then
                 RPM_URL=$(echo "$RELEASE_JSON" | grep -oE "https://[^\"]+\.rpm" | head -n 1 || true)
-                if [ -n "$RPM_URL" ] && curl -fsSL "$RPM_URL" -o "$TMP_DIR/$DIR.rpm" && sudo dnf install -y "$TMP_DIR/$DIR.rpm"; then
-                    INSTALLED=true
+                if [ -n "$RPM_URL" ] && curl -fsSL "$RPM_URL" -o "$TMP_DIR/$DIR.rpm"; then
+                    BATCH_PKGS+=("$TMP_DIR/$DIR.rpm")
+                    BATCH_PKG_NAMES+=("$NAME")
+                    continue
                 fi
             fi
             if [ "$INSTALLED" = false ]; then
                 SRC_URL=$(echo "$RELEASE_JSON" | grep -oE "https://[^\"]+-src\.tar\.gz" | head -n 1 || true)
-                if [ -n "$SRC_URL" ] && curl -fsSL "$SRC_URL" -o "$TMP_DIR/$DIR.tar.gz" && tar -xzf "$TMP_DIR/$DIR.tar.gz" -C "$TMP_DIR" && make -C "$TMP_DIR/$DIR" install-user; then
-                    INSTALLED=true
+                if [ -n "$SRC_URL" ] && curl -fsSL "$SRC_URL" -o "$TMP_DIR/$DIR.tar.gz" && tar -xzf "$TMP_DIR/$DIR.tar.gz" -C "$TMP_DIR"; then
+                    if [ -d "$TMP_DIR/$DIR" ]; then
+                        make -C "$TMP_DIR/$DIR" install-user && INSTALLED=true
+                    else
+                        make -C "$TMP_DIR" install-user && INSTALLED=true
+                    fi
                 fi
             fi
             if [ "$INSTALLED" = false ]; then
-                echo -e "${YELLOW}No prebuilt release found for '$DIR'; falling back to building from main...${RESET}"
-                if git clone --depth 1 --recursive https://github.com/JDKamalakar/dankapps.git "$TMP_DIR/repo" && [ -d "$TMP_DIR/repo/$DIR" ] && make -C "$TMP_DIR/repo/$DIR" install-user; then
-                    INSTALLED=true
+                echo -e "${YELLOW}No prebuilt release found for '$DIR'; falling back to building from Git...${RESET}"
+                if [ "$DIR" = "duzzle" ]; then
+                    if git clone --depth 1 --recursive https://github.com/JDKamalakar/dankapps.git "$TMP_DIR/repo" && [ -d "$TMP_DIR/repo/$DIR" ] && make -C "$TMP_DIR/repo/$DIR" install-user; then
+                        INSTALLED=true
+                    fi
+                else
+                    if git clone --depth 1 --recursive "https://github.com/JDKamalakar/$DIR.git" "$TMP_DIR/repo" && make -C "$TMP_DIR/repo" install-user; then
+                        INSTALLED=true
+                    fi
                 fi
             fi
         fi
@@ -342,6 +369,33 @@ for IDX in "${CHOSEN_INDICES[@]}"; do
         FAILED_APPS+=("$NAME")
     fi
 done
+
+if [ "${#BATCH_PKGS[@]}" -gt 0 ]; then
+    echo ""
+    echo -e "${BOLD}${CYAN}Installing ${#BATCH_PKGS[@]} downloaded package(s) together...${RESET}"
+    BATCH_OK=false
+    if command -v apt-get >/dev/null 2>&1; then
+        if sudo apt-get install -y "${BATCH_PKGS[@]}"; then
+            BATCH_OK=true
+        fi
+    elif command -v dnf >/dev/null 2>&1; then
+        if sudo dnf install -y "${BATCH_PKGS[@]}"; then
+            BATCH_OK=true
+        fi
+    fi
+    for PKG in "${BATCH_PKGS[@]}"; do
+        rm -rf "$(dirname "$PKG")"
+    done
+    for BNAME in "${BATCH_PKG_NAMES[@]}"; do
+        if [ "$BATCH_OK" = true ]; then
+            echo -e "${GREEN}✓ Successfully installed $BNAME${RESET}"
+            SUCCESS_APPS+=("$BNAME")
+        else
+            echo -e "${RED}✗ Failed to install $BNAME${RESET}"
+            FAILED_APPS+=("$BNAME")
+        fi
+    done
+fi
 
 echo ""
 echo -e "${BOLD}${CYAN}====================================================${RESET}"
