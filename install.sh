@@ -451,6 +451,10 @@ if [ "${#BATCH_PKGS[@]}" -gt 0 ]; then
     for PKG in "${BATCH_PKGS[@]}"; do
         rm -rf "$(dirname "$PKG")"
     done
+    if [ "$BATCH_OK" = true ]; then
+        rm -f "$HOME/.local/bin/"{dclock,dcalc,dplay,dview,duzzle,dgamehub} 2>/dev/null || true
+        rm -rf "$HOME/.local/share/quickshell/"{dankclock,dankcalc,dankvideo,dankview,duzzle,duxgamehub} 2>/dev/null || true
+    fi
     for BNAME in "${BATCH_PKG_NAMES[@]}"; do
         if [ "$BATCH_OK" = true ]; then
             echo -e "${GREEN}✓ Successfully installed $BNAME${RESET}"
