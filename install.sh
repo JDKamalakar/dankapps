@@ -159,9 +159,18 @@ APP_NAMES=(
     "DUX Clock (dclock)"
     "DUX Calculator (dcalc)"
     "DUX Video Player (dplay)"
-    "DUX Galary (dview)"
+    "DUX Gallery (dview)"
     "Duzzle (duzzle)"
     "DUX Game Hub (dgamehub)"
+)
+
+APP_BINS=(
+    "dclock"
+    "dcalc"
+    "dplay"
+    "dview"
+    "duzzle"
+    "dgamehub"
 )
 
 if [ "$NON_INTERACTIVE" = true ]; then
@@ -245,6 +254,64 @@ fi
 if [ "${#CHOSEN_INDICES[@]}" -eq 0 ]; then
     echo -e "${RED}No valid apps selected. Exiting.${RESET}"
     exit 1
+fi
+
+if [ "$NON_INTERACTIVE" = false ]; then
+    ALREADY_INSTALLED=()
+    NOT_INSTALLED=()
+    for IDX in "${CHOSEN_INDICES[@]}"; do
+        BIN="${APP_BINS[$IDX]}"
+        if command -v "$BIN" >/dev/null 2>&1 || [ -x "$HOME/.local/bin/$BIN" ] || [ -x "/usr/bin/$BIN" ]; then
+            ALREADY_INSTALLED+=("$IDX")
+        else
+            NOT_INSTALLED+=("$IDX")
+        fi
+    done
+
+    if [ "${#ALREADY_INSTALLED[@]}" -gt 0 ]; then
+        echo ""
+        echo -e "${YELLOW}Already installed:${RESET}"
+        for i in "${!ALREADY_INSTALLED[@]}"; do
+            IDX="${ALREADY_INSTALLED[$i]}"
+            NUM=$((i + 1))
+            echo -e "  ${BOLD}${YELLOW}[$NUM]${RESET} ${APP_NAMES[$IDX]}"
+        done
+        REINSTALL_ANS=""
+        if [ -t 0 ]; then
+            read -r -p "Do you want to reinstall any of these? [y/N]: " REINSTALL_ANS
+        elif [ -r /dev/tty ]; then
+            read -r -p "Do you want to reinstall any of these? [y/N]: " REINSTALL_ANS </dev/tty
+        fi
+
+        REINSTALL_INDICES=()
+        if [[ "$REINSTALL_ANS" =~ ^[Yy]$ ]]; then
+            REINSTALL_WHICH=""
+            if [ -t 0 ]; then
+                read -r -p "Which ones? (numbers separated by spaces/commas, or 'a' for all) [a]: " REINSTALL_WHICH
+            elif [ -r /dev/tty ]; then
+                read -r -p "Which ones? (numbers separated by spaces/commas, or 'a' for all) [a]: " REINSTALL_WHICH </dev/tty
+            fi
+            REINSTALL_WHICH=$(echo "${REINSTALL_WHICH:-a}" | tr ',' ' ' | tr -d '\r')
+            if [[ "$REINSTALL_WHICH" =~ ^[Aa]$ ]]; then
+                REINSTALL_INDICES=("${ALREADY_INSTALLED[@]}")
+            else
+                for TOKEN in $REINSTALL_WHICH; do
+                    if [[ "$TOKEN" =~ ^[0-9]+$ ]]; then
+                        R_POS=$((TOKEN - 1))
+                        if [ "$R_POS" -ge 0 ] && [ "$R_POS" -lt "${#ALREADY_INSTALLED[@]}" ]; then
+                            REINSTALL_INDICES+=("${ALREADY_INSTALLED[$R_POS]}")
+                        fi
+                    fi
+                done
+            fi
+        fi
+
+        CHOSEN_INDICES=("${NOT_INSTALLED[@]}" "${REINSTALL_INDICES[@]}")
+        if [ "${#CHOSEN_INDICES[@]}" -eq 0 ]; then
+            echo -e "${YELLOW}Nothing to install. Exiting.${RESET}"
+            exit 0
+        fi
+    fi
 fi
 
 if [ "$NON_INTERACTIVE" = false ]; then
