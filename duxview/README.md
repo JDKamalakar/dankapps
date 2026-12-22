@@ -1,125 +1,56 @@
-# DankView (`dview`)
+<div align="center">
 
-Image viewer for [Dux Shell](https://github.com/duxlabs-dev/dux-shell), formerly DankMaterialShell (DMS).
+<a href="https://github.com/JDKamalakar/duxview">
+    <img src="https://raw.githubusercontent.com/AvengeMedia/DankMaterialShell/f2df53afcd0870445e7f3cd45e91ac135a04442e/assets/danklogo.svg" alt="DUX Gallery Logo" title="DUX Gallery Logo" width="80"/>
+</a>
 
-> [!NOTE]
-> DankView runs on [dux-qt-runtime](https://github.com/duxlabs-dev/dux-qt-runtime) with or without Dux Shell. With Dux Shell it follows the shell theme and uses the `dms` CLI for trash, wallpaper, clipboard and notifications; without it those actions are unavailable.
+# [DUX Gallery](#)
 
-<p align="center">
-  <img src="assets/preview.png" alt="DankView Preview" width="49%">
-  <img src="assets/preview_1.png" alt="DankView Inspector" width="49%">
-</p>
+### Material 3 Expressive Image Viewer & Cloud Gallery
 
+A fast, translucent **Material 3 Expressive** gallery and image viewer for **DankMaterialShell (DMS)** and **Quickshell**, with integrated Google Photos **Cloud** sync.
 
-## Keyboard Shortcuts
+[![DMS Compatible](https://img.shields.io/badge/DMS-Compatible-purple.svg?labelColor=27303D)](https://github.com/Dank-Material-Shell)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?labelColor=27303D&color=0877d2)](https://github.com/JDKamalakar/dankapps/blob/main/LICENSE)
+[![Maintenance Status](https://img.shields.io/badge/Status-Maintained-green.svg?labelColor=27303D&color=946300)](https://github.com/JDKamalakar/duxview/graphs/commit-activity)
 
-| Category | Shortcut | Action |
-|---|---|---|
-| **Navigation** | `Right` / `Space` / `PageDown` | Next image |
-| | `Left` / `Backspace` / `PageUp` | Previous image |
-| **Zoom & View** | `+` / `=` / `Wheel Up` | Zoom in |
-| | `-` / `Wheel Down` | Zoom out |
-| | `0` | Fit to window (best fit) |
-| | `1` / `Ctrl + 1` | Actual size (1:1 pixel scale) |
-| | `Double Click` | Toggle 200% zoom / fit |
-| | `Scroll on Zoom FAB` | Zoom in / out; click to reset zoom |
-| **Transform** | `r` | Rotate clockwise (90°) |
-| | `l` / `Shift + r` | Rotate counter-clockwise (90°) |
-| | `h` / `m` / `Ctrl + M` | Flip horizontally |
-| | `v` | Flip vertically |
-| **Actions** | `c` / `Ctrl + C` | Copy image to clipboard |
-| | `x` / `Ctrl + X` | Toggle Crop tool |
-| | `a` | Annotate image in Quick Capture (via Dux Shell IPC) |
-| | `s` / `Ctrl + S` | Save As / Export image |
-| | `p` / `Ctrl + P` | Print image |
-| | `w` / `Ctrl + W` | Set as wallpaper |
-| **File & Trash** | `o` / `Ctrl + O` | Open image dialog |
-| | `d` / `Delete` | Move image to trash (`dms trash put`) |
-| | `u` / `z` / `Ctrl + Z` | Undo trash (restore last trashed image) |
-| **Window & UI** | `f` / `F11` | Toggle maximize / fullscreen |
-| | `i` | Toggle EXIF inspector |
-| | `k` / `Tab` | Toggle Lock UI / Clean View (hide all controls) |
-| | `Esc` | Close dialog / exit crop / close inspector / unlock UI / quit |
+## Download
 
-## CLI Usage
+[![GitHub Releases](https://img.shields.io/badge/Download-Latest%20Release-06599d?style=flat-square&logo=github&logoColor=white)](https://github.com/JDKamalakar/duxview/releases)
+[![DUX Apps Suite](https://img.shields.io/badge/Main%20Repo-dankapps-purple?style=flat-square&logo=github&logoColor=white)](https://github.com/JDKamalakar/dankapps)
 
-```bash
-dview photo.jpg                  # Open image
-dview -f photo.jpg               # Open in fullscreen
-dview -info photo.jpg            # Print EXIF metadata JSON (headless)
-dview -list /path/to/folder      # List directory images JSON (headless)
-dview -v                         # Print version
-```
+</div>
+
+## Features
+
+- **Google Photos Cloud Sync**: Incremental background auto-sync via CDP browser session or Google Photos Picker.
+- **Dedicated Cloud Section**: Always-pinned **Cloud** header in both sidebar and Albums view with bundled Google Photos icon.
+- **Timeline Merging**: Cloud media is merged into the main Timeline chronologically by capture date.
+- **Lazy Full-Res Loading**: Syncs lightweight thumbnails first and fetches full-resolution media on open (with automatic 24h cache cleanup).
+- **Quick Refresh**: First-segment Refresh button with `DLoadingIndicator` directly next to the search bar.
+- **Split Account Settings**: Separate **Account**, **Account Actions** (with smooth hover animations), and **OAuth Credentials** (required only for Pick Photos, with validation popup).
+- **Built-in Video Player**: Integrated video playback with `DSlider` formatted drag-bar timestamp pill (`mm:ss`).
+- **Unified M3E UI**: Synchronized themes, translucent blur, EXIF inspector, favorites, and customizable sidebar.
 
 ## Installation
 
-### Arch Linux (AUR)
-
 ```bash
-yay -S dankview-git
+# Quick install via dankapps installer
+curl -fsSL https://raw.githubusercontent.com/JDKamalakar/dankapps/main/install.sh | bash -s -- --apps view
 ```
 
-### From Source
-
-#### Dependencies
-
-- [Dux Shell](https://github.com/duxlabs-dev/dux-shell) 2.0.0 or newer (optional; needed for trash, wallpaper, clipboard and notifications)
-- [dux-qt-runtime](https://github.com/duxlabs-dev/dux-qt-runtime) (the `dux-qt-runtime` package; without it, `make` builds it from the submodule and embeds it)
-- Go 1.27 or newer (required by `core/go.mod`)
-
-#### Install the 0.1.0 source release
+Or build from source inside [dankapps](https://github.com/JDKamalakar/dankapps):
 
 ```bash
-git clone https://github.com/hthienloc/dankapps.git
-cd dankapps
-git checkout dankview-v0.1.0
-cd dankview
-make install-user
-```
-
-The AUR package remains available for Arch Linux. Use the tagged source steps above to build this exact release.
-
-#### Build Commands
-
-```bash
-# Build binary
-make dev
-
-# Run
-make run <image>
-
-# Run tests
-make test
-
-# Install to ~/.local/bin
-make install-user
-
-# Or install system-wide
+git clone --recursive https://github.com/JDKamalakar/dankapps.git
+cd dankapps/duxview
 make && sudo make install
 ```
 
-## Performance & Benchmarks
+<div align="center">
 
-Measured on Linux (Wayland / Niri) opening a 4K image (3839×2159 PNG, 345 KB), averaging 3 consecutive runs from command invocation to window surface mapping:
+### Credits
 
-| Image Viewer | Tech Stack | Avg Startup | Min Startup | Steady RAM (RSS) |
-|---|---|---|---|---|
-| **Gwenview** | C++ / Qt 6 / KDE Frameworks | **713 ms** | **610 ms** | ~209 MB |
-| **DankView (`dview`)** | Go wrapper + Quickshell (Qt 6 / QML) | **2,509 ms** | **1,876 ms** | ~253 MB |
-| **Loupe** | Rust / GTK 4 / Libadwaita (GNOME) | **3,802 ms** | **3,255 ms** | ~188 MB |
+Part of the [DUX Apps Suite](https://github.com/JDKamalakar/dankapps) for [Dank Material Shell](https://github.com/DankMaterialShell).
 
-> [!NOTE]
-> - **Gwenview** leads in startup speed thanks to precompiled native C++ binaries and preloaded system Qt/KDE shared libraries.
-> - **DankView** outperforms modern GTK4/Libadwaita viewers (Loupe) by ~1.3s while offering native Material 3 Expressive styling and Dux Shell Matugen palette integration.
-> - **Loupe** incurs additional overhead from its Glycin sandboxed IPC decoding architecture.
-
-## Credits & Acknowledgements
-
-Special thanks to the community members who helped shape the design and conception of DankView:
-
-- **Zurvan** (Discord) — Core design inspiration and UI concepts.
-- **Stumbling** (Discord) & **bbedward** — Invaluable feedback, critique, and quality insights.
-
-## License
-
-MIT
+</div>
