@@ -344,15 +344,13 @@ BATCH_PKG_NAMES=()
 for IDX in "${CHOSEN_INDICES[@]}"; do
     NAME="${APP_NAMES[$IDX]}"
     DIR="${APP_DIRS[$IDX]}"
-    echo ""
-    echo -e "${BOLD}${BLUE}>>> Installing $NAME ...${RESET}"
-
-    for old_id in com.danklinux.dankvideo dev.duxlabs.dankvideo com.danklinux.dankview dev.duxlabs.dankview com.danklinux.dankclock dev.duxlabs.dankclock com.danklinux.dankcalc dev.duxlabs.dankcalc; do
-        rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/applications/${old_id}.desktop"
-        rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps/${old_id}.svg"
-    done
-
     if [ "$REMOTE_INSTALL" = true ] || [ "$INSTALL_SOURCE" = "release" ]; then
+        echo ""
+        if [ "$INSTALL_SOURCE" = "git" ]; then
+            echo -e "${BOLD}${BLUE}>>> Building & installing $NAME ...${RESET}"
+        else
+            echo -e "${BOLD}${BLUE}>>> Fetching $NAME ...${RESET}"
+        fi
         TMP_DIR=$(mktemp -d)
         INSTALLED=false
         if [ "$INSTALL_SOURCE" = "git" ]; then
