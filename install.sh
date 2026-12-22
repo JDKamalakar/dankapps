@@ -13,6 +13,7 @@ ROOT_DIR="$( cd -P "$( dirname "$SOURCE" )" >/dev/null 2>&1 && pwd )"
 NON_INTERACTIVE=false
 INSTALL_ALL=false
 FLAG_APPS=""
+INSTALL_SOURCE="release" # "release" or "git"
 
 show_help() {
     echo "Usage: install.sh [OPTIONS] [APPS...]"
@@ -20,6 +21,8 @@ show_help() {
     echo "Options:"
     echo "  -a, --all            Install all apps without prompting"
     echo "  --apps <list>        Comma-separated list of apps (e.g. clock,calc,gamehub)"
+    echo "  --release            Install from GitHub Release packages (default)"
+    echo "  --git                Install latest from Git (main branch, builds from source)"
     echo "  -y, --yes            Skip interactive prompts"
     echo "  -h, --help           Show this help message"
     echo ""
@@ -41,6 +44,14 @@ while [[ $# -gt 0 ]]; do
         --apps=*|--app=*)
             FLAG_APPS="${1#*=}"
             NON_INTERACTIVE=true
+            shift
+            ;;
+        --release)
+            INSTALL_SOURCE="release"
+            shift
+            ;;
+        --git)
+            INSTALL_SOURCE="git"
             shift
             ;;
         -y|--yes)
@@ -236,8 +247,27 @@ if [ "${#CHOSEN_INDICES[@]}" -eq 0 ]; then
     exit 1
 fi
 
+if [ "$NON_INTERACTIVE" = false ]; then
+    echo ""
+    echo -e "${BOLD}Select install source:${RESET}"
+    echo -e "  ${BOLD}${GREEN}[1]${RESET} Release version (prebuilt package from GitHub Releases)"
+    echo -e "  ${BOLD}${GREEN}[2]${RESET} Git version (latest from main branch, build from source)"
+    echo ""
+    SOURCE_CHOICE=""
+    if [ -t 0 ]; then
+        read -r -p "Choose source [1/2] (default 1): " SOURCE_CHOICE
+    elif [ -r /dev/tty ]; then
+        read -r -p "Choose source [1/2] (default 1): " SOURCE_CHOICE </dev/tty
+    fi
+    if [ "$SOURCE_CHOICE" = "2" ]; then
+        INSTALL_SOURCE="git"
+    else
+        INSTALL_SOURCE="release"
+    fi
+fi
+
 echo ""
-echo -e "${BOLD}${CYAN}Starting installation...${RESET}"
+echo -e "${BOLD}${CYAN}Starting installation ($INSTALL_SOURCE)...${RESET}"
 
 FAILED_APPS=()
 SUCCESS_APPS=()
@@ -253,31 +283,38 @@ for IDX in "${CHOSEN_INDICES[@]}"; do
         rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps/${old_id}.svg"
     done
 
-    if [ "$REMOTE_INSTALL" = true ]; then
-        RELEASE_JSON=$(curl -fsSL "https://api.github.com/repos/JDKamalakar/dankapps/releases/tags/$DIR" 2>/dev/null || true)
+    if [ "$REMOTE_INSTALL" = true ] || [ "$INSTALL_SOURCE" = "release" ]; then
         TMP_DIR=$(mktemp -d)
         INSTALLED=false
-        if command -v apt-get >/dev/null 2>&1; then
-            DEB_URL=$(echo "$RELEASE_JSON" | grep -oE "https://[^\"]+\.deb" | head -n 1 || true)
-            if [ -n "$DEB_URL" ] && curl -fsSL "$DEB_URL" -o "$TMP_DIR/$DIR.deb" && sudo apt-get install -y "$TMP_DIR/$DIR.deb"; then
-                INSTALLED=true
-            fi
-        elif command -v dnf >/dev/null 2>&1; then
-            RPM_URL=$(echo "$RELEASE_JSON" | grep -oE "https://[^\"]+\.rpm" | head -n 1 || true)
-            if [ -n "$RPM_URL" ] && curl -fsSL "$RPM_URL" -o "$TMP_DIR/$DIR.rpm" && sudo dnf install -y "$TMP_DIR/$DIR.rpm"; then
-                INSTALLED=true
-            fi
-        fi
-        if [ "$INSTALLED" = false ]; then
-            SRC_URL=$(echo "$RELEASE_JSON" | grep -oE "https://[^\"]+-src\.tar\.gz" | head -n 1 || true)
-            if [ -n "$SRC_URL" ] && curl -fsSL "$SRC_URL" -o "$TMP_DIR/$DIR.tar.gz" && tar -xzf "$TMP_DIR/$DIR.tar.gz" -C "$TMP_DIR" && make -C "$TMP_DIR/$DIR" install-user; then
-                INSTALLED=true
-            fi
-        fi
-        if [ "$INSTALLED" = false ]; then
-            echo -e "${YELLOW}No prebuilt release found for '$DIR'; falling back to building from main...${RESET}"
+        if [ "$INSTALL_SOURCE" = "git" ]; then
+            echo -e "${CYAN}Installing latest '$DIR' from Git (main)...${RESET}"
             if git clone --depth 1 --recursive https://github.com/JDKamalakar/dankapps.git "$TMP_DIR/repo" && [ -d "$TMP_DIR/repo/$DIR" ] && make -C "$TMP_DIR/repo/$DIR" install-user; then
                 INSTALLED=true
+            fi
+        else
+            RELEASE_JSON=$(curl -fsSL "https://api.github.com/repos/JDKamalakar/dankapps/releases/tags/$DIR" 2>/dev/null || true)
+            if command -v apt-get >/dev/null 2>&1; then
+                DEB_URL=$(echo "$RELEASE_JSON" | grep -oE "https://[^\"]+\.deb" | head -n 1 || true)
+                if [ -n "$DEB_URL" ] && curl -fsSL "$DEB_URL" -o "$TMP_DIR/$DIR.deb" && sudo apt-get install -y "$TMP_DIR/$DIR.deb"; then
+                    INSTALLED=true
+                fi
+            elif command -v dnf >/dev/null 2>&1; then
+                RPM_URL=$(echo "$RELEASE_JSON" | grep -oE "https://[^\"]+\.rpm" | head -n 1 || true)
+                if [ -n "$RPM_URL" ] && curl -fsSL "$RPM_URL" -o "$TMP_DIR/$DIR.rpm" && sudo dnf install -y "$TMP_DIR/$DIR.rpm"; then
+                    INSTALLED=true
+                fi
+            fi
+            if [ "$INSTALLED" = false ]; then
+                SRC_URL=$(echo "$RELEASE_JSON" | grep -oE "https://[^\"]+-src\.tar\.gz" | head -n 1 || true)
+                if [ -n "$SRC_URL" ] && curl -fsSL "$SRC_URL" -o "$TMP_DIR/$DIR.tar.gz" && tar -xzf "$TMP_DIR/$DIR.tar.gz" -C "$TMP_DIR" && make -C "$TMP_DIR/$DIR" install-user; then
+                    INSTALLED=true
+                fi
+            fi
+            if [ "$INSTALLED" = false ]; then
+                echo -e "${YELLOW}No prebuilt release found for '$DIR'; falling back to building from main...${RESET}"
+                if git clone --depth 1 --recursive https://github.com/JDKamalakar/dankapps.git "$TMP_DIR/repo" && [ -d "$TMP_DIR/repo/$DIR" ] && make -C "$TMP_DIR/repo/$DIR" install-user; then
+                    INSTALLED=true
+                fi
             fi
         fi
         rm -rf "$TMP_DIR"
