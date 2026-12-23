@@ -440,11 +440,11 @@ if [ "${#BATCH_PKGS[@]}" -gt 0 ]; then
     echo -e "${BOLD}${CYAN}Installing ${#BATCH_PKGS[@]} downloaded package(s) together...${RESET}"
     BATCH_OK=false
     if command -v apt-get >/dev/null 2>&1; then
-        if sudo bash -c 'apt-get remove -y dankclock dankcalc dankvideo dankview dankgamehub >/dev/null 2>&1 || true; apt-get install -y "$@"' _ "${BATCH_PKGS[@]}"; then
+        if sudo bash -c 'apt-get remove -y dankclock dankcalc dankvideo dankview dankgamehub duxclock duxcalc duxcalculator duxvideo duxview duxgamehub duzzle >/dev/null 2>&1 || true; apt-get install -y "$@"' _ "${BATCH_PKGS[@]}"; then
             BATCH_OK=true
         fi
     elif command -v dnf >/dev/null 2>&1; then
-        if sudo bash -c 'dnf remove -y dankclock dankcalc dankvideo dankview dankgamehub >/dev/null 2>&1 || true; dnf install -y "$@"' _ "${BATCH_PKGS[@]}"; then
+        if sudo bash -c 'dnf remove -y dankclock dankcalc dankvideo dankview dankgamehub duxclock duxcalc duxcalculator duxvideo duxview duxgamehub duzzle >/dev/null 2>&1 || true; dnf install -y "$@"' _ "${BATCH_PKGS[@]}"; then
             BATCH_OK=true
         fi
     fi
