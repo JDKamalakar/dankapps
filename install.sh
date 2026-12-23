@@ -373,12 +373,21 @@ for IDX in "${CHOSEN_INDICES[@]}"; do
                     continue
                 fi
             elif command -v dnf >/dev/null 2>&1; then
-                RPM_URL=$(echo "$RELEASE_JSON" | grep -oE "https://[^\"]+\.rpm" | head -n 1 || true)
-                if [ -n "$RPM_URL" ] && curl -fsSL "$RPM_URL" -o "$TMP_DIR/$DIR.rpm"; then
-                    BATCH_PKGS+=("$TMP_DIR/$DIR.rpm")
-                    BATCH_PKG_NAMES+=("$NAME")
-                    continue
+                # Prebuilt RPMs are currently built on Ubuntu against Qt 6.8.2 (Qt_6_PRIVATE_API),
+                # which is incompatible with Fedora's Qt 6.x private API symbol versions.
+                echo -e "${YELLOW}Prebuilt RPM for '$DIR' is incompatible with Fedora Qt 6; building from source instead...${RESET}"
+                if git clone --depth 1 --recursive https://github.com/JDKamalakar/dankapps.git "$TMP_DIR/repo" && [ -d "$TMP_DIR/repo/$DIR" ] && GOTOOLCHAIN=auto make -C "$TMP_DIR/repo/$DIR" install-user; then
+                    INSTALLED=true
                 fi
+                rm -rf "$TMP_DIR"
+                if [ "$INSTALLED" = true ]; then
+                    echo -e "${GREEN}✓ Successfully installed $NAME${RESET}"
+                    SUCCESS_APPS+=("$NAME")
+                else
+                    echo -e "${RED}✗ Failed to install $NAME${RESET}"
+                    FAILED_APPS+=("$NAME")
+                fi
+                continue
             fi
             if [ "$INSTALLED" = false ]; then
                 SRC_URL=$(echo "$RELEASE_JSON" | grep -oE "https://[^\"]+-src\.tar\.gz" | head -n 1 || true)
