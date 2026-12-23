@@ -4,3 +4,5 @@ Ref/
 
 /build/
 */core/internal/qtruntimeembed/lib/
+
+install-local.sh
