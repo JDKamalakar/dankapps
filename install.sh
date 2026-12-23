@@ -360,7 +360,7 @@ for IDX in "${CHOSEN_INDICES[@]}"; do
                     INSTALLED=true
                 fi
             else
-                if git clone --depth 1 --recursive "https://github.com/JDKamalakar/$DIR.git" "$TMP_DIR/repo" && make -C "$TMP_DIR/repo" install-user; then
+                if git clone --depth 1 --recursive "https://github.com/JDKamalakar/$DIR.git" "$TMP_DIR/repo" && GOTOOLCHAIN=auto make -C "$TMP_DIR/repo" install-user; then
                     INSTALLED=true
                 fi
             fi
@@ -403,7 +403,7 @@ for IDX in "${CHOSEN_INDICES[@]}"; do
                         INSTALLED=true
                     fi
                 else
-                    if git clone --depth 1 --recursive "https://github.com/JDKamalakar/$DIR.git" "$TMP_DIR/repo" && make -C "$TMP_DIR/repo" install-user; then
+                    if git clone --depth 1 --recursive "https://github.com/JDKamalakar/$DIR.git" "$TMP_DIR/repo" && GOTOOLCHAIN=auto make -C "$TMP_DIR/repo" install-user; then
                         INSTALLED=true
                     fi
                 fi
@@ -426,7 +426,7 @@ for IDX in "${CHOSEN_INDICES[@]}"; do
         continue
     fi
 
-    if make -C "$ROOT_DIR/$DIR" install-user; then
+    if GOTOOLCHAIN=auto make -C "$ROOT_DIR/$DIR" install-user; then
         echo -e "${GREEN}✓ Successfully installed $NAME${RESET}"
         SUCCESS_APPS+=("$NAME")
     else
