@@ -355,14 +355,8 @@ for IDX in "${CHOSEN_INDICES[@]}"; do
         INSTALLED=false
         if [ "$INSTALL_SOURCE" = "git" ]; then
             echo -e "${CYAN}Installing latest '$DIR' from Git...${RESET}"
-            if [ "$DIR" = "duzzle" ]; then
-                if git clone --depth 1 --recursive https://github.com/JDKamalakar/dankapps.git "$TMP_DIR/repo" && [ -d "$TMP_DIR/repo/$DIR" ] && GOTOOLCHAIN=auto make -C "$TMP_DIR/repo/$DIR" install-user; then
-                    INSTALLED=true
-                fi
-            else
-                if git clone --depth 1 --recursive "https://github.com/JDKamalakar/$DIR.git" "$TMP_DIR/repo" && GOTOOLCHAIN=auto make -C "$TMP_DIR/repo" install-user; then
-                    INSTALLED=true
-                fi
+            if git clone --depth 1 --recursive https://github.com/JDKamalakar/dankapps.git "$TMP_DIR/repo" && [ -d "$TMP_DIR/repo/$DIR" ] && GOTOOLCHAIN=auto make -C "$TMP_DIR/repo/$DIR" install-user; then
+                INSTALLED=true
             fi
         else
             if [ "$DIR" = "duzzle" ]; then
@@ -398,14 +392,8 @@ for IDX in "${CHOSEN_INDICES[@]}"; do
             fi
             if [ "$INSTALLED" = false ]; then
                 echo -e "${YELLOW}No prebuilt release found for '$DIR'; falling back to building from Git...${RESET}"
-                if [ "$DIR" = "duzzle" ]; then
-                    if git clone --depth 1 --recursive https://github.com/JDKamalakar/dankapps.git "$TMP_DIR/repo" && [ -d "$TMP_DIR/repo/$DIR" ] && GOTOOLCHAIN=auto make -C "$TMP_DIR/repo/$DIR" install-user; then
-                        INSTALLED=true
-                    fi
-                else
-                    if git clone --depth 1 --recursive "https://github.com/JDKamalakar/$DIR.git" "$TMP_DIR/repo" && GOTOOLCHAIN=auto make -C "$TMP_DIR/repo" install-user; then
-                        INSTALLED=true
-                    fi
+                if git clone --depth 1 --recursive https://github.com/JDKamalakar/dankapps.git "$TMP_DIR/repo" && [ -d "$TMP_DIR/repo/$DIR" ] && GOTOOLCHAIN=auto make -C "$TMP_DIR/repo/$DIR" install-user; then
+                    INSTALLED=true
                 fi
             fi
         fi
