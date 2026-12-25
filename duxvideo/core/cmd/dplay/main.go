@@ -77,7 +77,13 @@ func main() {
 	printInfo := flag.Bool("info", false, "print video metadata as JSON and exit")
 	printList := flag.Bool("list", false, "print directory video list as JSON and exit")
 	galleryFlag := flag.Bool("gallery", false, "print video gallery data as JSON and exit")
-	excludeFlag := flag.String("exclude", "", "comma-separated directory paths or names to exclude from gallery scanning")
+	var excludeList []string
+	flag.Func("exclude", "directory path to exclude from gallery scanning (repeatable)", func(v string) error {
+		if strings.TrimSpace(v) != "" {
+			excludeList = append(excludeList, strings.TrimSpace(v))
+		}
+		return nil
+	})
 	restoreFlag := flag.Bool("restore", false, "restore trashed video and exit")
 
 	flag.Usage = func() {
@@ -103,16 +109,7 @@ func main() {
 			}
 		}
 
-		var excluded []string
-		if *excludeFlag != "" {
-			for _, part := range strings.Split(*excludeFlag, ",") {
-				part = strings.TrimSpace(part)
-				if part != "" {
-					excluded = append(excluded, part)
-				}
-			}
-		}
-
+		excluded := excludeList
 		data, err := fs.ScanVideoGallery(rootDir, excluded, extraDirs...)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Error scanning video gallery: %v\n", err)

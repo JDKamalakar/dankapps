@@ -146,11 +146,20 @@ Singleton {
     property alias videoViewStates: adapter.videoViewStates
     property alias playlistPlaybackStates: adapter.playlistPlaybackStates
     property alias customVideoThumbnails: adapter.customVideoThumbnails
+    property alias videoZoomLevels: adapter.videoZoomLevels
+    property alias videoFitModes: adapter.videoFitModes
+    property alias playlistFitModes: adapter.playlistFitModes
+    property alias videoBookmarks: adapter.videoBookmarks
     property alias customPlaylistThumbnails: adapter.customPlaylistThumbnails
     property alias videoPlaybackStates: adapter.videoPlaybackStates
     property alias subtitleShowContainer: adapter.subtitleShowContainer
     property alias allowExtendedVolume: adapter.allowExtendedVolume
     property alias sessionRestoreMode: adapter.sessionRestoreMode
+    property alias ottPlaylistUi: adapter.ottPlaylistUi
+    property alias ottAutoMetadataPopup: adapter.ottAutoMetadataPopup
+    property alias ottAnimeProviderPriority: adapter.ottAnimeProviderPriority
+    property alias ottNonAnimeProviderPriority: adapter.ottNonAnimeProviderPriority
+    property alias playlistMetadata: adapter.playlistMetadata
     property alias lastSessionFileList: adapter.lastSessionFileList
     property alias lastSessionIndex: adapter.lastSessionIndex
     property alias lastSessionWasPlaying: adapter.lastSessionWasPlaying
@@ -250,11 +259,20 @@ Singleton {
             property var videoViewStates: ({})
             property var playlistPlaybackStates: ({})
             property var customVideoThumbnails: ({})
+            property var videoZoomLevels: ({})
+            property var videoFitModes: ({})
+            property var playlistFitModes: ({})
+            property var videoBookmarks: ({})
             property var customPlaylistThumbnails: ({})
             property var videoPlaybackStates: ({})
             property bool subtitleShowContainer: true
             property bool allowExtendedVolume: false
             property string sessionRestoreMode: "paused_mini"
+            property bool ottPlaylistUi: false
+            property bool ottAutoMetadataPopup: true
+            property string ottAnimeProviderPriority: "jikan"
+            property string ottNonAnimeProviderPriority: "tmdb"
+            property var playlistMetadata: ({})
             property var lastSessionFileList: []
             property int lastSessionIndex: 0
             property bool lastSessionWasPlaying: false

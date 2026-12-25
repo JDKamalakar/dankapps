@@ -306,25 +306,41 @@ Singleton {
 
     function addToQueue(path) {
         if (!path) return;
-        if (root.fileList.length === 0) {
-            playVideoList([path], 0);
+        if (root.fileList.length === 0 || (root.galleryMode && !root.miniPlayerMode && !root.isPlaying)) {
+            root.activePlaylistName = "";
+            root.playlistShuffled = false;
+            root.fileList = [path];
+            root.currentIndex = 0;
+            root.galleryMode = true;
+            root.miniPlayerMode = true;
+            root.isPlaying = true;
             return;
         }
+        root.activePlaylistName = "";
         const list = root.fileList.slice();
         list.push(path);
         root.fileList = list;
     }
 
-    function playCustomPlaylist(name) {
+    function playCustomPlaylist(name, startTarget) {
         const list = customPlaylists[name];
         if (Array.isArray(list) && list.length > 0) {
+            let startIdx = 0;
+            if (typeof startTarget === "number") {
+                startIdx = Math.max(0, Math.min(list.length - 1, startTarget));
+            } else if (typeof startTarget === "string" && startTarget !== "") {
+                const found = list.indexOf(startTarget);
+                if (found >= 0) startIdx = found;
+            }
             activePlaylistName = name;
             playlistShuffled = false;
-            playVideoList(list, 0);
+            activeBookmarkRange = null;
+            _bookmarkQueue = [];
+            playVideoList(list, startIdx);
             const st = (SettingsData.playlistPlaybackStates && SettingsData.playlistPlaybackStates[name]) ? SettingsData.playlistPlaybackStates[name] : null;
             if (st) {
                 playlistLoopMode = st.loopMode || 0;
-                if (st.shuffled) toggleShufflePlaylist();
+                if (st.shuffled && typeof startTarget !== "string") toggleShufflePlaylist();
             }
         }
     }
@@ -347,46 +363,12 @@ Singleton {
     property real duration: 0 // in ms
     property real volume: 1.0
     property bool isMuted: false
-    readonly property PwNode _pwSink: Pipewire.defaultAudioSink
-
-    PwObjectTracker {
-        objects: root._pwSink ? [root._pwSink] : []
-    }
-
-    on_PwSinkChanged: {
-        if (_pwSink && _pwSink.audio) {
-            const v = Math.max(0.0, _pwSink.audio.volume);
-            volume = SettingsData.allowExtendedVolume ? v : Math.min(1.0, v);
-            isMuted = _pwSink.audio.muted;
-        }
-    }
 
     Connections {
         target: SettingsData
         function onAllowExtendedVolumeChanged() {
-            if (root._pwSink && root._pwSink.audio) {
-                const v = Math.max(0.0, root._pwSink.audio.volume);
-                root.volume = SettingsData.allowExtendedVolume ? v : Math.min(1.0, v);
-            } else if (!SettingsData.allowExtendedVolume) {
+            if (!SettingsData.allowExtendedVolume) {
                 root.volume = Math.min(1.0, root.volume);
-            }
-        }
-    }
-
-    Connections {
-        target: root._pwSink ? root._pwSink.audio : null
-        function onVolumeChanged() {
-            if (root._pwSink && root._pwSink.audio) {
-                const v = Math.max(0.0, root._pwSink.audio.volume);
-                const sysVol = SettingsData.allowExtendedVolume ? v : Math.min(1.0, v);
-                if (Math.abs(root.volume - sysVol) > 0.001) {
-                    root.volume = sysVol;
-                }
-            }
-        }
-        function onMutedChanged() {
-            if (root._pwSink && root._pwSink.audio && root.isMuted !== root._pwSink.audio.muted) {
-                root.isMuted = root._pwSink.audio.muted;
             }
         }
     }
@@ -402,30 +384,58 @@ Singleton {
         externalSubtitlePath = fileUrl ? fileUrl.toString() : "";
         if (externalSubtitlePath !== "") activeSubtitleTrack = 999;
     }
+    function cacheCustomImage(src, onDone) {
+        if (!src) return;
+        const clean = src.replace(/^file:\/\//, "").trim();
+        if (!clean) return;
+        if (clean.indexOf("/.local/share/duxvideo/covers/") !== -1) {
+            if (onDone) onDone(clean);
+            return;
+        }
+        const proc = Qt.createQmlObject('import Quickshell.Io; Process { stdout: StdioCollector {} }', root);
+        proc.command = [
+            "sh", "-c",
+            "DIR=\"${XDG_DATA_HOME:-$HOME/.local/share}/duxvideo/covers\"; mkdir -p \"$DIR\"; H=$(printf '%s' \"$1\" | md5sum | cut -d' ' -f1); OUT=\"$DIR/$H.jpg\"; case \"$1\" in http://*|https://*) curl -fsSL \"$1\" -o \"$OUT\" 2>/dev/null ;; *) cp -f \"$1\" \"$OUT\" 2>/dev/null ;; esac && [ -s \"$OUT\" ] && echo \"$OUT\"",
+            "sh", clean
+        ];
+        proc.stdout.onStreamFinished.connect(function() {
+            const cached = proc.stdout.text.trim();
+            if (onDone) onDone(cached !== "" ? cached : clean);
+            proc.destroy();
+        });
+        proc.running = true;
+    }
+
     function setCustomVideoThumbnail(videoPath, thumbPath) {
         if (!videoPath || !thumbPath) return;
-        const all = Object.assign({}, SettingsData.customVideoThumbnails || {});
-        all[videoPath] = thumbPath;
-        SettingsData.customVideoThumbnails = all;
-        if (galleryData && Array.isArray(galleryData.allVideos)) {
-            const updated = galleryData.allVideos.slice();
-            for (let i = 0; i < updated.length; i++) {
-                if (updated[i] && updated[i].path === videoPath) {
-                    updated[i] = Object.assign({}, updated[i], { thumbnail: thumbPath });
+        cacheCustomImage(thumbPath, function(cachedPath) {
+            const all = Object.assign({}, SettingsData.customVideoThumbnails || {});
+            all[videoPath] = cachedPath;
+            SettingsData.customVideoThumbnails = all;
+            if (galleryData && Array.isArray(galleryData.allVideos)) {
+                const updated = galleryData.allVideos.slice();
+                for (let i = 0; i < updated.length; i++) {
+                    if (updated[i] && updated[i].path === videoPath) {
+                        updated[i] = Object.assign({}, updated[i], { thumbnail: cachedPath });
+                    }
                 }
+                galleryData = Object.assign({}, galleryData, { allVideos: updated });
             }
-            galleryData = Object.assign({}, galleryData, { allVideos: updated });
-        }
+        });
     }
     function setCustomPlaylistThumbnail(playlistName, thumbPath) {
         if (!playlistName) return;
-        const all = Object.assign({}, SettingsData.customPlaylistThumbnails || {});
         if (!thumbPath) {
+            const all = Object.assign({}, SettingsData.customPlaylistThumbnails || {});
             delete all[playlistName];
-        } else {
-            all[playlistName] = thumbPath;
+            SettingsData.customPlaylistThumbnails = all;
+            return;
         }
-        SettingsData.customPlaylistThumbnails = all;
+        cacheCustomImage(thumbPath, function(cachedPath) {
+            const all = Object.assign({}, SettingsData.customPlaylistThumbnails || {});
+            all[playlistName] = cachedPath;
+            SettingsData.customPlaylistThumbnails = all;
+        });
     }
     property real _lastSavedPosMs: 0
     function saveVideoPlaybackState() {
@@ -444,7 +454,167 @@ Singleton {
         if (!path || !SettingsData.videoPlaybackStates) return null;
         return SettingsData.videoPlaybackStates[path] || null;
     }
+    property real bookmarkStartMs: -1
+    property string bookmarkStartPath: ""
+    property var activeBookmarkRange: null
+    property var _bookmarkQueue: []
+    signal bookmarkTransitionRequested()
+
+    function formatTimeMs(ms) {
+        if (isNaN(ms) || ms < 0) return "00:00:000";
+        const totalMs = Math.round(ms);
+        const millis = totalMs % 1000;
+        const totalSec = Math.floor(totalMs / 1000);
+        const sec = totalSec % 60;
+        const totalMin = Math.floor(totalSec / 60);
+        const p2 = n => (n < 10 ? "0" : "") + n;
+        const p3 = n => (n < 10 ? "00" : (n < 100 ? "0" : "")) + n;
+        return p2(totalMin) + ":" + p2(sec) + ":" + p3(millis);
+    }
+
+    function parseTimeMs(str) {
+        const s = (str || "").toString().trim();
+        if (!s) return -1;
+        const parts = s.split(":").map(p => Number(p.trim()));
+        if (parts.some(n => isNaN(n) || n < 0)) return -1;
+        if (parts.length === 1) return Math.round(parts[0] * 1000);
+        if (parts.length === 2) return Math.round((parts[0] * 60 + parts[1]) * 1000);
+        if (parts.length === 3) return Math.round((parts[0] * 60 + parts[1]) * 1000 + parts[2]);
+        if (parts.length === 4) return Math.round((parts[0] * 3600 + parts[1] * 60 + parts[2]) * 1000 + parts[3]);
+        return -1;
+    }
+
+    function _asList(v) {
+        return (v && typeof v === "object" && typeof v.length === "number") ? Array.prototype.slice.call(v) : [];
+    }
+
+    function updateBookmark(path, idx, name, startMs, endMs) {
+        if (!path || !SettingsData.videoBookmarks) return;
+        const next = Object.assign({}, SettingsData.videoBookmarks || {});
+        const arr = _asList(next[path]);
+        if (idx < 0 || idx >= arr.length) return;
+        const s = Math.max(0, Math.min(startMs, endMs));
+        const e = Math.max(startMs, endMs);
+        arr[idx] = {
+            name: (name && name.trim() !== "") ? name.trim() : ("Section " + (idx + 1)),
+            startMs: Math.round(s),
+            endMs: Math.round(e),
+            createdAt: arr[idx].createdAt || Date.now()
+        };
+        arr.sort((a, b) => a.startMs - b.startMs);
+        next[path] = arr;
+        SettingsData.videoBookmarks = next;
+    }
+
+    function getBookmarksForVideo(path) {
+        if (!path || !SettingsData.videoBookmarks) return [];
+        return _asList(SettingsData.videoBookmarks[path]);
+    }
+
+    function addBookmark(path, name, startMs, endMs) {
+        if (!path) return "";
+        const s = Math.max(0, Math.min(startMs, endMs));
+        const e = Math.max(startMs, endMs);
+        const next = Object.assign({}, SettingsData.videoBookmarks || {});
+        const arr = _asList(next[path]);
+        const finalName = (name && name.trim() !== "") ? name.trim() : ("Section " + (arr.length + 1));
+        arr.push({ name: finalName, startMs: Math.round(s), endMs: Math.round(e), createdAt: Date.now() });
+        arr.sort((a, b) => a.startMs - b.startMs);
+        next[path] = arr;
+        SettingsData.videoBookmarks = next;
+        bookmarkStartMs = -1;
+        bookmarkStartPath = "";
+        return finalName;
+    }
+
+    function removeBookmark(path, idx) {
+        if (!path || !SettingsData.videoBookmarks) return;
+        const next = Object.assign({}, SettingsData.videoBookmarks || {});
+        const arr = _asList(next[path]);
+        if (idx < 0 || idx >= arr.length) return;
+        arr.splice(idx, 1);
+        if (arr.length === 0) delete next[path];
+        else next[path] = arr;
+        SettingsData.videoBookmarks = next;
+    }
+
+    function getBookmarksForPlaylist(plName) {
+        if (!plName || !customPlaylists || !customPlaylists[plName]) return [];
+        const paths = customPlaylists[plName] || [];
+        const out = [];
+        for (let i = 0; i < paths.length; i++) {
+            const p = paths[i];
+            const bms = getBookmarksForVideo(p);
+            const fn = p ? p.split("/").pop() : "";
+            for (let j = 0; j < bms.length; j++) {
+                out.push({
+                    path: p,
+                    fileName: fn,
+                    indexInVideo: j,
+                    name: bms[j].name || ("Section " + (j + 1)),
+                    startMs: bms[j].startMs || 0,
+                    endMs: bms[j].endMs || 0
+                });
+            }
+        }
+        return out;
+    }
+
+    function playBookmark(path, startMs, endMs, name) {
+        if (!path) return;
+        _bookmarkQueue = [];
+        activeBookmarkRange = { path: path, startMs: startMs, endMs: endMs, name: name || "Section" };
+        activePlaylistName = "";
+        if (currentFilePath === path) {
+            position = startMs;
+            isPlaying = true;
+            miniPlayerMode = false;
+            galleryMode = false;
+        } else {
+            playVideoList([path], 0);
+        }
+    }
+
+    function playPlaylistBookmarks(plName) {
+        const list = getBookmarksForPlaylist(plName);
+        if (list.length === 0) return;
+        _bookmarkQueue = list.slice(1);
+        const first = list[0];
+        activeBookmarkRange = { path: first.path, startMs: first.startMs, endMs: first.endMs, name: first.name };
+        activePlaylistName = "";
+        if (currentFilePath === first.path) {
+            position = first.startMs;
+            isPlaying = true;
+            miniPlayerMode = false;
+            galleryMode = false;
+        } else {
+            playVideoList([first.path], 0);
+        }
+    }
+
+    function advanceBookmarkQueue() {
+        if (Array.isArray(_bookmarkQueue) && _bookmarkQueue.length > 0) {
+            const nextBm = _bookmarkQueue[0];
+            _bookmarkQueue = _bookmarkQueue.slice(1);
+            bookmarkTransitionRequested();
+            activeBookmarkRange = { path: nextBm.path, startMs: nextBm.startMs, endMs: nextBm.endMs, name: nextBm.name };
+            if (currentFilePath === nextBm.path) {
+                position = nextBm.startMs;
+                isPlaying = true;
+            } else {
+                playVideoList([nextBm.path], 0);
+            }
+        } else {
+            activeBookmarkRange = null;
+            isPlaying = false;
+        }
+    }
+
     onPositionChanged: {
+        if (activeBookmarkRange && currentFilePath === activeBookmarkRange.path && activeBookmarkRange.endMs > 0 && position >= activeBookmarkRange.endMs) {
+            advanceBookmarkQueue();
+            return;
+        }
         if (currentFilePath && Math.abs(position - _lastSavedPosMs) >= 3000) {
             saveVideoPlaybackState();
         }
@@ -482,7 +652,12 @@ Singleton {
     }
 
     onCurrentFilePathChanged: {
+        if (bookmarkStartMs >= 0 && currentFilePath !== bookmarkStartPath) {
+            bookmarkStartMs = -1;
+            bookmarkStartPath = "";
+        }
         currentMeta = ({});
+        loadFitModeForCurrent();
         if (inspectorOpen && currentFilePath) {
             fetchMetadata();
         }
@@ -589,10 +764,14 @@ Singleton {
         if (!folderPath) return;
         const clean = folderPath.replace(/\/+$/, "");
         const added = (root.libraryConfig.addedFolders || []).slice();
-        const removed = (root.libraryConfig.removedFolders || []).slice();
-
-        const remIdx = removed.indexOf(clean);
-        if (remIdx !== -1) removed.splice(remIdx, 1);
+        const removed = (root.libraryConfig.removedFolders || []).filter(r => {
+            if (!r) return false;
+            const rc = r.replace(/\/+$/, "");
+            if (rc === clean) return false;
+            if (rc.startsWith(clean + "/")) return false;
+            if (clean.startsWith(rc + "/")) return false;
+            return true;
+        });
 
         if (added.indexOf(clean) === -1) {
             added.push(clean);
@@ -746,8 +925,8 @@ Singleton {
         root.isGalleryLoading = true;
         const cmd = [dplayBin, "-gallery"];
         const rem = (root.libraryConfig && Array.isArray(root.libraryConfig.removedFolders)) ? root.libraryConfig.removedFolders : [];
-        if (rem.length > 0) {
-            cmd.push("-exclude=" + rem.join(","));
+        for (let r = 0; r < rem.length; r++) {
+            if (rem[r]) cmd.push("-exclude=" + rem[r]);
         }
         const added = (root.libraryConfig && Array.isArray(root.libraryConfig.addedFolders)) ? root.libraryConfig.addedFolders : [];
         if (added.length > 0) {
@@ -780,7 +959,16 @@ Singleton {
 
     function returnToGallery() {
         root.isPlaying = false;
+        root.miniPlayerMode = false;
         root.galleryMode = true;
+        root.fileList = [];
+        root.currentIndex = 0;
+        root.activePlaylistName = "";
+        root.activeBookmarkRange = null;
+        root._bookmarkQueue = [];
+        root.bookmarkStartMs = -1;
+        root.bookmarkStartPath = "";
+        clearLastSession();
         if (!root.galleryData) {
             root.loadGallery();
         }
@@ -1014,28 +1202,45 @@ Singleton {
 
     function toggleMute() {
         isMuted = !isMuted;
-        if (_pwSink && _pwSink.audio) {
-            _pwSink.audio.muted = isMuted;
-        }
     }
 
     function setVolume(v) {
-        const clamped = SettingsData.allowExtendedVolume ? Math.max(0.0, v) : Math.max(0.0, Math.min(1.0, v));
+        const clamped = SettingsData.allowExtendedVolume ? Math.max(0.0, Math.min(2.0, v)) : Math.max(0.0, Math.min(1.0, v));
         volume = clamped;
         if (clamped > 0 && isMuted) {
             isMuted = false;
         }
-        if (_pwSink && _pwSink.audio) {
-            _pwSink.audio.volume = clamped;
-            if (clamped > 0 && _pwSink.audio.muted) {
-                _pwSink.audio.muted = false;
-            }
-        }
     }
 
+    property int keyboardSeekDeltaSec: 0
+    property real keyboardSeekTargetMs: 0
+    property bool keyboardSeekActive: false
+    property real seekTrackX: 80
+    property real seekTrackWidth: 400
+    Timer {
+        id: kbSeekResetTimer
+        interval: 900
+        repeat: false
+        onTriggered: {
+            root.keyboardSeekActive = false;
+            root.keyboardSeekDeltaSec = 0;
+        }
+    }
     function seekRelative(deltaMs) {
         const target = Math.max(0, Math.min(duration, position + deltaMs));
         position = target;
+    }
+    function keyboardSeekBy(deltaMs) {
+        seekRelative(deltaMs);
+        const stepSec = Math.round(deltaMs / 1000);
+        if (!keyboardSeekActive || (stepSec > 0 && keyboardSeekDeltaSec < 0) || (stepSec < 0 && keyboardSeekDeltaSec > 0)) {
+            keyboardSeekDeltaSec = stepSec;
+        } else {
+            keyboardSeekDeltaSec += stepSec;
+        }
+        keyboardSeekTargetMs = position;
+        keyboardSeekActive = true;
+        kbSeekResetTimer.restart();
     }
 
     function toggleInspector() {
@@ -1156,12 +1361,92 @@ Singleton {
         onStarted: root._syncMpris()
     }
 
+    property string videoFitMode: "fit"
+    signal displayModeToast(string msg)
+    readonly property var videoFitModes: [
+        { id: "fit", label: "Fit" },
+        { id: "fit_window", label: "Fit to Window" },
+        { id: "fit_height", label: "Fit Height" },
+        { id: "fit_width", label: "Fit Width" },
+        { id: "original", label: "Original" },
+        { id: "fill", label: "Fill" },
+        { id: "best_fit", label: "Best Fit" },
+        { id: "4:3", label: "4:3" },
+        { id: "16:9", label: "16:9" }
+    ]
+    function loadFitModeForCurrent() {
+        if (activePlaylistName && SettingsData.playlistFitModes && SettingsData.playlistFitModes[activePlaylistName]) {
+            videoFitMode = SettingsData.playlistFitModes[activePlaylistName];
+            return;
+        }
+        if (currentFilePath && SettingsData.videoFitModes && SettingsData.videoFitModes[currentFilePath]) {
+            videoFitMode = SettingsData.videoFitModes[currentFilePath];
+            return;
+        }
+        videoFitMode = "fit";
+    }
+    function getVideoFitModeLabel() {
+        for (let i = 0; i < videoFitModes.length; i++) {
+            if (videoFitModes[i].id === videoFitMode) return videoFitModes[i].label;
+        }
+        return "Fit";
+    }
+    function cycleVideoFitMode() {
+        let idx = 0;
+        for (let i = 0; i < videoFitModes.length; i++) {
+            if (videoFitModes[i].id === videoFitMode) { idx = i; break; }
+        }
+        const next = videoFitModes[(idx + 1) % videoFitModes.length];
+        videoFitMode = next.id;
+        if (activePlaylistName) {
+            const pMap = Object.assign({}, SettingsData.playlistFitModes || {});
+            pMap[activePlaylistName] = next.id;
+            const meta = (SettingsData.playlistMetadata && SettingsData.playlistMetadata[activePlaylistName]) ? SettingsData.playlistMetadata[activePlaylistName] : null;
+            if (meta && meta.seasons) {
+                const sArr = _asList(meta.seasons);
+                for (let s = 0; s < sArr.length; s++) {
+                    if (sArr[s] && sArr[s].linkedPlaylist) {
+                        pMap[sArr[s].linkedPlaylist] = next.id;
+                    }
+                }
+            }
+            SettingsData.playlistFitModes = pMap;
+        } else if (currentFilePath) {
+            const vMap = Object.assign({}, SettingsData.videoFitModes || {});
+            if (next.id === "fit") delete vMap[currentFilePath];
+            else vMap[currentFilePath] = next.id;
+            SettingsData.videoFitModes = vMap;
+        }
+        displayModeToast("Display: " + next.label);
+        return next.label;
+    }
+
+    function _resolveMprisArtUrl(fp) {
+        if (!fp) return "";
+        let raw = "";
+        if (SettingsData.customVideoThumbnails && SettingsData.customVideoThumbnails[fp]) {
+            raw = SettingsData.customVideoThumbnails[fp];
+        } else if (root.galleryData && root.galleryData.allVideos) {
+            const vids = root.galleryData.allVideos;
+            for (let i = 0; i < vids.length; i++) {
+                if (vids[i] && vids[i].path === fp && vids[i].thumbnail) {
+                    raw = vids[i].thumbnail;
+                    break;
+                }
+            }
+        }
+        if (!raw) return "";
+        if (raw.startsWith("http://") || raw.startsWith("https://") || raw.startsWith("file://")) return raw;
+        return "file://" + raw;
+    }
+
     function _syncMpris() {
         if (!mprisProc.running) return;
         const hasMedia = root.currentFilePath !== "";
         const status = !hasMedia ? "Stopped" : (root.isPlaying ? "Playing" : "Paused");
         const title = hasMedia ? root.currentFileName : "";
         const url = hasMedia ? ("file://" + root.currentFilePath) : "";
+        const artUrl = hasMedia ? _resolveMprisArtUrl(root.currentFilePath) : "";
         const payload = {
             playbackStatus: status,
             loopStatus: root.playlistLoopMode === 2 ? "Track" : (root.playlistLoopMode === 1 ? "Playlist" : "None"),
@@ -1169,7 +1454,7 @@ Singleton {
             shuffle: root.playlistShuffled,
             title: title,
             url: url,
-            artUrl: "",
+            artUrl: artUrl,
             lengthUs: Math.round(root.duration * 1000),
             positionUs: Math.round(root.position * 1000),
             volume: root.isMuted ? 0.0 : root.volume,
@@ -1184,8 +1469,17 @@ Singleton {
 
     property bool _restoringSession: false
 
+    function clearLastSession() {
+        SettingsData.lastSessionFileList = [];
+        SettingsData.lastSessionIndex = 0;
+        SettingsData.lastSessionWasPlaying = false;
+        SettingsData.lastSessionWasMini = false;
+        SettingsData.lastSessionWasFullscreen = false;
+        SettingsData.lastSessionPlaylistName = "";
+    }
+
     function saveSessionState() {
-        if (_restoringSession || !currentFilePath || fileList.length === 0) return;
+        if (_restoringSession || (root.galleryMode && !root.miniPlayerMode) || !currentFilePath || fileList.length === 0) return;
         SettingsData.lastSessionFileList = fileList.slice();
         SettingsData.lastSessionIndex = currentIndex;
         SettingsData.lastSessionWasPlaying = isPlaying;

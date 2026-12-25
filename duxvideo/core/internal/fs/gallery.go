@@ -323,14 +323,37 @@ func ScanVideoGallery(rootDir string, excludedDirs []string, extraDirs ...string
 		}
 	}
 
+	var canonicalExtras []string
+	for _, ed := range extraDirs {
+		trimmed := strings.TrimSpace(ed)
+		if trimmed != "" {
+			if abs, err := filepath.Abs(trimmed); err == nil {
+				canonicalExtras = append(canonicalExtras, canonicalPath(abs))
+			}
+		}
+	}
+
 	isExcluded := func(p string) bool {
 		if len(canonicalExcludes) == 0 {
 			return false
 		}
 		canon := canonicalPath(p)
+		sep := string(os.PathSeparator)
+		// Find the deepest explicitly-added extraDir matching canon
+		bestExtraLen := -1
+		for _, ed := range canonicalExtras {
+			if canon == ed || strings.HasPrefix(canon, ed+sep) {
+				if len(ed) > bestExtraLen {
+					bestExtraLen = len(ed)
+				}
+			}
+		}
+		// Exclude if matched by an exclude that is at least as specific as bestExtraLen
 		for _, ex := range canonicalExcludes {
-			if canon == ex || strings.HasPrefix(canon, ex+string(os.PathSeparator)) {
-				return true
+			if canon == ex || strings.HasPrefix(canon, ex+sep) {
+				if bestExtraLen < 0 || len(ex) >= bestExtraLen {
+					return true
+				}
 			}
 		}
 		return false

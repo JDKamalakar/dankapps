@@ -827,16 +827,44 @@ FocusScope {
                                         }
                                     }
 
-                                    StyledText {
+                                    Item {
+                                        id: ddOptClip
                                         anchors.verticalCenter: parent.verticalCenter
-                                        text: root.labelOf(delegateRoot.modelData)
-                                        font.pixelSize: Style.fontSizeMedium
-                                        color: delegateRoot.contentColor
-                                        font.weight: delegateRoot.isCurrentValue ? Style.fontWeightMedium : Style.fontWeight
-                                        width: root.popupWidth > 0 ? undefined : (delegateRoot.width - parent.x - Style.spacingM * 2 - (optionSwatch.visible ? optionSwatch.width + parent.spacing : 0) - (optionImage.visible ? optionImage.width + parent.spacing : 0))
-                                        elide: root.popupWidth > 0 ? Text.ElideNone : Text.ElideRight
-                                        wrapMode: Text.NoWrap
-                                        horizontalAlignment: Text.AlignLeft
+                                        width: root.popupWidth > 0 ? ddOptTxt.implicitWidth : Math.max(0, delegateRoot.width - parent.x - Style.spacingM * 2 - (optionSwatch.visible ? optionSwatch.width + parent.spacing : 0) - (optionImage.visible ? optionImage.width + parent.spacing : 0))
+                                        height: ddOptTxt.implicitHeight
+                                        clip: true
+                                        readonly property bool shouldScroll: menu.visible && root.popupWidth <= 0 && ddOptTxt.implicitWidth > width + 2
+                                        readonly property real overflow: Math.max(0, ddOptTxt.implicitWidth - width)
+
+                                        StyledText {
+                                            id: ddOptTxt
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: root.labelOf(delegateRoot.modelData)
+                                            font.pixelSize: Style.fontSizeMedium
+                                            color: delegateRoot.contentColor
+                                            font.weight: delegateRoot.isCurrentValue ? Style.fontWeightMedium : Style.fontWeight
+                                            wrapMode: Text.NoWrap
+                                            horizontalAlignment: Text.AlignLeft
+                                            x: 0
+
+                                            SequentialAnimation on x {
+                                                running: ddOptClip.shouldScroll
+                                                loops: Animation.Infinite
+                                                onRunningChanged: if (!running) ddOptTxt.x = 0
+                                                PauseAnimation { duration: 900 }
+                                                NumberAnimation {
+                                                    to: -ddOptClip.overflow
+                                                    duration: Math.max(1200, Math.round(ddOptClip.overflow * 28))
+                                                    easing.type: Easing.InOutQuad
+                                                }
+                                                PauseAnimation { duration: 900 }
+                                                NumberAnimation {
+                                                    to: 0
+                                                    duration: Math.max(1000, Math.round(ddOptClip.overflow * 22))
+                                                    easing.type: Easing.InOutQuad
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }

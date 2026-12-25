@@ -21,7 +21,7 @@ Item {
                 text: album.name,
                 icon: "folder"
             }))
-    readonly property bool showCloudSection: !!(ImageService.gphotosStatus.signedIn || SettingsData.gphotosAutoSync)
+    readonly property bool showCloudSection: !!((ImageService.gphotosStatus.signedIn || SettingsData.gphotosAutoSync) && (ImageService.gphotosStatus.itemCount || 0) > 0)
     readonly property var cloudItems: showCloudSection ? [{
                 text: "Google Photos",
                 icon: "cloud",
@@ -272,7 +272,7 @@ Item {
 
                 StyledText {
                     Layout.fillWidth: true
-                    text: "Cloud"
+                    text: "Online Accounts"
                     font.pixelSize: Theme.fontSizeSmall - 1
                     font.weight: Theme.fontWeightBold
                     color: Theme.surfaceVariantText

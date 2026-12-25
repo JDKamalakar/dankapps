@@ -7,6 +7,7 @@ import QtQuick.Layouts
 import QtQuick
 import QtQuick.Effects
 import Quickshell.Widgets
+import Quickshell.Io
 import qs.Common
 import qs.Services
 import qs.Widgets
@@ -24,6 +25,12 @@ Item {
     property string selectedFolderName: ""
     onSelectedFolderNameChanged: { VideoService.clearSelection(); VideoService.clearPlaylistSelection(); }
     property var selectedPlaylistObj: null
+    readonly property bool effectiveSidebarFloating: SettingsData.sidebarFloating || (SettingsData.ottPlaylistUi && currentSection === "playlists" && selectedPlaylistObj !== null)
+    onEffectiveSidebarFloatingChanged: {
+        if (effectiveSidebarFloating && SettingsData.ottPlaylistUi && currentSection === "playlists" && selectedPlaylistObj !== null) {
+            sidebar._floatingRevealed = false;
+        }
+    }
     onSelectedPlaylistObjChanged: { VideoService.clearSelection(); VideoService.clearPlaylistSelection(); }
     readonly property var quickAccessFolders: SettingsData.quickAccessFolders || []
     readonly property var quickAccessPlaylists: SettingsData.quickAccessPlaylists || []
@@ -35,6 +42,54 @@ Item {
         SettingsData.quickAccessPlaylists = list;
     }
     readonly property bool includeHidden: currentViewState.includeHidden !== undefined ? currentViewState.includeHidden : (SettingsData.videoIncludeHidden || false)
+    function resolvePlaylistCover(plName, fallbackThumb) {
+        const thumbs = SettingsData.customPlaylistThumbnails || {};
+        if (plName && thumbs[plName]) return thumbs[plName];
+        const meta = (plName && SettingsData.playlistMetadata) ? SettingsData.playlistMetadata[plName] : null;
+        if (meta) {
+            if (meta.useFirstVideoThumb) return fallbackThumb || "";
+            const isHorizontal = SettingsData.thumbnailAspectRatio === "rectangle";
+            if (isHorizontal) {
+                const media = meta.media;
+                if (media && typeof media.length === "number") {
+                    for (let i = 0; i < media.length; i++) {
+                        const m = media[i];
+                        if (!m || !m.image) continue;
+                        if (m.width && m.height && m.width > m.height) return m.image;
+                        const t = (m.type || "").toLowerCase();
+                        const n = (m.name || "").toLowerCase();
+                        if (/banner|backdrop|background|fanart|landscape|still|trailer|wallpaper/.test(t) || /banner|backdrop|background|fanart|landscape/.test(n)) {
+                            return m.image;
+                        }
+                    }
+                }
+                if (meta.coverUrl) return meta.coverUrl;
+                return fallbackThumb || "";
+            } else {
+                if (meta.coverUrl) return meta.coverUrl;
+                return fallbackThumb || "";
+            }
+        }
+        return fallbackThumb || "";
+    }
+
+    function isUsingPosterCover(plName) {
+        const thumbs = SettingsData.customPlaylistThumbnails || {};
+        if (plName && thumbs[plName]) return false;
+        const meta = (plName && SettingsData.playlistMetadata) ? SettingsData.playlistMetadata[plName] : null;
+        if (!meta || meta.useFirstVideoThumb || !meta.coverUrl) return false;
+        if (SettingsData.thumbnailAspectRatio !== "rectangle") return false;
+        return root.resolvePlaylistCover(plName, "") === meta.coverUrl;
+    }
+
+    function setPlaylistCoverPosY(plName, posY) {
+        if (!plName) return;
+        const clamped = Math.max(0.0, Math.min(1.0, posY));
+        const next = Object.assign({}, SettingsData.playlistMetadata || {});
+        next[plName] = Object.assign({}, next[plName] || {}, { coverPosY: clamped });
+        SettingsData.playlistMetadata = next;
+    }
+
     function toggleQuickAccessFolder(folderName) {
         const list = (SettingsData.quickAccessFolders || []).slice();
         const idx = list.indexOf(folderName);
@@ -182,7 +237,7 @@ Item {
         MouseArea {
             anchors.fill: parent
             z: 45
-            visible: SettingsData.sidebarFloating && sidebar._floatingRevealed
+            visible: root.effectiveSidebarFloating && sidebar._floatingRevealed
             onPressed: mouse => {
                 sidebar._floatingRevealed = false;
                 mouse.accepted = false;
@@ -193,11 +248,11 @@ Item {
             id: sidebar
             z: 50
             property bool _floatingRevealed: true
-            readonly property bool _isHidden: SettingsData.sidebarFloating && !_floatingRevealed
+            readonly property bool _isHidden: root.effectiveSidebarFloating && !_floatingRevealed
             anchors.left: parent.left
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            width: SettingsData.sidebarFloating ? (_isHidden ? 16 : videoPrimaryNav.railWidth + Theme.spacingM * 2 + Theme.spacingS) : videoPrimaryNav.railWidth
+            width: root.effectiveSidebarFloating ? (_isHidden ? 16 : videoPrimaryNav.railWidth + Theme.spacingM * 2 + Theme.spacingS) : videoPrimaryNav.railWidth
 
             Behavior on width { enabled: Theme.animationsEnabled; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
 
@@ -207,7 +262,7 @@ Item {
                     if (hovered) {
                         sidebar._floatingRevealed = true;
                         videoHideTimer.stop();
-                    } else if (SettingsData.sidebarFloating) {
+                    } else if (root.effectiveSidebarFloating) {
                         videoHideTimer.restart();
                     }
                 }
@@ -217,7 +272,7 @@ Item {
                 id: videoHideTimer
                 interval: SettingsData.sidebarAutoHideMs || 1500
                 onTriggered: {
-                    if (SettingsData.sidebarFloating && !videoSidebarHover.hovered)
+                    if (root.effectiveSidebarFloating && !videoSidebarHover.hovered)
                         sidebar._floatingRevealed = false;
                 }
             }
@@ -231,12 +286,12 @@ Item {
                 radius: 2.5
                 color: Theme.primary
                 opacity: 0.75
-                visible: SettingsData.sidebarFloating
+                visible: root.effectiveSidebarFloating
                 z: 5
             }
 
             Rectangle {
-                visible: SettingsData.sidebarFloating
+                visible: root.effectiveSidebarFloating
                 opacity: sidebar._isHidden ? 0 : 1
                 Behavior on opacity { enabled: Theme.animationsEnabled; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
                 anchors.fill: parent
@@ -256,10 +311,10 @@ Item {
                 opacity: sidebar._isHidden ? 0 : 1
                 Behavior on opacity { enabled: Theme.animationsEnabled; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
                 anchors.fill: parent
-                anchors.topMargin: Theme.spacingM + (SettingsData.sidebarFloating ? 12 : 0)
-                anchors.bottomMargin: Theme.spacingM + (SettingsData.sidebarFloating ? 12 : 0)
-                anchors.leftMargin: SettingsData.sidebarFloating ? Theme.spacingL : Theme.spacingM
-                anchors.rightMargin: SettingsData.sidebarFloating ? Theme.spacingL : 0
+                anchors.topMargin: Theme.spacingM + (root.effectiveSidebarFloating ? 12 : 0)
+                anchors.bottomMargin: Theme.spacingM + (root.effectiveSidebarFloating ? 12 : 0)
+                anchors.leftMargin: root.effectiveSidebarFloating ? Theme.spacingL : Theme.spacingM
+                anchors.rightMargin: root.effectiveSidebarFloating ? Theme.spacingL : 0
                 spacing: Theme.spacingS
 
                 Item {
@@ -419,7 +474,7 @@ Item {
         // Main Content Card
         Rectangle {
             id: mainContentCard
-            anchors.left: (SettingsData.sidebarFloating && sidebar._isHidden) ? parent.left : sidebar.right
+            anchors.left: (root.effectiveSidebarFloating && sidebar._isHidden) ? parent.left : sidebar.right
             anchors.leftMargin: Theme.spacingM
             anchors.top: parent.top
             anchors.topMargin: Theme.spacingM
@@ -452,12 +507,59 @@ Item {
                 cellWidth: cardW + gridGap
                 cellHeight: cardH + 36 + gridGap
                 clip: true
-                visible: root.currentSection === "playlists" && !root.selectedPlaylistObj
+                readonly property bool isActiveView: root.currentSection === "playlists" && !root.selectedPlaylistObj
+                opacity: isActiveView ? 1.0 : 0.0
+                visible: opacity > 0.01
+                transform: Translate { y: playlistsListView.isActiveView ? 0 : 14; Behavior on y { DAnim { duration: 220; easing.type: Easing.OutCubic } } }
+                Behavior on opacity { DAnim { duration: 200; easing.type: Easing.OutCubic } }
                 model: {
                     const q = (VideoService.searchQuery || "").trim().toLowerCase();
-                    return Object.keys(VideoService.customPlaylists)
-                        .filter(k => !q || k.toLowerCase().indexOf(q) !== -1)
-                        .map(k => ({ name: k, items: VideoService.customPlaylists[k] || [] }));
+                    const allKeys = Object.keys(VideoService.customPlaylists);
+                    if (!SettingsData.ottPlaylistUi) {
+                        return allKeys
+                            .filter(k => !q || k.toLowerCase().indexOf(q) !== -1)
+                            .map(k => ({ name: k, items: VideoService.customPlaylists[k] || [], seasonCount: 0 }));
+                    }
+                    const metaMap = SettingsData.playlistMetadata || {};
+                    const visited = new Set();
+                    const result = [];
+                    for (let i = 0; i < allKeys.length; i++) {
+                        const k = allKeys[i];
+                        if (visited.has(k)) continue;
+                        const m = metaMap[k];
+                        const linked = [];
+                        if (m && m.seasons && typeof m.seasons.length === "number") {
+                            for (let s = 0; s < m.seasons.length; s++) {
+                                const lp = m.seasons[s].linkedPlaylist;
+                                if (lp && VideoService.customPlaylists[lp] !== undefined && linked.indexOf(lp) === -1) {
+                                    linked.push(lp);
+                                }
+                            }
+                        }
+                        if (linked.length > 1) {
+                            if (linked.indexOf(k) === -1) linked.unshift(k);
+                            let rep = linked[0];
+                            if (m && m.seasons) {
+                                for (let s = 0; s < m.seasons.length; s++) {
+                                    if (m.seasons[s].linkedPlaylist && linked.indexOf(m.seasons[s].linkedPlaylist) !== -1) {
+                                        rep = m.seasons[s].linkedPlaylist;
+                                        break;
+                                    }
+                                }
+                            }
+                            for (let j = 0; j < linked.length; j++) visited.add(linked[j]);
+                            const matchesQ = !q || linked.some(n => n.toLowerCase().indexOf(q) !== -1) || ((metaMap[rep] && metaMap[rep].title || "").toLowerCase().indexOf(q) !== -1);
+                            if (matchesQ) {
+                                result.push({ name: rep, items: VideoService.customPlaylists[rep] || [], seasonCount: linked.length });
+                            }
+                        } else {
+                            visited.add(k);
+                            if (!q || k.toLowerCase().indexOf(q) !== -1) {
+                                result.push({ name: k, items: VideoService.customPlaylists[k] || [], seasonCount: 0 });
+                            }
+                        }
+                    }
+                    return result;
                 }
 
                 header: Column {
@@ -537,16 +639,18 @@ Item {
                                             border.width: qaPlCardMouse.containsMouse ? 1.5 : 1
 
                                             Image {
+                                                id: qaPlCoverImg
                                                 anchors.fill: parent
-                                                visible: qaPlDelegate.plVideos.length > 0 && !!qaPlDelegate.plVideos[0].thumbnail
-                                                source: (qaPlDelegate.plVideos.length > 0 && qaPlDelegate.plVideos[0].thumbnail) ? ("file://" + qaPlDelegate.plVideos[0].thumbnail) : ""
-                                                fillMode: Image.PreserveAspectCrop
+                                                readonly property string resolvedThumb: root.resolvePlaylistCover(qaPlDelegate.modelData.name, (qaPlDelegate.plVideos.length > 0 && qaPlDelegate.plVideos[0].thumbnail) ? qaPlDelegate.plVideos[0].thumbnail : "")
+                                                visible: resolvedThumb !== ""
+                                                source: resolvedThumb ? ((resolvedThumb.startsWith("http://") || resolvedThumb.startsWith("https://") || resolvedThumb.startsWith("file://")) ? resolvedThumb : ("file://" + resolvedThumb)) : ""
+                                                fillMode: Image.Stretch
                                                 asynchronous: true
                                             }
 
                                             DIcon {
                                                 anchors.centerIn: parent
-                                                visible: qaPlDelegate.plVideos.length === 0 || !qaPlDelegate.plVideos[0].thumbnail
+                                                visible: qaPlCoverImg.resolvedThumb === ""
                                                 name: "playlist_play"
                                                 size: 36
                                                 color: Theme.withAlpha(Theme.primary, 0.7)
@@ -689,15 +793,66 @@ Item {
 
                                 Image {
                                     id: plCardCoverImg
-                                    anchors.fill: parent
-                                    readonly property string customPlThumb: (SettingsData.customPlaylistThumbnails && SettingsData.customPlaylistThumbnails[plDelegate.modelData.name]) ? SettingsData.customPlaylistThumbnails[plDelegate.modelData.name] : ""
-                                    readonly property string resolvedThumb: customPlThumb || ((plDelegate.plVideos.length > 0 && plDelegate.plVideos[0].thumbnail) ? plDelegate.plVideos[0].thumbnail : "")
+                                    readonly property bool isPosterMode: root.isUsingPosterCover(plDelegate.modelData.name)
+                                    readonly property var plMetaObj: (SettingsData.playlistMetadata && SettingsData.playlistMetadata[plDelegate.modelData.name]) ? SettingsData.playlistMetadata[plDelegate.modelData.name] : null
+                                    readonly property real savedPosY: (plMetaObj && typeof plMetaObj.coverPosY === "number") ? plMetaObj.coverPosY : 0.5
+                                    readonly property real natRatio: (implicitWidth > 0 && implicitHeight > 0) ? (implicitHeight / implicitWidth) : 1.0
+                                    readonly property real scaledH: Math.max(parent.height, parent.width * natRatio)
+                                    x: 0
+                                    width: parent.width
+                                    height: (isPosterMode && status === Image.Ready) ? scaledH : parent.height
+                                    y: (isPosterMode && status === Image.Ready) ? Math.max(parent.height - height, Math.min(0, -(height - parent.height) * savedPosY)) : 0
+                                    readonly property string resolvedThumb: root.resolvePlaylistCover(plDelegate.modelData.name, (plDelegate.plVideos.length > 0 && plDelegate.plVideos[0].thumbnail) ? plDelegate.plVideos[0].thumbnail : "")
                                     visible: opacity > 0
                                     opacity: (resolvedThumb !== "" && status === Image.Ready) ? 1.0 : 0.0
                                     Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
                                     source: resolvedThumb ? ((resolvedThumb.startsWith("http://") || resolvedThumb.startsWith("https://") || resolvedThumb.startsWith("file://")) ? resolvedThumb : ("file://" + resolvedThumb)) : ""
-                                    fillMode: Image.PreserveAspectCrop
+                                    fillMode: isPosterMode ? Image.PreserveAspectFit : Image.Stretch
+                                    horizontalAlignment: Image.AlignHCenter
+                                    verticalAlignment: Image.AlignVCenter
                                     asynchronous: true
+                                }
+
+                                // Reposition poster handle (shown on hover when using vertical poster in horizontal mode)
+                                Rectangle {
+                                    id: reposHandle
+                                    anchors.top: parent.top
+                                    anchors.right: parent.right
+                                    anchors.margins: 8
+                                    z: 5
+                                    visible: plCardCoverImg.isPosterMode && plCardCoverImg.status === Image.Ready && (plMouse.containsMouse || reposDrag.pressed || reposDrag.containsMouse)
+                                    width: 28; height: 28; radius: 14
+                                    color: reposDrag.pressed ? Theme.primary : Theme.withAlpha(Theme.surfaceContainerHigh, 0.88)
+                                    border.width: 1
+                                    border.color: reposDrag.pressed ? Theme.primary : Theme.withAlpha(Theme.outlineVariant, 0.5)
+                                    DIcon {
+                                        anchors.centerIn: parent
+                                        name: "open_with"
+                                        size: 14
+                                        color: reposDrag.pressed ? (Theme.onPrimary || "#ffffff") : Theme.surfaceText
+                                    }
+                                    MouseArea {
+                                        id: reposDrag
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        preventStealing: true
+                                        cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                                        property real startY: 0
+                                        property real startPosY: 0.5
+                                        onPressed: mouse => {
+                                            startY = mapToItem(null, mouse.x, mouse.y).y;
+                                            startPosY = plCardCoverImg.savedPosY;
+                                        }
+                                        onPositionChanged: mouse => {
+                                            if (!pressed) return;
+                                            const range = plCardCoverImg.height - plCardCoverImg.parent.height;
+                                            if (range <= 1) return;
+                                            const curY = mapToItem(null, mouse.x, mouse.y).y;
+                                            const delta = curY - startY;
+                                            root.setPlaylistCoverPosY(plDelegate.modelData.name, startPosY - (delta / range));
+                                        }
+                                    }
+                                    DTooltipHost { target: reposHandle; hoverArea: reposDrag; text: "Drag to reposition poster"; side: "left" }
                                 }
 
                                 DLoadingIndicator {
@@ -707,7 +862,7 @@ Item {
 
                                 DIcon {
                                     anchors.centerIn: parent
-                                    visible: !((SettingsData.customPlaylistThumbnails && SettingsData.customPlaylistThumbnails[plDelegate.modelData.name]) || (plDelegate.plVideos.length > 0 && plDelegate.plVideos[0].thumbnail))
+                                    visible: plCardCoverImg.resolvedThumb === ""
                                     name: "playlist_play"
                                     size: 36
                                     color: Theme.withAlpha(Theme.primary, 0.7)
@@ -840,6 +995,19 @@ Item {
                                 }
                             }
                             DIcon {
+                                visible: (plDelegate.modelData.seasonCount || 0) > 1
+                                name: "layers"
+                                size: 13
+                                color: Theme.primary
+                            }
+                            StyledText {
+                                visible: (plDelegate.modelData.seasonCount || 0) > 1
+                                text: (plDelegate.modelData.seasonCount || 0) + "S"
+                                font.pixelSize: Theme.fontSizeSmall - 1
+                                font.weight: Font.Bold
+                                color: Theme.primary
+                            }
+                            DIcon {
                                 name: "movie"
                                 size: 13
                                 color: Theme.surfaceVariantText
@@ -885,7 +1053,11 @@ Item {
                 contentWidth: width
                 contentHeight: albumsColumn.implicitHeight + Theme.spacingM
                 clip: true
-                visible: root.currentSection === "folders" && root.selectedFolderName === ""
+                readonly property bool isActiveView: root.currentSection === "folders" && root.selectedFolderName === ""
+                opacity: isActiveView ? 1.0 : 0.0
+                visible: opacity > 0.01
+                transform: Translate { y: parent.isActiveView ? 0 : 14; Behavior on y { DAnim { duration: 220; easing.type: Easing.OutCubic } } }
+                Behavior on opacity { DAnim { duration: 200; easing.type: Easing.OutCubic } }
 
                 ColumnLayout {
                     id: albumsColumn
@@ -1408,6 +1580,814 @@ Item {
                 }
             }
 
+            // Sub-view: OTT Style Playlist Detail View
+            Item {
+                id: ottPlaylistContainer
+                anchors.fill: parent
+                anchors.margins: Theme.spacingL
+                anchors.topMargin: 76
+                anchors.bottomMargin: Theme.spacingL
+                readonly property bool isActiveView: SettingsData.ottPlaylistUi && root.currentSection === "playlists" && root.selectedPlaylistObj !== null
+                opacity: isActiveView ? 1.0 : 0.0
+                visible: opacity > 0.01
+                transform: Translate { y: ottPlaylistContainer.isActiveView ? 0 : 18; Behavior on y { DAnim { duration: 240; easing.type: Easing.OutCubic } } }
+                Behavior on opacity { DAnim { duration: 220; easing.type: Easing.OutCubic } }
+
+                readonly property var plItems: root.filteredVideos || []
+                readonly property var plMeta: (SettingsData.playlistMetadata && SettingsData.playlistMetadata[plName]) ? SettingsData.playlistMetadata[plName] : ({})
+                function _asList(v) { return (v && typeof v === "object" && typeof v.length === "number") ? Array.prototype.slice.call(v) : []; }
+                readonly property var plSeasons: (plMeta && plMeta.includeSeasons !== false) ? _asList(plMeta.seasons) : []
+                readonly property var plCast: (plMeta && plMeta.includeCast !== false) ? _asList(plMeta.cast) : []
+                readonly property var plCrew: (plMeta && plMeta.includeCrew !== false) ? _asList(plMeta.crew) : []
+                readonly property var plCharacters: (plMeta && plMeta.includeCharacters !== false) ? _asList(plMeta.characters) : []
+                readonly property var plMedia: (plMeta && plMeta.includeMedia !== false) ? _asList(plMeta.media) : []
+                property string activeOttTab: "episodes"
+                property real _tabContentOpacity: 1.0
+                property real _tabContentOffset: 0.0
+                onPlNameChanged: activeOttTab = "episodes"
+                onActiveOttTabChanged: {
+                    ottTabSwitchAnim.restart();
+                }
+                ParallelAnimation {
+                    id: ottTabSwitchAnim
+                    NumberAnimation { target: ottPlaylistContainer; property: "_tabContentOpacity"; from: 0.0; to: 1.0; duration: 220; easing.type: Easing.OutCubic }
+                    NumberAnimation { target: ottPlaylistContainer; property: "_tabContentOffset"; from: 28.0; to: 0.0; duration: 240; easing.type: Easing.OutCubic }
+                }
+                onVisibleChanged: {
+                    if (visible && SettingsData.ottAutoMetadataPopup && (!SettingsData.playlistMetadata || !SettingsData.playlistMetadata[plName])) {
+                        ottMetadataModal.openFor(plName);
+                    }
+                }
+                readonly property string coverThumbPath: {
+                    if (plItems.length === 0) return "";
+                    const sorted = plItems.slice().sort((a, b) => {
+                        const na = (a.name || a.title || a.path || "").toLowerCase();
+                        const nb = (b.name || b.title || b.path || "").toLowerCase();
+                        return na.localeCompare(nb, undefined, { numeric: true });
+                    });
+                    const first = sorted[0];
+                    if (!first) return "";
+                    const custom = (SettingsData.customVideoThumbnails && first.path && SettingsData.customVideoThumbnails[first.path]) ? SettingsData.customVideoThumbnails[first.path] : "";
+                    return custom || first.thumbnail || first.thumbPath || "";
+                }
+                readonly property var epNumberMap: {
+                    const sorted = plItems.slice().sort((a, b) => {
+                        const na = (a.name || a.title || a.path || "").toLowerCase();
+                        const nb = (b.name || b.title || b.path || "").toLowerCase();
+                        return na.localeCompare(nb, undefined, { numeric: true });
+                    });
+                    const map = {};
+                    for (let i = 0; i < sorted.length; i++) {
+                        if (sorted[i].path) map[sorted[i].path] = i + 1;
+                    }
+                    return map;
+                }
+                readonly property string plName: root.selectedPlaylistObj ? (root.selectedPlaylistObj.name || "Playlist") : "Playlist"
+                readonly property int resumeEpIndex: {
+                    const last = VideoService.currentVideoPath || "";
+                    if (last !== "") {
+                        for (let i = 0; i < plItems.length; i++) {
+                            if (plItems[i].path === last) return i;
+                        }
+                    }
+                    return 0;
+                }
+                readonly property string watchStatusText: {
+                    if (plItems.length === 0) return "EMPTY";
+                    if (resumeEpIndex > 0) return "WATCHING EP " + (resumeEpIndex + 1);
+                    return "WATCHING EP 1";
+                }
+
+                RowLayout {
+                    anchors.fill: parent
+                    spacing: Theme.spacingL
+
+                    // Left: Poster, Title, Watch CTA, Actions
+                    Flickable {
+                        Layout.preferredWidth: Math.min(480, Math.max(340, parent.width * 0.38))
+                        Layout.fillHeight: true
+                        contentHeight: ottLeftCol.implicitHeight
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+
+                        ColumnLayout {
+                            id: ottLeftCol
+                            width: parent.width
+                            spacing: Theme.spacingM
+
+                            // Poster Card
+                            ClippingRectangle {
+                                Layout.alignment: Qt.AlignHCenter
+                                Layout.preferredWidth: Math.min(400, parent.width - Theme.spacingS)
+                                Layout.preferredHeight: Layout.preferredWidth * 1.45
+                                radius: Theme.cornerRadius * 1.5
+                                color: Theme.surfaceContainerHigh
+                                contentUnderBorder: true
+                                border.width: 1
+                                border.color: Theme.outlineVariant
+
+                                Image {
+                                    anchors.fill: parent
+                                    fillMode: Image.Stretch
+                                    asynchronous: true
+                                    source: {
+                                        if (ottPlaylistContainer.plMeta && ottPlaylistContainer.plMeta.coverUrl) {
+                                            const u = ottPlaylistContainer.plMeta.coverUrl;
+                                            return (u.startsWith("http") || u.startsWith("file://")) ? u : ("file://" + u);
+                                        }
+                                        return ottPlaylistContainer.coverThumbPath !== "" ? ("file://" + ottPlaylistContainer.coverThumbPath) : "";
+                                    }
+                                    visible: status === Image.Ready
+                                }
+
+                                DIcon {
+                                    anchors.centerIn: parent
+                                    name: "playlist_play"
+                                    size: 56
+                                    color: Theme.primary
+                                    visible: parent.children[0].status !== Image.Ready
+                                }
+                            }
+
+                            StyledText {
+                                Layout.fillWidth: true
+                                text: (ottPlaylistContainer.plMeta && ottPlaylistContainer.plMeta.title) ? ottPlaylistContainer.plMeta.title : ottPlaylistContainer.plName
+                                font.pixelSize: Theme.fontSizeLarge + 4
+                                font.weight: Font.Bold
+                                color: Theme.surfaceText
+                                horizontalAlignment: Text.AlignHCenter
+                                wrapMode: Text.WordWrap
+                            }
+
+                            // Series / Playlist Details
+                            StyledText {
+                                Layout.fillWidth: true
+                                text: {
+                                    const count = ottPlaylistContainer.plItems.length;
+                                    let totalSec = 0;
+                                    for (let i = 0; i < count; i++) {
+                                        totalSec += (ottPlaylistContainer.plItems[i].duration || 0);
+                                    }
+                                    const hrs = Math.floor(totalSec / 3600);
+                                    const mins = Math.floor((totalSec % 3600) / 60);
+                                    const durStr = totalSec > 0 ? (hrs > 0 ? (hrs + "h " + mins + "m") : (mins + "m")) : "";
+                                    return count + (count === 1 ? " Episode" : " Episodes") + (durStr !== "" ? ("  •  " + durStr) : "") + "  •  Playlist";
+                                }
+                                font.pixelSize: Theme.fontSizeSmall
+                                color: Theme.surfaceVariantText
+                                horizontalAlignment: Text.AlignHCenter
+                                wrapMode: Text.WordWrap
+                            }
+
+                            StyledText {
+                                Layout.fillWidth: true
+                                text: (ottPlaylistContainer.plMeta && ottPlaylistContainer.plMeta.description)
+                                    ? ottPlaylistContainer.plMeta.description
+                                    : ((root.selectedPlaylistObj && root.selectedPlaylistObj.description) ? root.selectedPlaylistObj.description : "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.")
+                                font.pixelSize: Theme.fontSizeSmall - 1
+                                color: Theme.surfaceVariantText
+                                opacity: 0.85
+                                horizontalAlignment: Text.AlignHCenter
+                                wrapMode: Text.WordWrap
+                            }
+
+                            // Metadata Badges Row (Subs, Audio, Watch Status)
+                            Row {
+                                Layout.alignment: Qt.AlignHCenter
+                                spacing: 6
+
+                                Rectangle {
+                                    implicitWidth: subBadgeRow.implicitWidth + 16
+                                    implicitHeight: 26
+                                    radius: 6
+                                    color: Theme.withAlpha(Theme.primary, 0.16)
+                                    border.width: 1
+                                    border.color: Theme.withAlpha(Theme.primary, 0.35)
+                                    Row {
+                                        id: subBadgeRow
+                                        anchors.centerIn: parent
+                                        spacing: 5
+                                        DIcon { name: "subtitles"; size: 14; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter }
+                                        StyledText { text: ottPlaylistContainer.plItems.length; font.pixelSize: 12; font.weight: Font.Bold; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter }
+                                    }
+                                }
+
+                                Rectangle {
+                                    implicitWidth: audBadgeRow.implicitWidth + 16
+                                    implicitHeight: 26
+                                    radius: 6
+                                    color: Theme.withAlpha(Theme.primary, 0.16)
+                                    border.width: 1
+                                    border.color: Theme.withAlpha(Theme.primary, 0.35)
+                                    Row {
+                                        id: audBadgeRow
+                                        anchors.centerIn: parent
+                                        spacing: 5
+                                        DIcon { name: "mic"; size: 14; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter }
+                                        StyledText { text: ottPlaylistContainer.plItems.length; font.pixelSize: 12; font.weight: Font.Bold; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter }
+                                    }
+                                }
+
+                                Rectangle {
+                                    implicitWidth: statusTxt.implicitWidth + 18
+                                    implicitHeight: 26
+                                    radius: 6
+                                    color: Theme.withAlpha(Theme.primary, 0.16)
+                                    border.width: 1
+                                    border.color: Theme.withAlpha(Theme.primary, 0.35)
+                                    StyledText {
+                                        id: statusTxt
+                                        anchors.centerIn: parent
+                                        text: ottPlaylistContainer.watchStatusText
+                                        font.pixelSize: 11
+                                        font.weight: Font.Bold
+                                        color: Theme.primary
+                                    }
+                                }
+                            }
+
+                            // Primary Watch / Continue CTA
+                            Rectangle {
+                                Layout.fillWidth: true
+                                implicitHeight: 42
+                                radius: 21
+                                color: ottWatchM.containsMouse ? Theme.withAlpha(Theme.primary, 0.88) : Theme.primary
+                                opacity: ottPlaylistContainer.plItems.length > 0 ? 1.0 : 0.45
+
+                                Row {
+                                    anchors.centerIn: parent
+                                    spacing: 8
+                                    DIcon { name: "play_arrow"; size: 20; color: Theme.onPrimary || "#ffffff"; anchors.verticalCenter: parent.verticalCenter }
+                                    StyledText {
+                                        text: ottPlaylistContainer.resumeEpIndex > 0 ? ("Continue Ep " + (ottPlaylistContainer.resumeEpIndex + 1)) : "Watch Ep 1"
+                                        font.pixelSize: Theme.fontSizeMedium
+                                        font.weight: Font.DemiBold
+                                        color: Theme.onPrimary || "#ffffff"
+                                        anchors.verticalCenter: parent.verticalCenter
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: ottWatchM
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    enabled: ottPlaylistContainer.plItems.length > 0
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: VideoService.playCustomPlaylist(ottPlaylistContainer.plName, ottPlaylistContainer.resumeEpIndex)
+                                }
+                            }
+
+                            // Secondary Action Pills (Grouped: Shuffle + Start from Ep 1 + Edit Metadata)
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 4
+                                readonly property real outerR: 17
+                                readonly property real innerR: 6
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    implicitHeight: 34
+                                    topLeftRadius: parent.outerR
+                                    bottomLeftRadius: parent.outerR
+                                    topRightRadius: ottShufM.containsMouse ? parent.outerR : parent.innerR
+                                    bottomRightRadius: ottShufM.containsMouse ? parent.outerR : parent.innerR
+                                    Behavior on topRightRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                                    Behavior on bottomRightRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                                    color: ottShufM.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh
+                                    border.width: 1
+                                    border.color: Theme.outlineVariant
+                                    Row {
+                                        anchors.centerIn: parent; spacing: 6
+                                        DIcon { name: "shuffle"; size: 16; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                                        StyledText { text: "Shuffle"; font.pixelSize: Theme.fontSizeSmall; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                                    }
+                                    MouseArea {
+                                        id: ottShufM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            VideoService.playlistShuffled = true;
+                                            VideoService.playCustomPlaylist(ottPlaylistContainer.plName, 0);
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    visible: ottPlaylistContainer.resumeEpIndex > 0
+                                    implicitHeight: 34
+                                    radius: ottRestartM.containsMouse ? parent.outerR : parent.innerR
+                                    Behavior on radius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                                    color: ottRestartM.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh
+                                    border.width: 1
+                                    border.color: Theme.outlineVariant
+                                    Row {
+                                        anchors.centerIn: parent; spacing: 6
+                                        DIcon { name: "replay"; size: 16; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                                        StyledText { text: "Start from Ep 1"; font.pixelSize: Theme.fontSizeSmall; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                                    }
+                                    MouseArea {
+                                        id: ottRestartM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                        onClicked: VideoService.playCustomPlaylist(ottPlaylistContainer.plName, 0)
+                                    }
+                                }
+
+                                Rectangle {
+                                    id: ottBookmarksBtn
+                                    readonly property int bmCount: VideoService.getBookmarksForPlaylist(ottPlaylistContainer.plName).length
+                                    visible: bmCount > 0
+                                    implicitWidth: ottBmRow.implicitWidth + 18
+                                    implicitHeight: 34
+                                    radius: ottBmM.containsMouse ? parent.outerR : parent.innerR
+                                    Behavior on radius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                                    color: ottBmM.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh
+                                    border.width: 1
+                                    border.color: ottBmM.containsMouse ? Theme.primary : Theme.outlineVariant
+                                    Row {
+                                        id: ottBmRow; anchors.centerIn: parent; spacing: 5
+                                        DIcon { name: "bookmark"; size: 15; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter }
+                                        StyledText { text: ottBookmarksBtn.bmCount; font.pixelSize: Theme.fontSizeSmall; font.weight: Font.Medium; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                                    }
+                                    MouseArea {
+                                        id: ottBmM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                        onClicked: playlistBookmarksPopup.openFor(ottPlaylistContainer.plName)
+                                    }
+                                    DTooltipHost { target: ottBookmarksBtn; hoverArea: ottBmM; text: "Play Bookmarked Sections"; side: "bottom" }
+                                }
+
+                                Rectangle {
+                                    implicitWidth: 40
+                                    implicitHeight: 34
+                                    topLeftRadius: (ottEditMetaM.containsMouse || ottMetadataModal.opened) ? parent.outerR : parent.innerR
+                                    bottomLeftRadius: (ottEditMetaM.containsMouse || ottMetadataModal.opened) ? parent.outerR : parent.innerR
+                                    topRightRadius: parent.outerR
+                                    bottomRightRadius: parent.outerR
+                                    Behavior on topLeftRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                                    Behavior on bottomLeftRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                                    color: (ottEditMetaM.containsMouse || ottMetadataModal.opened) ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh
+                                    border.width: 1
+                                    border.color: Theme.outlineVariant
+                                    DIcon { anchors.centerIn: parent; name: "edit"; size: 16; color: Theme.primary }
+                                    MouseArea {
+                                        id: ottEditMetaM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                        onClicked: ottMetadataModal.openFor(ottPlaylistContainer.plName)
+                                    }
+                                    DTooltipHost { target: parent; hoverArea: ottEditMetaM; text: "Edit Metadata"; side: "bottom" }
+                                }
+                            }
+
+                            // Series / Playlist Details Table
+                            Rectangle {
+                                Layout.fillWidth: true
+                                implicitHeight: 1
+                                color: Theme.outlineVariant
+                                opacity: 0.5
+                            }
+
+                            GridLayout {
+                                Layout.fillWidth: true
+                                columns: 2
+                                columnSpacing: Theme.spacingM
+                                rowSpacing: 6
+
+                                StyledText { text: "Start Date:"; font.pixelSize: Theme.fontSizeSmall; color: Theme.surfaceVariantText; visible: !!(ottPlaylistContainer.plMeta && ottPlaylistContainer.plMeta.startDate) }
+                                StyledText { text: (ottPlaylistContainer.plMeta && ottPlaylistContainer.plMeta.startDate) ? ottPlaylistContainer.plMeta.startDate : ""; font.pixelSize: Theme.fontSizeSmall; color: Theme.surfaceText; visible: !!(ottPlaylistContainer.plMeta && ottPlaylistContainer.plMeta.startDate) }
+
+                                StyledText { text: "Country:"; font.pixelSize: Theme.fontSizeSmall; color: Theme.surfaceVariantText; visible: !!(ottPlaylistContainer.plMeta && ottPlaylistContainer.plMeta.country) }
+                                StyledText { text: (ottPlaylistContainer.plMeta && ottPlaylistContainer.plMeta.country) ? ottPlaylistContainer.plMeta.country : ""; font.pixelSize: Theme.fontSizeSmall; color: Theme.surfaceText; visible: !!(ottPlaylistContainer.plMeta && ottPlaylistContainer.plMeta.country) }
+
+                                StyledText { text: "Genres:"; font.pixelSize: Theme.fontSizeSmall; color: Theme.surfaceVariantText; visible: !!(ottPlaylistContainer.plMeta && ottPlaylistContainer.plMeta.genres) }
+                                StyledText { Layout.fillWidth: true; elide: Text.ElideRight; text: (ottPlaylistContainer.plMeta && ottPlaylistContainer.plMeta.genres) ? ottPlaylistContainer.plMeta.genres : ""; font.pixelSize: Theme.fontSizeSmall; color: Theme.surfaceText; visible: !!(ottPlaylistContainer.plMeta && ottPlaylistContainer.plMeta.genres) }
+
+                                StyledText { text: "Premiered:"; font.pixelSize: Theme.fontSizeSmall; color: Theme.surfaceVariantText; visible: !!(ottPlaylistContainer.plMeta && ottPlaylistContainer.plMeta.premiered) }
+                                StyledText { text: (ottPlaylistContainer.plMeta && ottPlaylistContainer.plMeta.premiered) ? ottPlaylistContainer.plMeta.premiered : ""; font.pixelSize: Theme.fontSizeSmall; color: Theme.surfaceText; visible: !!(ottPlaylistContainer.plMeta && ottPlaylistContainer.plMeta.premiered) }
+
+                                StyledText { text: "Episodes:"; font.pixelSize: Theme.fontSizeSmall; color: Theme.surfaceVariantText }
+                                StyledText { text: (ottPlaylistContainer.plMeta && ottPlaylistContainer.plMeta.episodes) ? ottPlaylistContainer.plMeta.episodes : ottPlaylistContainer.plItems.length; font.pixelSize: Theme.fontSizeSmall; color: Theme.surfaceText }
+
+                                StyledText { text: "Duration:"; font.pixelSize: Theme.fontSizeSmall; color: Theme.surfaceVariantText }
+                                StyledText {
+                                    font.pixelSize: Theme.fontSizeSmall; color: Theme.surfaceText
+                                    text: {
+                                        if (ottPlaylistContainer.plMeta && ottPlaylistContainer.plMeta.duration) return ottPlaylistContainer.plMeta.duration;
+                                        let totalSec = 0;
+                                        for (let i = 0; i < ottPlaylistContainer.plItems.length; i++) totalSec += (ottPlaylistContainer.plItems[i].duration || 0);
+                                        if (totalSec <= 0) return "—";
+                                        const hrs = Math.floor(totalSec / 3600);
+                                        const mins = Math.floor((totalSec % 3600) / 60);
+                                        return hrs > 0 ? (hrs + "h " + mins + "m") : (mins + "m");
+                                    }
+                                }
+
+                                StyledText { text: "Score:"; font.pixelSize: Theme.fontSizeSmall; color: Theme.surfaceVariantText; visible: !!(ottPlaylistContainer.plMeta && ottPlaylistContainer.plMeta.score) }
+                                StyledText { text: (ottPlaylistContainer.plMeta && ottPlaylistContainer.plMeta.score) ? ottPlaylistContainer.plMeta.score : ""; font.pixelSize: Theme.fontSizeSmall; color: Theme.surfaceText; visible: !!(ottPlaylistContainer.plMeta && ottPlaylistContainer.plMeta.score) }
+
+                                StyledText { text: "Studios:"; font.pixelSize: Theme.fontSizeSmall; color: Theme.surfaceVariantText; visible: !!(ottPlaylistContainer.plMeta && ottPlaylistContainer.plMeta.studios) }
+                                StyledText { Layout.fillWidth: true; elide: Text.ElideRight; text: (ottPlaylistContainer.plMeta && ottPlaylistContainer.plMeta.studios) ? ottPlaylistContainer.plMeta.studios : ""; font.pixelSize: Theme.fontSizeSmall; color: Theme.surfaceText; visible: !!(ottPlaylistContainer.plMeta && ottPlaylistContainer.plMeta.studios) }
+                            }
+                        }
+                    }
+
+                    // Right: Settings-style Container with Episodes Grid
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        radius: Theme.cornerRadius * 1.5
+                        color: Theme.surfaceContainerLow
+                        border.width: 1
+                        border.color: Theme.outlineVariant
+                        clip: true
+
+                        ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: Theme.spacingM
+                            spacing: Theme.spacingM
+
+                            // Top Tab Pills (Episodes, Seasons, Cast, Crew, Characters, Media)
+                            Flickable {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 36
+                                contentWidth: ottTabsRow.implicitWidth
+                                clip: true
+                                boundsBehavior: Flickable.StopAtBounds
+
+                                Row {
+                                    id: ottTabsRow
+                                    spacing: 4
+                                    readonly property real outerR: 17
+                                    readonly property real innerR: 6
+
+                                    Repeater {
+                                        id: ottTabRepeater
+                                        model: {
+                                            const t = [{ id: "episodes", label: "Episodes", icon: "playlist_play", count: ottPlaylistContainer.plItems.length }];
+                                            if (ottPlaylistContainer.plSeasons.length > 0) t.push({ id: "seasons", label: "Seasons", icon: "video_library", count: ottPlaylistContainer.plSeasons.length });
+                                            if (ottPlaylistContainer.plCast.length > 0) t.push({ id: "cast", label: "Cast", icon: "group", count: ottPlaylistContainer.plCast.length });
+                                            if (ottPlaylistContainer.plCrew.length > 0) t.push({ id: "crew", label: "Crew", icon: "movie_creation", count: ottPlaylistContainer.plCrew.length });
+                                            if (ottPlaylistContainer.plCharacters.length > 0) t.push({ id: "characters", label: "Characters", icon: "face", count: ottPlaylistContainer.plCharacters.length });
+                                            if (ottPlaylistContainer.plMedia.length > 0) t.push({ id: "media", label: "Media", icon: "perm_media", count: ottPlaylistContainer.plMedia.length });
+                                            return t;
+                                        }
+
+                                        delegate: Rectangle {
+                                            required property var modelData
+                                            required property int index
+                                            readonly property bool isActive: ottPlaylistContainer.activeOttTab === modelData.id
+                                            readonly property bool isFirst: index === 0
+                                            readonly property bool isLast: index === ottTabRepeater.count - 1
+                                            readonly property bool pillRound: isActive || tabHoverM.containsMouse
+                                            implicitWidth: tabInnerRow.implicitWidth + 22
+                                            implicitHeight: 34
+                                            topLeftRadius: (isFirst || pillRound) ? ottTabsRow.outerR : ottTabsRow.innerR
+                                            bottomLeftRadius: (isFirst || pillRound) ? ottTabsRow.outerR : ottTabsRow.innerR
+                                            topRightRadius: (isLast || pillRound) ? ottTabsRow.outerR : ottTabsRow.innerR
+                                            bottomRightRadius: (isLast || pillRound) ? ottTabsRow.outerR : ottTabsRow.innerR
+                                            Behavior on topLeftRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                                            Behavior on bottomLeftRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                                            Behavior on topRightRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                                            Behavior on bottomRightRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                                            Behavior on color { ColorAnimation { duration: 180 } }
+                                            color: isActive ? Theme.withAlpha(Theme.primary, 0.18) : (tabHoverM.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerHigh)
+                                            border.width: 1
+                                            border.color: isActive ? Theme.primary : Theme.outlineVariant
+
+                                            Row {
+                                                id: tabInnerRow
+                                                anchors.centerIn: parent
+                                                spacing: 6
+                                                DIcon { name: modelData.icon; size: 15; color: isActive ? Theme.primary : Theme.surfaceVariantText; anchors.verticalCenter: parent.verticalCenter }
+                                                StyledText { text: modelData.label; font.pixelSize: Theme.fontSizeSmall; font.weight: isActive ? Font.DemiBold : Font.Normal; color: isActive ? Theme.primary : Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                                                Rectangle {
+                                                    implicitWidth: tabCntTxt.implicitWidth + 10
+                                                    implicitHeight: 18
+                                                    radius: 9
+                                                    color: isActive ? Theme.primary : Theme.surfaceContainerHigh
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    StyledText { id: tabCntTxt; anchors.centerIn: parent; text: modelData.count; font.pixelSize: 10; font.weight: Font.Bold; color: isActive ? (Theme.onPrimary || "#ffffff") : Theme.surfaceVariantText }
+                                                }
+                                            }
+                                            MouseArea {
+                                                id: tabHoverM
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: ottPlaylistContainer.activeOttTab = modelData.id
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Episodes Grid
+                            GridView {
+                                id: ottEpGrid
+                                visible: ottPlaylistContainer.activeOttTab === "episodes"
+                                opacity: ottPlaylistContainer._tabContentOpacity
+                                transform: Translate { x: ottPlaylistContainer._tabContentOffset }
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                clip: true
+                                readonly property int targetThumbW: Math.max(160, playlistsListView.cardW)
+                                readonly property int cols: Math.max(2, Math.floor(width / targetThumbW))
+                                cellWidth: Math.floor(width / cols)
+                                cellHeight: Math.round((cellWidth - 12) * 9 / 16) + 12
+                                model: ottPlaylistContainer.plItems
+
+                                delegate: Item {
+                                    required property var modelData
+                                    required property int index
+                                    width: ottEpGrid.cellWidth
+                                    height: ottEpGrid.cellHeight
+
+                                    ClippingRectangle {
+                                        id: epCard
+                                        readonly property bool isSelected: VideoService.selectedVideos && VideoService.selectedVideos.indexOf(modelData.path) !== -1
+                                        anchors.fill: parent
+                                        anchors.margins: 6
+                                        radius: Theme.cornerRadius
+                                        color: Theme.surfaceContainerHigh
+                                        border.width: (isSelected || epM.containsMouse) ? 2.5 : 0
+                                        border.color: Theme.primary
+
+                                        Image {
+                                            anchors.fill: parent
+                                            fillMode: Image.PreserveAspectCrop
+                                            asynchronous: true
+                                            source: {
+                                                const custom = (SettingsData.customVideoThumbnails && modelData.path && SettingsData.customVideoThumbnails[modelData.path]) ? SettingsData.customVideoThumbnails[modelData.path] : "";
+                                                const t = custom || modelData.thumbnail || modelData.thumbPath || "";
+                                                return t !== "" ? ("file://" + t) : "";
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            anchors.left: parent.left
+                                            anchors.bottom: parent.bottom
+                                            anchors.margins: 6
+                                            implicitWidth: epLbl.implicitWidth + 10
+                                            implicitHeight: 20
+                                            radius: 6
+                                            color: Qt.rgba(0, 0, 0, 0.72)
+                                            StyledText {
+                                                id: epLbl
+                                                anchors.centerIn: parent
+                                                text: "Ep " + (ottPlaylistContainer.epNumberMap[modelData.path] || (index + 1))
+                                                font.pixelSize: 11
+                                                font.weight: Font.Medium
+                                                color: "#ffffff"
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            anchors.top: parent.top
+                                            anchors.right: parent.right
+                                            anchors.margins: 6
+                                            visible: VideoService.selectionMode || epM.containsMouse
+                                            width: 24; height: 24; radius: 12
+                                            color: epCard.isSelected ? Theme.primary : Qt.rgba(0, 0, 0, 0.55)
+                                            border.width: 1.5; border.color: "#ffffff"
+                                            DIcon { anchors.centerIn: parent; name: "check"; size: 14; color: "#ffffff"; visible: epCard.isSelected }
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: VideoService.toggleVideoSelection(modelData.path)
+                                            }
+                                        }
+
+                                        MouseArea {
+                                            id: epM
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: mouse => {
+                                                if (mouse.button === Qt.RightButton) {
+                                                    const pt = epM.mapToItem(null, mouse.x, mouse.y);
+                                                    galleryContextMenu.openAt(modelData.path, modelData.name || modelData.title || "", pt.x, pt.y);
+                                                } else if (VideoService.selectionMode) {
+                                                    VideoService.toggleVideoSelection(modelData.path);
+                                                } else {
+                                                    VideoService.playCustomPlaylist(ottPlaylistContainer.plName, modelData.path || index);
+                                                }
+                                            }
+                                        }
+
+                                        DTooltipHost {
+                                            target: epCard
+                                            hoverArea: epM
+                                            text: modelData.name || modelData.title || ""
+                                            side: "bottom"
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Extra Tabs Grid (Seasons, Cast, Crew, Characters, Media)
+                            GridView {
+                                id: ottExtraGrid
+                                visible: ottPlaylistContainer.activeOttTab !== "episodes"
+                                opacity: ottPlaylistContainer._tabContentOpacity
+                                transform: Translate { x: ottPlaylistContainer._tabContentOffset }
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                clip: true
+                                readonly property bool isMediaTab: ottPlaylistContainer.activeOttTab === "media" || ottPlaylistContainer.activeOttTab === "seasons"
+                                readonly property int targetExtraW: ottPlaylistContainer.activeOttTab === "seasons" ? Math.max(160, playlistsListView.cardW) : (isMediaTab ? 260 : 155)
+                                readonly property int cols: Math.max(isMediaTab ? 2 : 3, Math.floor(width / targetExtraW))
+                                cellWidth: Math.floor(width / cols)
+                                cellHeight: isMediaTab ? Math.round((cellWidth - 12) * 9 / 16) + 46 : Math.round((cellWidth - 12) * 1.32) + 46
+                                model: {
+                                    switch (ottPlaylistContainer.activeOttTab) {
+                                        case "seasons": return ottPlaylistContainer.plSeasons;
+                                        case "cast": return ottPlaylistContainer.plCast;
+                                        case "crew": return ottPlaylistContainer.plCrew;
+                                        case "characters": return ottPlaylistContainer.plCharacters;
+                                        case "media": return ottPlaylistContainer.plMedia;
+                                        default: return [];
+                                    }
+                                }
+
+                                delegate: Item {
+                                    required property var modelData
+                                    width: ottExtraGrid.cellWidth
+                                    height: ottExtraGrid.cellHeight
+
+                                    ColumnLayout {
+                                        id: extraCardCol
+                                        anchors.fill: parent
+                                        anchors.margins: 6
+                                        spacing: 4
+                                        readonly property bool isCurrentSeason: ottPlaylistContainer.activeOttTab === "seasons" && (
+                                            ottExtraGrid.count === 1 ||
+                                            (!!modelData.number && ottPlaylistContainer.plMeta && ottPlaylistContainer.plMeta.selectedSeason === modelData.number) ||
+                                            (!!modelData.name && modelData.name.trim() !== "" && ottPlaylistContainer.plName.toLowerCase().indexOf(modelData.name.toLowerCase()) !== -1)
+                                        )
+
+                                        ClippingRectangle {
+                                            Layout.fillWidth: true
+                                            Layout.fillHeight: true
+                                            radius: Theme.cornerRadius
+                                            color: Theme.surfaceContainerHigh
+                                            border.width: parent.isCurrentSeason ? 2.5 : 1
+                                            border.color: parent.isCurrentSeason ? Theme.primary : Theme.outlineVariant
+
+                                            Image {
+                                                id: extraBlurBg
+                                                anchors.fill: parent
+                                                visible: false
+                                                source: ottPlaylistContainer.activeOttTab === "media" ? extraImg.source : ""
+                                                fillMode: Image.PreserveAspectCrop
+                                                asynchronous: true
+                                            }
+                                            MultiEffect {
+                                                anchors.fill: parent
+                                                visible: ottPlaylistContainer.activeOttTab === "media" && extraImg.status === Image.Ready
+                                                source: extraBlurBg
+                                                blurEnabled: true
+                                                blur: 1.0
+                                                blurMax: 48
+                                                brightness: -0.15
+                                                saturation: 1.15
+                                            }
+                                            Image {
+                                                id: extraImg
+                                                anchors.fill: parent
+                                                fillMode: ottPlaylistContainer.activeOttTab === "media" ? Image.PreserveAspectFit : Image.PreserveAspectCrop
+                                                asynchronous: true
+                                                source: {
+                                                    if (ottPlaylistContainer.activeOttTab === "seasons") {
+                                                        const targetPl = modelData.linkedPlaylist || (extraCardCol.isCurrentSeason ? ottPlaylistContainer.plName : "");
+                                                        if (targetPl) {
+                                                            const res = root.resolvePlaylistCover(targetPl, modelData.image || modelData.coverUrl || "");
+                                                            if (res) return (res.startsWith("http://") || res.startsWith("https://") || res.startsWith("file://")) ? res : ("file://" + res);
+                                                        }
+                                                    }
+                                                    const u = modelData.image || modelData.coverUrl || "";
+                                                    return u !== "" ? u : "";
+                                                }
+                                            }
+                                            DIcon {
+                                                anchors.centerIn: parent
+                                                name: ottExtraGrid.isMediaTab ? "image" : "person"
+                                                size: 32
+                                                color: Theme.surfaceVariantText
+                                                visible: extraImg.status !== Image.Ready
+                                            }
+                                            Rectangle {
+                                                anchors.top: parent.top
+                                                anchors.right: parent.right
+                                                anchors.margins: 6
+                                                visible: extraCardCol.isCurrentSeason
+                                                implicitWidth: curSeasonLbl.implicitWidth + 10
+                                                implicitHeight: 20
+                                                radius: 10
+                                                color: Theme.withAlpha(Theme.primary, 0.78)
+                                                StyledText {
+                                                    id: curSeasonLbl
+                                                    anchors.centerIn: parent
+                                                    text: "Current"
+                                                    font.pixelSize: 10
+                                                    font.weight: Font.Bold
+                                                    color: Theme.onPrimary || "#ffffff"
+                                                }
+                                            }
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                enabled: ottPlaylistContainer.activeOttTab === "seasons" && ottExtraGrid.count > 1 && !extraCardCol.isCurrentSeason
+                                                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                                onClicked: {
+                                                    if (modelData.linkedPlaylist && VideoService.customPlaylists && VideoService.customPlaylists[modelData.linkedPlaylist]) {
+                                                        root.selectedPlaylistObj = { name: modelData.linkedPlaylist, items: VideoService.customPlaylists[modelData.linkedPlaylist] };
+                                                    } else {
+                                                        linkSeasonPopup.openFor(modelData);
+                                                    }
+                                                }
+                                            }
+                                            Rectangle {
+                                                anchors.top: parent.top
+                                                anchors.left: parent.left
+                                                anchors.margins: 6
+                                                z: 2
+                                                visible: ottPlaylistContainer.activeOttTab === "seasons" && !!modelData.linkedPlaylist
+                                                width: 24; height: 24; radius: 12
+                                                color: unlinkM.containsMouse ? Theme.errorContainer : Theme.withAlpha(Theme.surfaceContainerHigh, 0.88)
+                                                border.width: 1
+                                                border.color: unlinkM.containsMouse ? Theme.error : Theme.withAlpha(Theme.outlineVariant, 0.45)
+                                                DIcon { anchors.centerIn: parent; name: "link_off"; size: 13; color: unlinkM.containsMouse ? Theme.error : Theme.surfaceText }
+                                                MouseArea {
+                                                    id: unlinkM
+                                                    anchors.fill: parent
+                                                    hoverEnabled: true
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: {
+                                                        const curPl = ottPlaylistContainer.plName;
+                                                        const next = Object.assign({}, SettingsData.playlistMetadata || {});
+                                                        if (next[curPl] && next[curPl].seasons && typeof next[curPl].seasons.length === "number") {
+                                                            const updatedSeasons = Array.prototype.slice.call(next[curPl].seasons);
+                                                            let unlinkedName = "";
+                                                            for (let i = 0; i < updatedSeasons.length; i++) {
+                                                                if (updatedSeasons[i].number === modelData.number) {
+                                                                    unlinkedName = updatedSeasons[i].linkedPlaylist || "";
+                                                                    const copy = Object.assign({}, updatedSeasons[i]);
+                                                                    delete copy.linkedPlaylist;
+                                                                    updatedSeasons[i] = copy;
+                                                                }
+                                                            }
+                                                            if (unlinkedName) {
+                                                                for (let i = 0; i < updatedSeasons.length; i++) {
+                                                                    if (updatedSeasons[i].linkedPlaylist === unlinkedName) {
+                                                                        const copy = Object.assign({}, updatedSeasons[i]);
+                                                                        delete copy.linkedPlaylist;
+                                                                        updatedSeasons[i] = copy;
+                                                                    }
+                                                                }
+                                                            }
+                                                            next[curPl] = Object.assign({}, next[curPl], { seasons: updatedSeasons });
+                                                            if (unlinkedName && next[unlinkedName] && next[unlinkedName].seasons) {
+                                                                const stripped = Array.prototype.slice.call(next[unlinkedName].seasons).map(s => {
+                                                                    const c = Object.assign({}, s);
+                                                                    delete c.linkedPlaylist;
+                                                                    return c;
+                                                                });
+                                                                next[unlinkedName] = Object.assign({}, next[unlinkedName], { seasons: stripped });
+                                                            }
+                                                            for (let i = 0; i < updatedSeasons.length; i++) {
+                                                                const lp = updatedSeasons[i].linkedPlaylist;
+                                                                if (lp && next[lp] && next[lp].seasons) {
+                                                                    next[lp] = Object.assign({}, next[lp], { seasons: updatedSeasons });
+                                                                }
+                                                            }
+                                                            SettingsData.playlistMetadata = next;
+                                                        }
+                                                    }
+                                                }
+                                                DTooltipHost { target: parent; hoverArea: unlinkM; text: "Unlink playlist"; side: "bottom" }
+                                            }
+                                        }
+
+                                        StyledText {
+                                            Layout.fillWidth: true
+                                            text: modelData.name || modelData.title || ""
+                                            font.pixelSize: Theme.fontSizeSmall - 1
+                                            font.weight: Font.Medium
+                                            color: Theme.surfaceText
+                                            elide: Text.ElideRight
+                                        }
+
+                                        StyledText {
+                                            Layout.fillWidth: true
+                                            visible: !!(modelData.role || modelData.type || modelData.premiered)
+                                            text: modelData.role || modelData.type || modelData.premiered || ""
+                                            font.pixelSize: 10
+                                            color: Theme.surfaceVariantText
+                                            elide: Text.ElideRight
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // Sub-view: Video Grid (visible in All, or when a folder/playlist is selected)
             Item {
                 id: videoGridContainer
@@ -1415,7 +2395,11 @@ Item {
                 anchors.right: parent.right
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
-                visible: root.currentSection === "all" || root.selectedFolderName !== "" || root.selectedPlaylistObj !== null
+                readonly property bool isActiveView: (root.currentSection === "all" || root.selectedFolderName !== "" || root.selectedPlaylistObj !== null) && !ottPlaylistContainer.isActiveView
+                opacity: isActiveView ? 1.0 : 0.0
+                visible: opacity > 0.01
+                transform: Translate { y: videoGridContainer.isActiveView ? 0 : 18; Behavior on y { DAnim { duration: 240; easing.type: Easing.OutCubic } } }
+                Behavior on opacity { DAnim { duration: 220; easing.type: Easing.OutCubic } }
 
                 // Loading state
                 Item {
@@ -2157,6 +3141,38 @@ Item {
             }
             DTooltipHost { target: backPill; hoverArea: backMouse; text: "Back"; side: "bottom" }
         }
+
+        // Floating Play Bookmarks pill (standard playlist view, right next to backPill)
+        Rectangle {
+            id: plBookmarksPill
+            readonly property string curPlName: root.selectedPlaylistObj ? (root.selectedPlaylistObj.name || "") : ""
+            readonly property int bmCount: curPlName ? VideoService.getBookmarksForPlaylist(curPlName).length : 0
+            readonly property bool showPill: root.selectedPlaylistObj !== null && !ottPlaylistContainer.isActiveView && bmCount > 0
+            anchors.top: parent.top
+            anchors.topMargin: 16
+            anchors.left: backPill.right
+            anchors.leftMargin: 8
+            implicitWidth: plBmPillRow.implicitWidth + 24
+            height: 48
+            z: 30
+            radius: (plBmPillM.containsMouse || plBmPillM.pressed) ? 24 : 16
+            opacity: showPill ? 1.0 : 0.0
+            visible: opacity > 0.01
+            color: plBmPillM.containsMouse ? Theme.withAlpha(Theme.primary, 0.22) : Theme.withAlpha(Theme.surfaceContainerHigh, 0.85)
+            border.width: 1
+            border.color: plBmPillM.containsMouse ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
+            Behavior on opacity { DAnim { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on radius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+            Row {
+                id: plBmPillRow; anchors.centerIn: parent; spacing: 6
+                DIcon { name: "bookmark"; size: 18; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter }
+                StyledText { text: "Bookmarks (" + plBookmarksPill.bmCount + ")"; font.pixelSize: Theme.fontSizeSmall; font.weight: Font.Medium; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+            }
+            MouseArea {
+                id: plBmPillM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                onClicked: playlistBookmarksPopup.openFor(plBookmarksPill.curPlName)
+            }
+        }
     // Live Filter & Sort Floating Window (All Videos)
     VideoFilterSortDialog {
         id: videoFilterDialog
@@ -2260,8 +3276,9 @@ Item {
                         }
                     }
                 }
+            }
 
-                RowLayout {
+            RowLayout {
                     Layout.fillWidth: true
                     spacing: Theme.spacingM
 
@@ -3774,7 +4791,6 @@ Item {
         }
     }
 }
-}
 
     Popup {
         id: customCoverPopup
@@ -4287,6 +5303,1472 @@ Item {
             const path = selectedFile.toString().replace(/^file:\/\//, "");
             if (path && customCoverPopup.targetPlaylist) {
                 VideoService.setCustomPlaylistThumbnail(customCoverPopup.targetPlaylist, path);
+            }
+        }
+    }
+
+    // OTT Series / Playlist Metadata Search & Edit Popup
+    Popup {
+        id: ottMetadataModal
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(960, (Overlay.overlay ? Overlay.overlay.width : 1000) - 48)
+        height: Math.min(820, (Overlay.overlay ? Overlay.overlay.height : 900) - 32)
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.55) }
+
+        enter: Transition {
+            NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 180; easing.type: Easing.OutCubic }
+            NumberAnimation { property: "scale"; from: 0.94; to: 1.0; duration: 220; easing.type: Easing.OutCubic }
+        }
+        exit: Transition {
+            NumberAnimation { property: "opacity"; from: 1.0; to: 0.0; duration: 140; easing.type: Easing.InCubic }
+            NumberAnimation { property: "scale"; from: 1.0; to: 0.94; duration: 140; easing.type: Easing.InCubic }
+        }
+
+        background: Rectangle {
+            radius: Theme.cornerRadius * 1.5
+            color: Theme.surfaceContainerHigh
+            border.width: 1
+            border.color: Theme.outlineVariant
+        }
+
+        property string targetPlaylist: ""
+        property bool searching: false
+        property bool isAnimeSearch: true
+        property string statusMsg: ""
+        property var availableSeasons: []
+        property var baseShowResult: ({})
+        property var searchResults: []
+        property int selectedResultIdx: 0
+        property bool _syncingDropdowns: false
+        property bool includeSeasons: true
+        property bool includeCast: true
+        property bool includeCrew: true
+        property bool includeCharacters: true
+        property bool includeMedia: true
+
+        function openFor(plName) {
+            targetPlaylist = plName;
+            const existing = (SettingsData.playlistMetadata && SettingsData.playlistMetadata[plName]) ? SettingsData.playlistMetadata[plName] : ({});
+            if (typeof existing.searchQuery === "string" && existing.searchQuery.trim() !== "") {
+                metaSearchIn.text = existing.searchQuery;
+            } else {
+                metaSearchIn.text = (existing.title || plName)
+                    .replace(/^\d{4}\s*[-–]\s*/g, "")
+                    .replace(/\bSeason\s*\d+\b/gi, "")
+                    .replace(/\bR\s*-\s*Rated\b/gi, "")
+                    .replace(/[•|]/g, " ")
+                    .replace(/\s+/g, " ")
+                    .trim();
+            }
+            if (typeof existing.isAnimeSearch === "boolean") {
+                isAnimeSearch = existing.isAnimeSearch;
+            } else {
+                isAnimeSearch = true;
+            }
+            metaTitleIn.text = existing.title || plName;
+            metaDescIn.text = existing.description || "";
+            metaCoverIn.text = existing.coverUrl || "";
+            const existingPlCover = (SettingsData.customPlaylistThumbnails && SettingsData.customPlaylistThumbnails[plName]) ? SettingsData.customPlaylistThumbnails[plName] : "";
+            let existingHoriz = "";
+            if (existingPlCover === "" && !existing.useFirstVideoThumb && existing.media && typeof existing.media.length === "number") {
+                for (let mi = 0; mi < existing.media.length; mi++) {
+                    const med = existing.media[mi];
+                    if (!med || !med.image) continue;
+                    const mt = (med.type || "").toLowerCase();
+                    const mn = (med.name || "").toLowerCase();
+                    if ((med.width && med.height && med.width > med.height) || /banner|backdrop|background|fanart|landscape|still|trailer|wallpaper/.test(mt) || /banner|backdrop|background|fanart|landscape/.test(mn)) {
+                        existingHoriz = med.image;
+                        break;
+                    }
+                }
+            }
+            metaPlCoverIn.text = existingPlCover !== "" ? existingPlCover : (existingHoriz !== "" ? existingHoriz : ((!existing.useFirstVideoThumb && existing.coverUrl) ? "Using poster image" : ""));
+            metaGenresIn.text = existing.genres || "";
+            metaCountryIn.text = existing.country || "";
+            metaPremieredIn.text = existing.premiered || "";
+            metaStartIn.text = existing.startDate || "";
+            metaDurationIn.text = existing.duration || "";
+            metaEpisodesIn.text = existing.episodes || "";
+            metaScoreIn.text = existing.score || "";
+            metaStudiosIn.text = existing.studios || "";
+            statusMsg = "";
+            searching = false;
+            _syncingDropdowns = true;
+            availableSeasons = ottPlaylistContainer._asList(existing.seasons);
+            baseShowResult = existing;
+            searchResults = [];
+            selectedResultIdx = 0;
+            includeSeasons = existing.includeSeasons !== false;
+            includeCast = existing.includeCast !== false;
+            includeCrew = existing.includeCrew !== false;
+            includeCharacters = existing.includeCharacters !== false;
+            includeMedia = existing.includeMedia !== false;
+            _syncingDropdowns = false;
+            open();
+        }
+
+        Process {
+            id: metaSearchProc
+            property string mode: "search" // "search" | "detail" | "season"
+            stdout: StdioCollector {
+                onStreamFinished: {
+                    const m = metaSearchProc.mode;
+                    metaSearchProc.running = false;
+                    ottMetadataModal.searching = false;
+                    const raw = text.trim();
+                    if (raw === "") {
+                        if (m === "search") ottMetadataModal.statusMsg = "No match found; you can enter details manually.";
+                        return;
+                    }
+                    try {
+                        const res = JSON.parse(raw);
+                        if (res.error) {
+                            if (m === "search") ottMetadataModal.statusMsg = "No match found; you can enter details manually.";
+                            return;
+                        }
+                        ottMetadataModal._syncingDropdowns = true;
+                        if (res.title) metaTitleIn.text = res.title;
+                        if (res.description) metaDescIn.text = res.description;
+                        if (res.coverUrl) metaCoverIn.text = res.coverUrl;
+                        let foundHoriz = "";
+                        if (res.media && typeof res.media.length === "number") {
+                            for (let mi = 0; mi < res.media.length; mi++) {
+                                const med = res.media[mi];
+                                if (!med || !med.image) continue;
+                                const mt = (med.type || "").toLowerCase();
+                                const mn = (med.name || "").toLowerCase();
+                                if ((med.width && med.height && med.width > med.height) || /banner|backdrop|background|fanart|landscape|still|trailer|wallpaper/.test(mt) || /banner|backdrop|background|fanart|landscape/.test(mn)) {
+                                    foundHoriz = med.image;
+                                    break;
+                                }
+                            }
+                        }
+                        if (foundHoriz !== "") metaPlCoverIn.text = foundHoriz;
+                        else if (res.coverUrl) metaPlCoverIn.text = "Using poster image";
+                        if (res.genres) metaGenresIn.text = res.genres;
+                        if (res.country) metaCountryIn.text = res.country;
+                        if (res.premiered) metaPremieredIn.text = res.premiered;
+                        if (res.startDate) metaStartIn.text = res.startDate;
+                        if (res.duration) metaDurationIn.text = res.duration;
+                        if (res.episodes) metaEpisodesIn.text = res.episodes;
+                        if (res.score) metaScoreIn.text = res.score;
+                        if (res.studios) metaStudiosIn.text = res.studios;
+
+                        if (m === "search") {
+                            ottMetadataModal.baseShowResult = res;
+                            ottMetadataModal.availableSeasons = Array.isArray(res.seasons) ? res.seasons : [];
+                            if (Array.isArray(res.results)) {
+                                ottMetadataModal.searchResults = res.results;
+                                ottMetadataModal.selectedResultIdx = 0;
+                            } else {
+                                ottMetadataModal.searchResults = [];
+                                ottMetadataModal.selectedResultIdx = 0;
+                            }
+                            const n = ottMetadataModal.searchResults.length;
+                            ottMetadataModal.statusMsg = "Filled from " + (res.source || "Online") + (n > 1 ? (" (" + n + " results)") : "");
+                        } else if (m === "detail") {
+                            if (Array.isArray(res.seasons)) ottMetadataModal.availableSeasons = res.seasons;
+                            ottMetadataModal.baseShowResult = Object.assign({}, ottMetadataModal.baseShowResult, res);
+                            ottMetadataModal.statusMsg = "Loaded details & " + ottMetadataModal.availableSeasons.length + " season(s)";
+                        } else if (m === "season") {
+                            ottMetadataModal.statusMsg = "Loaded " + (res.source || ("Season " + (res.selectedSeason || "")));
+                        }
+                        ottMetadataModal._syncingDropdowns = false;
+                    } catch (e) {
+                        ottMetadataModal._syncingDropdowns = false;
+                        if (m === "search") ottMetadataModal.statusMsg = "Failed to parse response; enter details manually.";
+                    }
+                }
+            }
+            onExited: (exitCode, exitStatus) => {
+                if (ottMetadataModal.searching && !metaSearchProc.running) {
+                    ottMetadataModal.searching = false;
+                    if (exitCode !== 0 && ottMetadataModal.statusMsg.indexOf("Searching") === 0) {
+                        ottMetadataModal.statusMsg = "Search error (exit " + exitCode + "); enter details manually.";
+                    }
+                }
+            }
+        }
+
+        function searchOnline() {
+            const rawQ = metaSearchIn.text.trim();
+            if (!rawQ || ottMetadataModal.searching) return;
+            metaSearchProc.running = false;
+            metaSearchProc.mode = "search";
+            searching = true;
+            const isAnime = isAnimeSearch;
+            const animePri = SettingsData.ottAnimeProviderPriority || "jikan";
+            const nonAnimePri = SettingsData.ottNonAnimeProviderPriority || "tmdb";
+            statusMsg = isAnime
+                ? (animePri === "livechart" ? "Searching LiveChart.me → Jikan..." : "Searching Jikan → LiveChart.me...")
+                : (nonAnimePri === "thetvdb" ? "Searching TheTVDB → TMDB..." : "Searching TMDB → TheTVDB...");
+
+            const scriptPath = Qt.resolvedUrl("../../scripts/fetch_metadata.py").toString().replace(/^file:\/\//, "");
+            metaSearchProc.command = [
+                "python3", scriptPath,
+                "--type", isAnime ? "anime" : "nonanime",
+                "--priority", isAnime ? animePri : nonAnimePri,
+                rawQ
+            ];
+            metaSearchProc.running = true;
+        }
+
+        function saveMeta() {
+            const rawCover = metaCoverIn.text.trim();
+            const applySave = function(finalCover) {
+                const next = Object.assign({}, SettingsData.playlistMetadata || {});
+                const prev = next[targetPlaylist] || {};
+                const base = ottMetadataModal.baseShowResult || {};
+                next[targetPlaylist] = {
+                    title: metaTitleIn.text.trim() || targetPlaylist,
+                    description: metaDescIn.text.trim(),
+                    coverUrl: finalCover,
+                    genres: metaGenresIn.text.trim(),
+                    country: metaCountryIn.text.trim(),
+                    premiered: metaPremieredIn.text.trim(),
+                    startDate: metaStartIn.text.trim(),
+                    duration: metaDurationIn.text.trim(),
+                    episodes: metaEpisodesIn.text.trim(),
+                    score: metaScoreIn.text.trim(),
+                    studios: metaStudiosIn.text.trim(),
+                    searchQuery: metaSearchIn.text.trim(),
+                    isAnimeSearch: ottMetadataModal.isAnimeSearch,
+                    selectedSeason: base.selectedSeason || prev.selectedSeason || 0,
+                    includeSeasons: ottMetadataModal.includeSeasons,
+                    includeCast: ottMetadataModal.includeCast,
+                    includeCrew: ottMetadataModal.includeCrew,
+                    includeCharacters: ottMetadataModal.includeCharacters,
+                    includeMedia: ottMetadataModal.includeMedia,
+                    coverPosY: (typeof prev.coverPosY === "number") ? prev.coverPosY : 0.5,
+                    useFirstVideoThumb: metaPlCoverIn.text.trim() === "",
+                    seasons: (ottMetadataModal.availableSeasons && ottMetadataModal.availableSeasons.length > 0) ? ottMetadataModal.availableSeasons : ottPlaylistContainer._asList(prev.seasons),
+                    cast: ottPlaylistContainer._asList(base.cast).length > 0 ? ottPlaylistContainer._asList(base.cast) : ottPlaylistContainer._asList(prev.cast),
+                    crew: ottPlaylistContainer._asList(base.crew).length > 0 ? ottPlaylistContainer._asList(base.crew) : ottPlaylistContainer._asList(prev.crew),
+                    characters: ottPlaylistContainer._asList(base.characters).length > 0 ? ottPlaylistContainer._asList(base.characters) : ottPlaylistContainer._asList(prev.characters),
+                    media: ottPlaylistContainer._asList(base.media).length > 0 ? ottPlaylistContainer._asList(base.media) : ottPlaylistContainer._asList(prev.media)
+                };
+                SettingsData.playlistMetadata = next;
+                close();
+            };
+            const plCoverVal = metaPlCoverIn.text.trim();
+            if (plCoverVal !== "" && plCoverVal !== "Using poster image") {
+                VideoService.setCustomPlaylistThumbnail(targetPlaylist, plCoverVal);
+            } else {
+                VideoService.setCustomPlaylistThumbnail(targetPlaylist, "");
+            }
+            applySave(rawCover);
+            if (rawCover !== "") {
+                VideoService.cacheCustomImage(rawCover, function(cached) {
+                    if (cached && cached !== rawCover) {
+                        const updated = Object.assign({}, SettingsData.playlistMetadata || {});
+                        if (updated[targetPlaylist]) {
+                            updated[targetPlaylist] = Object.assign({}, updated[targetPlaylist], { coverUrl: cached });
+                            SettingsData.playlistMetadata = updated;
+                        }
+                    }
+                });
+            }
+        }
+
+        contentItem: ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: Theme.spacingL
+            spacing: Theme.spacingM
+
+            RowLayout {
+                Layout.fillWidth: true
+                DIcon { name: "edit"; size: 20; color: Theme.surfaceText }
+                StyledText { Layout.fillWidth: true; text: "Edit Metadata"; font.pixelSize: Theme.fontSizeLarge; font.weight: Font.Bold; color: Theme.surfaceText }
+                Rectangle {
+                    implicitWidth: resetMetaRow.implicitWidth + 20
+                    implicitHeight: 32
+                    radius: 16
+                    color: resetMetaM.containsMouse ? Theme.surfaceContainerHighest : "transparent"
+                    border.width: 1
+                    border.color: Theme.outlineVariant
+                    Row {
+                        id: resetMetaRow; anchors.centerIn: parent; spacing: 6
+                        DIcon { name: "restart_alt"; size: 15; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                        StyledText { text: "Reset"; font.pixelSize: Theme.fontSizeSmall; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                    }
+                    MouseArea {
+                        id: resetMetaM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            const next = Object.assign({}, SettingsData.playlistMetadata || {});
+                            delete next[ottMetadataModal.targetPlaylist];
+                            SettingsData.playlistMetadata = next;
+                            ottMetadataModal.openFor(ottMetadataModal.targetPlaylist);
+                        }
+                    }
+                }
+            }
+
+            // 2-Panel Body: Left (Poster + Series Search) | Right (Metadata Fields)
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                spacing: Theme.spacingL
+
+                // Left Panel
+                ColumnLayout {
+                    Layout.minimumWidth: 260
+                    Layout.maximumWidth: 260
+                    Layout.preferredWidth: 260
+                    Layout.fillHeight: true
+                    spacing: Theme.spacingS
+
+                    // Playlist Cover / Thumbnail Card (16:9, above Poster)
+                    ClippingRectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 135
+                        radius: Theme.cornerRadius
+                        color: Theme.surfaceContainerLow
+                        border.width: 1
+                        border.color: Theme.outlineVariant
+
+                        Image {
+                            anchors.fill: parent
+                            fillMode: Image.Stretch
+                            asynchronous: true
+                            source: {
+                                const u = metaPlCoverIn.text.trim();
+                                if (u === "Using poster image") {
+                                    const p = metaCoverIn.text.trim();
+                                    if (p !== "") return (p.startsWith("http") || p.startsWith("file://")) ? p : ("file://" + p);
+                                } else if (u !== "") {
+                                    return (u.startsWith("http") || u.startsWith("file://")) ? u : ("file://" + u);
+                                }
+                                return ottPlaylistContainer.coverThumbPath !== "" ? ("file://" + ottPlaylistContainer.coverThumbPath) : "";
+                            }
+                        }
+
+                        Row {
+                            anchors.bottom: parent.bottom
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.margins: 6
+                            spacing: 4
+                            readonly property real outerR: 15
+                            readonly property real innerR: 6
+
+                            Rectangle {
+                                implicitWidth: plLinkBtnRow.implicitWidth + 14
+                                implicitHeight: 26
+                                topLeftRadius: parent.outerR; bottomLeftRadius: parent.outerR
+                                topRightRadius: plLinkM.containsMouse ? parent.outerR : parent.innerR
+                                bottomRightRadius: plLinkM.containsMouse ? parent.outerR : parent.innerR
+                                Behavior on topRightRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                                Behavior on bottomRightRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                                color: plLinkM.containsMouse ? Theme.surfaceContainerHighest : Theme.withAlpha(Theme.surfaceContainerHigh, 0.9)
+                                border.width: 1; border.color: Theme.outlineVariant
+                                Row {
+                                    id: plLinkBtnRow; anchors.centerIn: parent; spacing: 4
+                                    DIcon { name: "link"; size: 13; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                                    StyledText { text: "Link"; font.pixelSize: 11; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                                }
+                                MouseArea { id: plLinkM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: metaPlCoverIn.forceActiveFocus() }
+                            }
+
+                            Rectangle {
+                                implicitWidth: plLocalBtnRow.implicitWidth + 14
+                                implicitHeight: 26
+                                topLeftRadius: plLocalM.containsMouse ? parent.outerR : parent.innerR
+                                bottomLeftRadius: plLocalM.containsMouse ? parent.outerR : parent.innerR
+                                topRightRadius: parent.outerR; bottomRightRadius: parent.outerR
+                                Behavior on topLeftRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                                Behavior on bottomLeftRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                                color: plLocalM.containsMouse ? Theme.surfaceContainerHighest : Theme.withAlpha(Theme.surfaceContainerHigh, 0.9)
+                                border.width: 1; border.color: Theme.outlineVariant
+                                Row {
+                                    id: plLocalBtnRow; anchors.centerIn: parent; spacing: 4
+                                    DIcon { name: "folder"; size: 13; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                                    StyledText { text: "Local"; font.pixelSize: 11; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                                }
+                                MouseArea {
+                                    id: plLocalM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        ottFileBrowser.targetField = "playlist";
+                                        ottFileBrowser.open();
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Cover Preview Card (Portrait, fills available height)
+                    ClippingRectangle {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        radius: Theme.cornerRadius
+                        color: Theme.surfaceContainerLow
+                        border.width: 1
+                        border.color: Theme.outlineVariant
+
+                        Image {
+                            id: ottModalPosterImg
+                            anchors.fill: parent
+                            fillMode: Image.Stretch
+                            asynchronous: true
+                            source: {
+                                const u = metaCoverIn.text.trim();
+                                if (u !== "") return (u.startsWith("http") || u.startsWith("file://")) ? u : ("file://" + u);
+                                return ottPlaylistContainer.coverThumbPath !== "" ? ("file://" + ottPlaylistContainer.coverThumbPath) : "";
+                            }
+                        }
+
+                        DLoadingIndicator {
+                            anchors.centerIn: parent
+                            implicitWidth: 32
+                            implicitHeight: 32
+                            visible: ottModalPosterImg.status === Image.Loading || ottMetadataModal.searching
+                        }
+
+                        Row {
+                            anchors.bottom: parent.bottom
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.margins: 8
+                            spacing: 4
+                            readonly property real outerR: 15
+                            readonly property real innerR: 6
+
+                            Rectangle {
+                                implicitWidth: ottLinkBtnRow.implicitWidth + 14
+                                implicitHeight: 28
+                                topLeftRadius: parent.outerR; bottomLeftRadius: parent.outerR
+                                topRightRadius: ottLinkM.containsMouse ? parent.outerR : parent.innerR
+                                bottomRightRadius: ottLinkM.containsMouse ? parent.outerR : parent.innerR
+                                Behavior on topRightRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                                Behavior on bottomRightRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                                color: ottLinkM.containsMouse ? Theme.surfaceContainerHighest : Theme.withAlpha(Theme.surfaceContainerHigh, 0.9)
+                                border.width: 1; border.color: Theme.outlineVariant
+                                Row {
+                                    id: ottLinkBtnRow; anchors.centerIn: parent; spacing: 4
+                                    DIcon { name: "link"; size: 13; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                                    StyledText { text: "Link"; font.pixelSize: 11; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                                }
+                                MouseArea { id: ottLinkM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: metaCoverIn.forceActiveFocus() }
+                            }
+
+                            Rectangle {
+                                implicitWidth: ottLocalBtnRow.implicitWidth + 14
+                                implicitHeight: 28
+                                topLeftRadius: ottLocalM.containsMouse ? parent.outerR : parent.innerR
+                                bottomLeftRadius: ottLocalM.containsMouse ? parent.outerR : parent.innerR
+                                topRightRadius: parent.outerR; bottomRightRadius: parent.outerR
+                                Behavior on topLeftRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                                Behavior on bottomLeftRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                                color: ottLocalM.containsMouse ? Theme.surfaceContainerHighest : Theme.withAlpha(Theme.surfaceContainerHigh, 0.9)
+                                border.width: 1; border.color: Theme.outlineVariant
+                                Row {
+                                    id: ottLocalBtnRow; anchors.centerIn: parent; spacing: 4
+                                    DIcon { name: "folder"; size: 13; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                                    StyledText { text: "Local"; font.pixelSize: 11; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                                }
+                                MouseArea {
+                                    id: ottLocalM
+                                    anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        ottFileBrowser.targetField = "poster";
+                                        ottFileBrowser.open();
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Search Metadata Header (matching Settings section headers)
+                    Row {
+                        Layout.fillWidth: true
+                        spacing: Theme.spacingS
+                        DIcon { name: "search"; size: 15; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter }
+                        StyledText { text: "Search Metadata"; font.pixelSize: Theme.fontSizeSmall - 1; font.weight: Font.Medium; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter }
+                    }
+
+                    // Anime / Non-Anime Selector
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 4
+                        readonly property real outerR: 15
+                        readonly property real innerR: 6
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: 30
+                            topLeftRadius: parent.outerR; bottomLeftRadius: parent.outerR
+                            topRightRadius: (ottMetadataModal.isAnimeSearch || aniBtnM.containsMouse) ? parent.outerR : parent.innerR
+                            bottomRightRadius: (ottMetadataModal.isAnimeSearch || aniBtnM.containsMouse) ? parent.outerR : parent.innerR
+                            Behavior on topRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                            Behavior on bottomRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                            Behavior on color { DColorAnim { duration: Style.shortDuration } }
+                            Behavior on border.color { DColorAnim { duration: Style.shortDuration } }
+                            color: ottMetadataModal.isAnimeSearch ? Theme.primary : (aniBtnM.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerLow)
+                            border.width: 1; border.color: (ottMetadataModal.isAnimeSearch || aniBtnM.containsMouse) ? Theme.primary : Theme.outlineVariant
+                            StyledText {
+                                anchors.centerIn: parent; text: "Anime"
+                                font.pixelSize: Theme.fontSizeSmall - 1; font.weight: Font.Medium
+                                color: ottMetadataModal.isAnimeSearch ? (Theme.onPrimary || "#ffffff") : Theme.surfaceText
+                            }
+                            MouseArea { id: aniBtnM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ottMetadataModal.isAnimeSearch = true }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: 30
+                            topLeftRadius: (!ottMetadataModal.isAnimeSearch || nonAniBtnM.containsMouse) ? parent.outerR : parent.innerR
+                            bottomLeftRadius: (!ottMetadataModal.isAnimeSearch || nonAniBtnM.containsMouse) ? parent.outerR : parent.innerR
+                            topRightRadius: parent.outerR; bottomRightRadius: parent.outerR
+                            Behavior on topLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                            Behavior on bottomLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                            Behavior on color { DColorAnim { duration: Style.shortDuration } }
+                            Behavior on border.color { DColorAnim { duration: Style.shortDuration } }
+                            color: !ottMetadataModal.isAnimeSearch ? Theme.primary : (nonAniBtnM.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerLow)
+                            border.width: 1; border.color: (!ottMetadataModal.isAnimeSearch || nonAniBtnM.containsMouse) ? Theme.primary : Theme.outlineVariant
+                            StyledText {
+                                anchors.centerIn: parent; text: "Non-Anime"
+                                font.pixelSize: Theme.fontSizeSmall - 1; font.weight: Font.Medium
+                                color: !ottMetadataModal.isAnimeSearch ? (Theme.onPrimary || "#ffffff") : Theme.surfaceText
+                            }
+                            MouseArea { id: nonAniBtnM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ottMetadataModal.isAnimeSearch = false }
+                        }
+                    }
+
+                    // Grouped First-Last Search Field + Search Button
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 4
+                        readonly property real outerR: 18
+                        readonly property real innerR: 6
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: 36
+                            topLeftRadius: parent.outerR; bottomLeftRadius: parent.outerR
+                            topRightRadius: parent.innerR; bottomRightRadius: parent.innerR
+                            color: Theme.surfaceContainerLow
+                            border.width: 1
+                            border.color: metaSearchIn.activeFocus ? Theme.primary : Theme.outlineVariant
+                            RowLayout {
+                                anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 10; spacing: 6
+                                DIcon { name: "tv"; size: 15; color: Theme.surfaceVariantText }
+                                TextInput {
+                                    id: metaSearchIn
+                                    Layout.fillWidth: true
+                                    verticalAlignment: TextInput.AlignVCenter
+                                    color: Theme.surfaceText; font.pixelSize: Theme.fontSizeSmall; clip: true; selectByMouse: true
+                                    onAccepted: ottMetadataModal.searchOnline()
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            readonly property bool canSearch: !ottMetadataModal.searching && metaSearchIn.text.trim() !== ""
+                            implicitWidth: searchMetaBtnRow.implicitWidth + 20
+                            Behavior on implicitWidth { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                            clip: true
+                            implicitHeight: 36
+                            topLeftRadius: (metaSearchBtnM.containsMouse && canSearch) ? parent.outerR : parent.innerR
+                            bottomLeftRadius: (metaSearchBtnM.containsMouse && canSearch) ? parent.outerR : parent.innerR
+                            topRightRadius: parent.outerR; bottomRightRadius: parent.outerR
+                            Behavior on topLeftRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                            Behavior on bottomLeftRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                            color: (metaSearchBtnM.containsMouse && canSearch) ? Theme.withAlpha(Theme.primary, 0.88) : Theme.primary
+                            opacity: canSearch ? 1.0 : 0.45
+
+                            Row {
+                                id: searchMetaBtnRow
+                                anchors.centerIn: parent
+                                spacing: 5
+                                DIcon {
+                                    name: "search"
+                                    size: 15
+                                    color: Theme.onPrimary || "#ffffff"
+                                    visible: !ottMetadataModal.searching
+                                    anchors.verticalCenter: parent.verticalCenter
+                                }
+                                DLoadingIndicator {
+                                    implicitWidth: 16
+                                    implicitHeight: 16
+                                    visible: ottMetadataModal.searching
+                                    anchors.verticalCenter: parent.verticalCenter
+                                }
+                                StyledText {
+                                    text: "Search"
+                                    font.pixelSize: Theme.fontSizeSmall
+                                    font.weight: Font.DemiBold
+                                    color: Theme.onPrimary || "#ffffff"
+                                    visible: !ottMetadataModal.searching
+                                    anchors.verticalCenter: parent.verticalCenter
+                                }
+                            }
+
+                            MouseArea {
+                                id: metaSearchBtnM
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                enabled: parent.canSearch
+                                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                onClicked: ottMetadataModal.searchOnline()
+                            }
+                        }
+                    }
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        visible: ottMetadataModal.statusMsg !== ""
+                        text: ottMetadataModal.statusMsg
+                        font.pixelSize: Theme.fontSizeSmall - 1
+                        color: Theme.primary
+                        wrapMode: Text.WordWrap
+                    }
+
+                    // Search Result Picker (animated expand/collapse)
+                    Item {
+                        Layout.fillWidth: true
+                        readonly property bool showDD: ottMetadataModal.searchResults.length > 1
+                        Layout.preferredHeight: showDD ? resultDD.implicitHeight : 0
+                        opacity: showDD ? 1.0 : 0.0
+                        clip: true
+                        Behavior on Layout.preferredHeight { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { NumberAnimation { duration: 180 } }
+
+                        DDropdown {
+                            id: resultDD
+                            width: parent.width
+                        options: {
+                            const opts = [];
+                            for (let i = 0; i < ottMetadataModal.searchResults.length; i++) {
+                                const r = ottMetadataModal.searchResults[i];
+                                const tag = r.mediaType === "movie" ? " • Movie" : "";
+                                opts.push((r.title || "Untitled") + (r.premiered ? (" (" + r.premiered + ")") : "") + tag);
+                            }
+                            return opts;
+                        }
+                        currentValue: {
+                            if (ottMetadataModal.selectedResultIdx >= 0 && ottMetadataModal.selectedResultIdx < ottMetadataModal.searchResults.length) {
+                                const r = ottMetadataModal.searchResults[ottMetadataModal.selectedResultIdx];
+                                const tag = r.mediaType === "movie" ? " • Movie" : "";
+                                return (r.title || "Untitled") + (r.premiered ? (" (" + r.premiered + ")") : "") + tag;
+                            }
+                            return "";
+                        }
+                        onValueChanged: val => {
+                            if (ottMetadataModal._syncingDropdowns) return;
+                            for (let i = 0; i < ottMetadataModal.searchResults.length; i++) {
+                                const r = ottMetadataModal.searchResults[i];
+                                const tag = r.mediaType === "movie" ? " • Movie" : "";
+                                const label = (r.title || "Untitled") + (r.premiered ? (" (" + r.premiered + ")") : "") + tag;
+                                if (label === val && i !== ottMetadataModal.selectedResultIdx) {
+                                    ottMetadataModal.selectedResultIdx = i;
+                                    if (r.title) metaTitleIn.text = r.title;
+                                    metaDescIn.text = r.description || "";
+                                    metaCoverIn.text = r.coverUrl || "";
+                                    metaGenresIn.text = r.genres || "";
+                                    metaCountryIn.text = r.country || "";
+                                    metaPremieredIn.text = r.premiered || "";
+                                    metaStartIn.text = r.startDate || "";
+                                    metaDurationIn.text = r.duration || "";
+                                    metaEpisodesIn.text = r.episodes || "";
+                                    metaScoreIn.text = r.score || "";
+                                    metaStudiosIn.text = r.studios || "";
+                                    ottMetadataModal.availableSeasons = [];
+                                    ottMetadataModal.baseShowResult = r;
+                                    const scriptPath = Qt.resolvedUrl("../../scripts/fetch_metadata.py").toString().replace(/^file:\/\//, "");
+                                    if (r.linkPath) {
+                                        metaSearchProc.running = false;
+                                        metaSearchProc.mode = "detail";
+                                        ottMetadataModal.searching = true;
+                                        ottMetadataModal.statusMsg = "Loading TMDB details & seasons...";
+                                        metaSearchProc.command = ["python3", scriptPath, "--type", "nonanime", "--tmdb-detail", r.linkPath, "--base-title", r.title || ""];
+                                        metaSearchProc.running = true;
+                                    } else if (r.tvdbSlug) {
+                                        metaSearchProc.running = false;
+                                        metaSearchProc.mode = "detail";
+                                        ottMetadataModal.searching = true;
+                                        ottMetadataModal.statusMsg = "Loading TheTVDB seasons...";
+                                        metaSearchProc.command = ["python3", scriptPath, "--type", "nonanime", "--tvdb-detail", r.tvdbSlug, "--base-title", r.title || ""];
+                                        metaSearchProc.running = true;
+                                    } else if (r.livechartId) {
+                                        metaSearchProc.running = false;
+                                        metaSearchProc.mode = "detail";
+                                        ottMetadataModal.searching = true;
+                                        ottMetadataModal.statusMsg = "Loading LiveChart details...";
+                                        metaSearchProc.command = ["python3", scriptPath, "--type", "anime", "--livechart-detail", r.livechartId, "--base-title", r.title || ""];
+                                        metaSearchProc.running = true;
+                                    } else if (r.malUrl) {
+                                        metaSearchProc.running = false;
+                                        metaSearchProc.mode = "detail";
+                                        ottMetadataModal.searching = true;
+                                        ottMetadataModal.statusMsg = "Loading MAL details...";
+                                        metaSearchProc.command = ["python3", scriptPath, "--type", "anime", "--mal-detail", r.malUrl, "--base-title", r.title || ""];
+                                        metaSearchProc.running = true;
+                                    }
+                                    break;
+                                }
+                            }
+                        }
+                        }
+                    }
+
+                    // Season Picker (animated expand/collapse)
+                    Item {
+                        Layout.fillWidth: true
+                        readonly property bool showDD: ottMetadataModal.availableSeasons.length > 1
+                        Layout.preferredHeight: showDD ? seasonDD.implicitHeight : 0
+                        opacity: showDD ? 1.0 : 0.0
+                        clip: true
+                        Behavior on Layout.preferredHeight { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { NumberAnimation { duration: 180 } }
+
+                        DDropdown {
+                            id: seasonDD
+                            width: parent.width
+                        options: {
+                            const opts = ["All / Series Overview"];
+                            for (let i = 0; i < ottMetadataModal.availableSeasons.length; i++) {
+                                opts.push(ottMetadataModal.availableSeasons[i].name || ("Season " + ottMetadataModal.availableSeasons[i].number));
+                            }
+                            return opts;
+                        }
+                        currentValue: {
+                            const sel = ottMetadataModal.baseShowResult ? (ottMetadataModal.baseShowResult.selectedSeason || 0) : 0;
+                            if (sel > 0) {
+                                const found = ottMetadataModal.availableSeasons.find(s => s.number === sel);
+                                if (found) return found.name || ("Season " + found.number);
+                            }
+                            return "All / Series Overview";
+                        }
+                        onValueChanged: val => {
+                            if (ottMetadataModal._syncingDropdowns) return;
+                            if (val === "All / Series Overview") {
+                                const b = ottMetadataModal.baseShowResult || {};
+                                if (b.title) metaTitleIn.text = b.title;
+                                if (b.description) metaDescIn.text = b.description;
+                                if (b.coverUrl) metaCoverIn.text = b.coverUrl;
+                                if (b.startDate) metaStartIn.text = b.startDate;
+                                if (b.premiered) metaPremieredIn.text = b.premiered;
+                                if (b.episodes) metaEpisodesIn.text = b.episodes;
+                                return;
+                            }
+                            const found = ottMetadataModal.availableSeasons.find(s => (s.name || ("Season " + s.number)) === val);
+                            if (found) {
+                                if (found.title) metaTitleIn.text = found.title;
+                                if (found.description) metaDescIn.text = found.description;
+                                if (found.coverUrl) metaCoverIn.text = found.coverUrl;
+                                if (found.startDate) metaStartIn.text = found.startDate;
+                                if (found.premiered) metaPremieredIn.text = found.premiered;
+                                if (found.episodes) metaEpisodesIn.text = found.episodes;
+                                if (found.tvdbSlug) {
+                                    metaSearchProc.running = false;
+                                    metaSearchProc.mode = "season";
+                                    ottMetadataModal.searching = true;
+                                    ottMetadataModal.statusMsg = "Loading Season " + found.number + " poster...";
+                                    const scriptPath = Qt.resolvedUrl("../../scripts/fetch_metadata.py").toString().replace(/^file:\/\//, "");
+                                    const baseT = (ottMetadataModal.baseShowResult && ottMetadataModal.baseShowResult.title) ? ottMetadataModal.baseShowResult.title : "";
+                                    metaSearchProc.command = ["python3", scriptPath, "--type", "nonanime", "--tvdb-season", found.tvdbSlug + ":" + found.number, "--base-title", baseT];
+                                    metaSearchProc.running = true;
+                                } else if (found.livechartId) {
+                                    metaSearchProc.running = false;
+                                    metaSearchProc.mode = "season";
+                                    ottMetadataModal.searching = true;
+                                    ottMetadataModal.statusMsg = "Loading LiveChart details...";
+                                    const scriptPath = Qt.resolvedUrl("../../scripts/fetch_metadata.py").toString().replace(/^file:\/\//, "");
+                                    metaSearchProc.command = ["python3", scriptPath, "--type", "anime", "--livechart-detail", found.livechartId, "--base-title", found.title || ""];
+                                    metaSearchProc.running = true;
+                                }
+                            }
+                        }
+                        }
+                    }
+                }
+
+                // Right Panel: Metadata Fields + Full-width Actions
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 360
+                    Layout.fillHeight: true
+                    spacing: Theme.spacingM
+
+                    Flickable {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        contentHeight: metaFieldsCol.implicitHeight
+                        clip: true
+
+                        ColumnLayout {
+                            id: metaFieldsCol
+                            width: parent.width
+                            spacing: 10
+
+                        Row { spacing: 5; DIcon { name: "title"; size: 14; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter } StyledText { text: "Title"; font.pixelSize: Theme.fontSizeSmall - 1; font.weight: Font.Medium; color: Theme.primary } }
+                        Rectangle {
+                            Layout.fillWidth: true; implicitHeight: 36; radius: 18; color: Theme.surfaceContainerLow; border.width: 1; border.color: metaTitleIn.activeFocus ? Theme.primary : Theme.outlineVariant
+                            TextInput { id: metaTitleIn; anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14; verticalAlignment: TextInput.AlignVCenter; color: Theme.surfaceText; font.pixelSize: Theme.fontSizeSmall; clip: true; selectByMouse: true }
+                        }
+
+                        Row { spacing: 5; DIcon { name: "notes"; size: 14; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter } StyledText { text: "Description"; font.pixelSize: Theme.fontSizeSmall - 1; font.weight: Font.Medium; color: Theme.primary } }
+                        Rectangle {
+                            Layout.fillWidth: true; implicitHeight: 74; radius: 14; color: Theme.surfaceContainerLow; border.width: 1; border.color: metaDescIn.activeFocus ? Theme.primary : Theme.outlineVariant
+                            TextEdit { id: metaDescIn; anchors.fill: parent; anchors.margins: 10; color: Theme.surfaceText; font.pixelSize: Theme.fontSizeSmall; wrapMode: TextEdit.Wrap; clip: true; selectByMouse: true }
+                        }
+
+                        Row { spacing: 5; DIcon { name: "image"; size: 14; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter } StyledText { text: "Playlist Cover URL / Path"; font.pixelSize: Theme.fontSizeSmall - 1; font.weight: Font.Medium; color: Theme.primary } }
+                        RowLayout {
+                            Layout.fillWidth: true; spacing: 4
+                            Rectangle {
+                                Layout.fillWidth: true; implicitHeight: 36; topLeftRadius: 18; bottomLeftRadius: 18; topRightRadius: 6; bottomRightRadius: 6; color: Theme.surfaceContainerLow; border.width: 1; border.color: metaPlCoverIn.activeFocus ? Theme.primary : Theme.outlineVariant
+                                TextInput { id: metaPlCoverIn; anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 10; verticalAlignment: TextInput.AlignVCenter; color: Theme.surfaceText; font.pixelSize: Theme.fontSizeSmall; clip: true; selectByMouse: true }
+                            }
+                            Rectangle {
+                                implicitWidth: 40; implicitHeight: 36; topLeftRadius: plBrowseM.containsMouse ? 18 : 6; bottomLeftRadius: plBrowseM.containsMouse ? 18 : 6; topRightRadius: 18; bottomRightRadius: 18
+                                Behavior on topLeftRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                                Behavior on bottomLeftRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                                color: plBrowseM.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerLow; border.width: 1; border.color: Theme.outlineVariant
+                                DIcon { anchors.centerIn: parent; name: "folder"; size: 16; color: Theme.primary }
+                                MouseArea { id: plBrowseM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { ottFileBrowser.targetField = "playlist"; ottFileBrowser.open(); } }
+                            }
+                        }
+
+                        Row { spacing: 5; DIcon { name: "photo_library"; size: 14; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter } StyledText { text: "Poster Image URL / Path"; font.pixelSize: Theme.fontSizeSmall - 1; font.weight: Font.Medium; color: Theme.primary } }
+                        RowLayout {
+                            Layout.fillWidth: true; spacing: 4
+                            Rectangle {
+                                Layout.fillWidth: true; implicitHeight: 36; topLeftRadius: 18; bottomLeftRadius: 18; topRightRadius: 6; bottomRightRadius: 6; color: Theme.surfaceContainerLow; border.width: 1; border.color: metaCoverIn.activeFocus ? Theme.primary : Theme.outlineVariant
+                                TextInput { id: metaCoverIn; anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 10; verticalAlignment: TextInput.AlignVCenter; color: Theme.surfaceText; font.pixelSize: Theme.fontSizeSmall; clip: true; selectByMouse: true }
+                            }
+                            Rectangle {
+                                implicitWidth: 40; implicitHeight: 36; topLeftRadius: posterBrowseM.containsMouse ? 18 : 6; bottomLeftRadius: posterBrowseM.containsMouse ? 18 : 6; topRightRadius: 18; bottomRightRadius: 18
+                                Behavior on topLeftRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                                Behavior on bottomLeftRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                                color: posterBrowseM.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerLow; border.width: 1; border.color: Theme.outlineVariant
+                                DIcon { anchors.centerIn: parent; name: "folder"; size: 16; color: Theme.primary }
+                                MouseArea { id: posterBrowseM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { ottFileBrowser.targetField = "poster"; ottFileBrowser.open(); } }
+                            }
+                        }
+
+                        GridLayout {
+                            Layout.fillWidth: true; columns: 2; columnSpacing: Theme.spacingS; rowSpacing: 6
+
+                            Row { spacing: 5; DIcon { name: "calendar_today"; size: 13; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter } StyledText { text: "Start Date"; font.pixelSize: Theme.fontSizeSmall - 1; font.weight: Font.Medium; color: Theme.primary } }
+                            Row { spacing: 5; DIcon { name: "public"; size: 13; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter } StyledText { text: "Country"; font.pixelSize: Theme.fontSizeSmall - 1; font.weight: Font.Medium; color: Theme.primary } }
+                            Rectangle { Layout.fillWidth: true; implicitHeight: 34; radius: 17; color: Theme.surfaceContainerLow; border.width: 1; border.color: metaStartIn.activeFocus ? Theme.primary : Theme.outlineVariant; TextInput { id: metaStartIn; anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; verticalAlignment: TextInput.AlignVCenter; color: Theme.surfaceText; font.pixelSize: Theme.fontSizeSmall; clip: true } }
+                            Rectangle { Layout.fillWidth: true; implicitHeight: 34; radius: 17; color: Theme.surfaceContainerLow; border.width: 1; border.color: metaCountryIn.activeFocus ? Theme.primary : Theme.outlineVariant; TextInput { id: metaCountryIn; anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; verticalAlignment: TextInput.AlignVCenter; color: Theme.surfaceText; font.pixelSize: Theme.fontSizeSmall; clip: true } }
+
+                            Row { spacing: 5; DIcon { name: "category"; size: 13; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter } StyledText { text: "Genres"; font.pixelSize: Theme.fontSizeSmall - 1; font.weight: Font.Medium; color: Theme.primary } }
+                            Row { spacing: 5; DIcon { name: "event"; size: 13; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter } StyledText { text: "Premiered"; font.pixelSize: Theme.fontSizeSmall - 1; font.weight: Font.Medium; color: Theme.primary } }
+                            Rectangle { Layout.fillWidth: true; implicitHeight: 34; radius: 17; color: Theme.surfaceContainerLow; border.width: 1; border.color: metaGenresIn.activeFocus ? Theme.primary : Theme.outlineVariant; TextInput { id: metaGenresIn; anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; verticalAlignment: TextInput.AlignVCenter; color: Theme.surfaceText; font.pixelSize: Theme.fontSizeSmall; clip: true } }
+                            Rectangle { Layout.fillWidth: true; implicitHeight: 34; radius: 17; color: Theme.surfaceContainerLow; border.width: 1; border.color: metaPremieredIn.activeFocus ? Theme.primary : Theme.outlineVariant; TextInput { id: metaPremieredIn; anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; verticalAlignment: TextInput.AlignVCenter; color: Theme.surfaceText; font.pixelSize: Theme.fontSizeSmall; clip: true } }
+
+                            Row { spacing: 5; DIcon { name: "format_list_numbered"; size: 13; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter } StyledText { text: "Episodes"; font.pixelSize: Theme.fontSizeSmall - 1; font.weight: Font.Medium; color: Theme.primary } }
+                            Row { spacing: 5; DIcon { name: "star"; size: 13; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter } StyledText { text: "Score"; font.pixelSize: Theme.fontSizeSmall - 1; font.weight: Font.Medium; color: Theme.primary } }
+                            Rectangle { Layout.fillWidth: true; implicitHeight: 34; radius: 17; color: Theme.surfaceContainerLow; border.width: 1; border.color: metaEpisodesIn.activeFocus ? Theme.primary : Theme.outlineVariant; TextInput { id: metaEpisodesIn; anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; verticalAlignment: TextInput.AlignVCenter; color: Theme.surfaceText; font.pixelSize: Theme.fontSizeSmall; clip: true } }
+                            Rectangle { Layout.fillWidth: true; implicitHeight: 34; radius: 17; color: Theme.surfaceContainerLow; border.width: 1; border.color: metaScoreIn.activeFocus ? Theme.primary : Theme.outlineVariant; TextInput { id: metaScoreIn; anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; verticalAlignment: TextInput.AlignVCenter; color: Theme.surfaceText; font.pixelSize: Theme.fontSizeSmall; clip: true } }
+
+                            Row { spacing: 5; DIcon { name: "schedule"; size: 13; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter } StyledText { text: "Duration"; font.pixelSize: Theme.fontSizeSmall - 1; font.weight: Font.Medium; color: Theme.primary } }
+                            Row { spacing: 5; DIcon { name: "movie"; size: 13; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter } StyledText { text: "Studios"; font.pixelSize: Theme.fontSizeSmall - 1; font.weight: Font.Medium; color: Theme.primary } }
+                            Rectangle { Layout.fillWidth: true; implicitHeight: 34; radius: 17; color: Theme.surfaceContainerLow; border.width: 1; border.color: metaDurationIn.activeFocus ? Theme.primary : Theme.outlineVariant; TextInput { id: metaDurationIn; anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; verticalAlignment: TextInput.AlignVCenter; color: Theme.surfaceText; font.pixelSize: Theme.fontSizeSmall; clip: true } }
+                            Rectangle { Layout.fillWidth: true; implicitHeight: 34; radius: 17; color: Theme.surfaceContainerLow; border.width: 1; border.color: metaStudiosIn.activeFocus ? Theme.primary : Theme.outlineVariant; TextInput { id: metaStudiosIn; anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; verticalAlignment: TextInput.AlignVCenter; color: Theme.surfaceText; font.pixelSize: Theme.fontSizeSmall; clip: true } }
+                        }
+
+                        // Fetched Tabs Preview & Include Toggles (always visible)
+                        Row {
+                            spacing: 5
+                            DIcon { name: "tab"; size: 14; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter }
+                            StyledText { text: "Fetched Tabs (click to include/exclude)"; font.pixelSize: Theme.fontSizeSmall - 1; font.weight: Font.Medium; color: Theme.primary }
+                        }
+                        StyledText {
+                            visible: !tabsFlow.hasAnyTab
+                            text: "No extra tabs fetched yet."
+                            font.pixelSize: Theme.fontSizeSmall - 1
+                            color: Theme.surfaceVariantText
+                        }
+                        Row {
+                            id: tabsFlow
+                            Layout.fillWidth: true
+                            spacing: 3
+                            readonly property int sCnt: ottMetadataModal.availableSeasons.length
+                            readonly property int cCnt: ottMetadataModal.baseShowResult ? ottPlaylistContainer._asList(ottMetadataModal.baseShowResult.cast).length : 0
+                            readonly property int crCnt: ottMetadataModal.baseShowResult ? ottPlaylistContainer._asList(ottMetadataModal.baseShowResult.crew).length : 0
+                            readonly property int chCnt: ottMetadataModal.baseShowResult ? ottPlaylistContainer._asList(ottMetadataModal.baseShowResult.characters).length : 0
+                            readonly property int mCnt: ottMetadataModal.baseShowResult ? ottPlaylistContainer._asList(ottMetadataModal.baseShowResult.media).length : 0
+                            readonly property var activeTabs: {
+                                const list = [];
+                                if (sCnt > 0) list.push({ key: "seasons", label: "Seasons", cnt: sCnt, checked: ottMetadataModal.includeSeasons });
+                                if (cCnt > 0) list.push({ key: "cast", label: "Cast", cnt: cCnt, checked: ottMetadataModal.includeCast });
+                                if (crCnt > 0) list.push({ key: "crew", label: "Crew", cnt: crCnt, checked: ottMetadataModal.includeCrew });
+                                if (chCnt > 0) list.push({ key: "characters", label: "Characters", cnt: chCnt, checked: ottMetadataModal.includeCharacters });
+                                if (mCnt > 0) list.push({ key: "media", label: "Media", cnt: mCnt, checked: ottMetadataModal.includeMedia });
+                                return list;
+                            }
+                            readonly property bool hasAnyTab: activeTabs.length > 0
+                            visible: hasAnyTab
+
+                            Repeater {
+                                model: tabsFlow.activeTabs
+                                delegate: Rectangle {
+                                    required property var modelData
+                                    required property int index
+                                    readonly property bool isFirst: index === 0
+                                    readonly property bool isLast: index === (tabsFlow.activeTabs.length - 1)
+                                    readonly property real outerR: 14
+                                    readonly property real innerR: 5
+                                    implicitWidth: chipR.implicitWidth + 18
+                                    implicitHeight: 28
+                                    topLeftRadius: (isFirst || chipM.containsMouse) ? outerR : innerR
+                                    bottomLeftRadius: (isFirst || chipM.containsMouse) ? outerR : innerR
+                                    topRightRadius: (isLast || chipM.containsMouse) ? outerR : innerR
+                                    bottomRightRadius: (isLast || chipM.containsMouse) ? outerR : innerR
+                                    color: modelData.checked ? Theme.withAlpha(Theme.primary, 0.16) : (chipM.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerLow)
+                                    border.width: 1
+                                    border.color: modelData.checked ? Theme.primary : Theme.outlineVariant
+                                    Behavior on topLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                                    Behavior on bottomLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                                    Behavior on topRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                                    Behavior on bottomRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                                    Row {
+                                        id: chipR; anchors.centerIn: parent; spacing: 5
+                                        DIcon { name: modelData.checked ? "check" : "close"; size: 13; color: modelData.checked ? Theme.primary : Theme.surfaceVariantText; anchors.verticalCenter: parent.verticalCenter }
+                                        StyledText { text: modelData.label + " (" + modelData.cnt + ")"; font.pixelSize: 11; font.weight: Font.Medium; color: modelData.checked ? Theme.primary : Theme.surfaceVariantText; anchors.verticalCenter: parent.verticalCenter }
+                                    }
+                                    MouseArea {
+                                        id: chipM
+                                        anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            if (modelData.key === "seasons") ottMetadataModal.includeSeasons = !ottMetadataModal.includeSeasons;
+                                            else if (modelData.key === "cast") ottMetadataModal.includeCast = !ottMetadataModal.includeCast;
+                                            else if (modelData.key === "crew") ottMetadataModal.includeCrew = !ottMetadataModal.includeCrew;
+                                            else if (modelData.key === "characters") ottMetadataModal.includeCharacters = !ottMetadataModal.includeCharacters;
+                                            else if (modelData.key === "media") ottMetadataModal.includeMedia = !ottMetadataModal.includeMedia;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: 38
+                            topLeftRadius: 19; bottomLeftRadius: 19
+                            topRightRadius: metaCancelM2.containsMouse ? 19 : 6
+                            bottomRightRadius: metaCancelM2.containsMouse ? 19 : 6
+                            Behavior on topRightRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                            Behavior on bottomRightRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                            color: metaCancelM2.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerLow
+                            border.width: 1; border.color: Theme.outlineVariant
+                            Row {
+                                id: cancelMetaRow; anchors.centerIn: parent; spacing: 6
+                                DIcon { name: "close"; size: 16; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                                StyledText { text: "Cancel"; font.pixelSize: Theme.fontSizeSmall; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                            }
+                            MouseArea {
+                                id: metaCancelM2
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    const pl = ottMetadataModal.targetPlaylist;
+                                    if (pl) {
+                                        const next = Object.assign({}, SettingsData.playlistMetadata || {});
+                                        next[pl] = Object.assign({}, next[pl] || {}, { autoMetaDismissed: true });
+                                        SettingsData.playlistMetadata = next;
+                                    }
+                                    ottMetadataModal.close();
+                                }
+                            }
+                        }
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: 38
+                            topLeftRadius: metaSaveM2.containsMouse ? 19 : 6
+                            bottomLeftRadius: metaSaveM2.containsMouse ? 19 : 6
+                            topRightRadius: 19; bottomRightRadius: 19
+                            Behavior on topLeftRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                            Behavior on bottomLeftRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                            color: metaSaveM2.containsMouse ? Theme.withAlpha(Theme.primary, 0.88) : Theme.primary
+                            Row {
+                                id: saveMetaRow; anchors.centerIn: parent; spacing: 6
+                                DIcon { name: "check"; size: 16; color: Theme.onPrimary || "#ffffff"; anchors.verticalCenter: parent.verticalCenter }
+                                StyledText { text: "Save"; font.pixelSize: Theme.fontSizeSmall; font.weight: Font.DemiBold; color: Theme.onPrimary || "#ffffff"; anchors.verticalCenter: parent.verticalCenter }
+                            }
+                            MouseArea { id: metaSaveM2; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ottMetadataModal.saveMeta() }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    FileDialog {
+        id: ottFileBrowser
+        property string targetField: "poster"
+        title: targetField === "playlist" ? "Select Playlist Cover" : "Select Poster Image"
+        nameFilters: ["Image files (*.png *.jpg *.jpeg *.webp *.avif)"]
+        onAccepted: {
+            const path = selectedFile.toString().replace(/^file:\/\//, "");
+            if (!path) return;
+            if (targetField === "playlist") metaPlCoverIn.text = path;
+            else metaCoverIn.text = path;
+        }
+    }
+
+    // Link Season to Playlist Popup
+    Popup {
+        id: linkSeasonPopup
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(420, (Overlay.overlay ? Overlay.overlay.width : 600) - 48)
+        height: Math.min(460, (Overlay.overlay ? Overlay.overlay.height : 600) - 48)
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.55) }
+        background: Rectangle { radius: Theme.cornerRadius * 1.5; color: Theme.surfaceContainerHigh; border.width: 1; border.color: Theme.outlineVariant }
+
+        property var targetSeason: ({})
+        property var availablePlaylists: []
+        property string pendingFetchPl: ""
+        property int pendingFetchSeason: 0
+
+        Process {
+            id: linkSeasonFetchProc
+            property string outBuf: ""
+            stdout: SplitParser {
+                onRead: data => { linkSeasonFetchProc.outBuf += data + "\n"; }
+            }
+            onExited: (exitCode) => {
+                const raw = linkSeasonFetchProc.outBuf.trim();
+                linkSeasonFetchProc.outBuf = "";
+                const pl = linkSeasonPopup.pendingFetchPl;
+                const sNum = linkSeasonPopup.pendingFetchSeason;
+                if (exitCode !== 0 || !raw || !pl) return;
+                try {
+                    const parsed = JSON.parse(raw);
+                    const d = Array.isArray(parsed) ? (parsed[0] || {}) : parsed;
+                    if (!d || typeof d !== "object") return;
+                    const next = Object.assign({}, SettingsData.playlistMetadata || {});
+                    const cur = next[pl] || {};
+                    next[pl] = Object.assign({}, cur, {
+                        title: d.title || cur.title || "",
+                        description: d.description || cur.description || "",
+                        coverUrl: d.coverUrl || cur.coverUrl || "",
+                        startDate: d.startDate || cur.startDate || "",
+                        premiered: d.premiered || cur.premiered || "",
+                        genres: d.genres || cur.genres || "",
+                        country: d.country || cur.country || "",
+                        duration: d.duration || cur.duration || "",
+                        score: d.score || cur.score || "",
+                        studios: d.studios || cur.studios || ""
+                    });
+                    if (next[pl].seasons && typeof next[pl].seasons.length === "number") {
+                        const sArr = Array.prototype.slice.call(next[pl].seasons);
+                        for (let i = 0; i < sArr.length; i++) {
+                            if (sArr[i].number === sNum) {
+                                sArr[i] = Object.assign({}, sArr[i], {
+                                    title: d.title || sArr[i].title || "",
+                                    description: d.description || sArr[i].description || "",
+                                    coverUrl: d.coverUrl || sArr[i].coverUrl || "",
+                                    startDate: d.startDate || sArr[i].startDate || "",
+                                    premiered: d.premiered || sArr[i].premiered || ""
+                                });
+                            }
+                        }
+                        next[pl].seasons = sArr;
+                    }
+                    SettingsData.playlistMetadata = next;
+                } catch (e) {}
+            }
+        }
+
+        function openFor(seasonObj) {
+            targetSeason = seasonObj || ({});
+            const allNames = Object.keys(VideoService.customPlaylists || {});
+            const used = new Set();
+            const metaMap = SettingsData.playlistMetadata || {};
+            for (const k in metaMap) {
+                const m = metaMap[k];
+                if (m && m.seasons && typeof m.seasons.length === "number") {
+                    for (let i = 0; i < m.seasons.length; i++) {
+                        if (m.seasons[i].linkedPlaylist) used.add(m.seasons[i].linkedPlaylist);
+                    }
+                }
+            }
+            availablePlaylists = allNames.filter(n => !used.has(n));
+            open();
+        }
+
+        contentItem: ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: Theme.spacingL
+            spacing: Theme.spacingM
+
+            RowLayout {
+                Layout.fillWidth: true
+                DIcon { name: "video_library"; size: 20; color: Theme.primary }
+                StyledText { Layout.fillWidth: true; text: "Link " + (linkSeasonPopup.targetSeason.name || "Season") + " to Playlist"; font.pixelSize: Theme.fontSizeMedium; font.weight: Font.Bold; color: Theme.surfaceText; elide: Text.ElideRight }
+            }
+
+            StyledText {
+                visible: linkSeasonPopup.availablePlaylists.length === 0
+                text: "No unlinked playlists available."
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.surfaceVariantText
+            }
+
+            ListView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                spacing: 6
+                model: linkSeasonPopup.availablePlaylists
+                delegate: Rectangle {
+                    required property string modelData
+                    width: ListView.view.width
+                    height: 40
+                    radius: 12
+                    color: plLinkItemM.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerLow
+                    border.width: 1; border.color: Theme.outlineVariant
+                    RowLayout {
+                        anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; spacing: 8
+                        DIcon { name: "playlist_play"; size: 16; color: Theme.primary }
+                        StyledText { Layout.fillWidth: true; text: modelData; font.pixelSize: Theme.fontSizeSmall; color: Theme.surfaceText; elide: Text.ElideRight }
+                    }
+                    MouseArea {
+                        id: plLinkItemM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            const curPl = ottPlaylistContainer.plName;
+                            const next = Object.assign({}, SettingsData.playlistMetadata || {});
+                            if (next[curPl] && next[curPl].seasons && typeof next[curPl].seasons.length === "number") {
+                                const updatedSeasons = Array.prototype.slice.call(next[curPl].seasons);
+                                let curSelSeason = next[curPl].selectedSeason || 0;
+                                if (curSelSeason <= 0) {
+                                    const sm = (next[curPl].title || curPl).match(/(?:season|s)\s*0*(\d+)/i);
+                                    if (sm) curSelSeason = parseInt(sm[1], 10) || 0;
+                                }
+                                for (let i = 0; i < updatedSeasons.length; i++) {
+                                    if (updatedSeasons[i].number === linkSeasonPopup.targetSeason.number) {
+                                        updatedSeasons[i] = Object.assign({}, updatedSeasons[i], { linkedPlaylist: modelData });
+                                    } else if (curSelSeason > 0 && updatedSeasons[i].number === curSelSeason && !updatedSeasons[i].linkedPlaylist) {
+                                        updatedSeasons[i] = Object.assign({}, updatedSeasons[i], { linkedPlaylist: curPl });
+                                    }
+                                }
+                                next[curPl] = Object.assign({}, next[curPl], { seasons: updatedSeasons });
+
+                                // Auto-populate metadata for the linked season playlist
+                                const sObj = linkSeasonPopup.targetSeason || {};
+                                const parentMeta = next[curPl];
+                                const baseTitle = (parentMeta.title || curPl).replace(/\s*-\s*Season\s*\d+$/i, "").trim();
+                                next[modelData] = Object.assign({}, next[modelData] || {}, {
+                                    title: sObj.title || (baseTitle + " - " + (sObj.name || ("Season " + sObj.number))),
+                                    description: sObj.description || parentMeta.description || "",
+                                    coverUrl: sObj.coverUrl || parentMeta.coverUrl || "",
+                                    startDate: sObj.startDate || parentMeta.startDate || "",
+                                    premiered: sObj.premiered || parentMeta.premiered || "",
+                                    genres: parentMeta.genres || "",
+                                    country: parentMeta.country || "",
+                                    duration: parentMeta.duration || "",
+                                    score: parentMeta.score || "",
+                                    studios: parentMeta.studios || "",
+                                    searchQuery: parentMeta.searchQuery || baseTitle,
+                                    isAnimeSearch: parentMeta.isAnimeSearch !== undefined ? parentMeta.isAnimeSearch : true,
+                                    selectedSeason: sObj.number || 0,
+                                    includeSeasons: parentMeta.includeSeasons !== false,
+                                    includeCast: parentMeta.includeCast !== false,
+                                    includeCrew: parentMeta.includeCrew !== false,
+                                    includeCharacters: parentMeta.includeCharacters !== false,
+                                    includeMedia: parentMeta.includeMedia !== false,
+                                    seasons: updatedSeasons,
+                                    cast: parentMeta.cast || [],
+                                    crew: parentMeta.crew || [],
+                                    characters: parentMeta.characters || [],
+                                    media: parentMeta.media || []
+                                });
+
+                                for (let i = 0; i < updatedSeasons.length; i++) {
+                                    const lp = updatedSeasons[i].linkedPlaylist;
+                                    if (lp && lp !== curPl && lp !== modelData) {
+                                        next[lp] = Object.assign({}, next[lp] || {}, { seasons: updatedSeasons });
+                                    }
+                                }
+
+                                SettingsData.playlistMetadata = next;
+
+                                // Fetch full season-specific metadata in the background
+                                const q = parentMeta.searchQuery || baseTitle;
+                                if (q && (sObj.number || 0) > 0) {
+                                    linkSeasonPopup.pendingFetchPl = modelData;
+                                    linkSeasonPopup.pendingFetchSeason = sObj.number;
+                                    linkSeasonFetchProc.outBuf = "";
+                                    const scriptPath = Qt.resolvedUrl("../../scripts/fetch_metadata.py").toString().replace("file://", "");
+                                    const isAni = parentMeta.isAnimeSearch !== undefined ? parentMeta.isAnimeSearch : true;
+                                    const prio = isAni ? (SettingsData.animeMetadataPriority || "jikan,livechart") : (SettingsData.nonAnimeMetadataPriority || "tmdb,tvdb");
+                                    linkSeasonFetchProc.command = ["python3", scriptPath, "--type", isAni ? "anime" : "nonanime", "--priority", prio, q + " Season " + sObj.number];
+                                    linkSeasonFetchProc.running = true;
+                                }
+                            }
+                            linkSeasonPopup.close();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Popup {
+        id: playlistBookmarksPopup
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(480, (Overlay.overlay ? Overlay.overlay.width : 600) - 48)
+        height: Math.min(520, (Overlay.overlay ? Overlay.overlay.height : 600) - 48)
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.55) }
+        background: Rectangle { radius: Theme.cornerRadiusXL; color: Theme.surfaceContainerHigh; border.width: 1; border.color: Theme.outlineVariant }
+
+        property string targetPl: ""
+        readonly property var bookmarks: targetPl ? VideoService.getBookmarksForPlaylist(targetPl) : []
+
+        function openFor(plName) {
+            targetPl = plName || "";
+            open();
+        }
+
+        contentItem: ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: Theme.spacingL
+            spacing: Theme.spacingM
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                DIcon { name: "bookmarks"; size: 20; color: Theme.primary }
+                StyledText {
+                    Layout.fillWidth: true
+                    text: "Bookmarked Sections (" + playlistBookmarksPopup.bookmarks.length + ")"
+                    font.pixelSize: Theme.fontSizeMedium
+                    font.weight: Font.Bold
+                    color: Theme.surfaceText
+                    elide: Text.ElideRight
+                }
+            }
+
+            StyledText {
+                visible: playlistBookmarksPopup.bookmarks.length === 0
+                text: "No bookmarked sections yet. Right-click inside the player to set start & end markers."
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.surfaceVariantText
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
+
+            ListView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                spacing: 3
+                model: playlistBookmarksPopup.bookmarks
+                delegate: Rectangle {
+                    required property var modelData
+                    required property int index
+                    readonly property bool isFirst: index === 0
+                    readonly property bool isLast: index === (playlistBookmarksPopup.bookmarks.length - 1)
+                    width: ListView.view.width
+                    height: 54
+                    topLeftRadius: (isFirst || bmRowM.containsMouse) ? 16 : 6
+                    topRightRadius: (isFirst || bmRowM.containsMouse) ? 16 : 6
+                    bottomLeftRadius: (isLast || bmRowM.containsMouse) ? 16 : 6
+                    bottomRightRadius: (isLast || bmRowM.containsMouse) ? 16 : 6
+                    color: bmRowM.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerLow
+                    border.width: 1
+                    border.color: bmRowM.containsMouse ? Theme.primary : Theme.outlineVariant
+
+                    Behavior on topLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on topRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on bottomLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on bottomRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on color { DColorAnim { duration: Style.shortDuration } }
+                    Behavior on border.color { DColorAnim { duration: Style.shortDuration } }
+
+                    MouseArea {
+                        id: bmRowM
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: mouse => {
+                            if (mouse.button === Qt.RightButton) {
+                                editBookmarkPopup.openFor(modelData);
+                            } else {
+                                playlistBookmarksPopup.close();
+                                VideoService.playBookmark(modelData.path, modelData.startMs, modelData.endMs, modelData.name);
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 8
+                        spacing: 10
+                        DIcon { name: "bookmark"; size: 16; color: Theme.primary }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 1
+                            StyledText {
+                                Layout.fillWidth: true
+                                text: modelData.name
+                                font.pixelSize: Theme.fontSizeSmall
+                                font.weight: Font.Medium
+                                color: Theme.surfaceText
+                                elide: Text.ElideRight
+                            }
+                            StyledText {
+                                Layout.fillWidth: true
+                                text: VideoService.formatTime(modelData.startMs) + " → " + VideoService.formatTime(modelData.endMs) + " • " + modelData.fileName
+                                font.pixelSize: 11
+                                color: Theme.surfaceVariantText
+                                elide: Text.ElideRight
+                            }
+                        }
+                        Rectangle {
+                            width: 28; height: 28; radius: 14
+                            color: bmDelM.containsMouse ? Theme.errorContainer : "transparent"
+                            Behavior on color { DColorAnim { duration: Style.shortDuration } }
+                            DIcon { anchors.centerIn: parent; name: "delete"; size: 15; color: bmDelM.containsMouse ? Theme.error : Theme.surfaceVariantText }
+                            MouseArea {
+                                id: bmDelM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                onClicked: VideoService.removeBookmark(modelData.path, modelData.indexInVideo)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Bottom Play All Bookmarks button
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 40
+                radius: 20
+                visible: playlistBookmarksPopup.bookmarks.length > 0
+                color: playAllBmM.containsMouse ? Theme.withAlpha(Theme.primary, 0.88) : Theme.primary
+                Behavior on color { DColorAnim { duration: Style.shortDuration } }
+                Row {
+                    anchors.centerIn: parent; spacing: 6
+                    DIcon { name: "play_arrow"; size: 18; color: Theme.onPrimary || "#ffffff"; anchors.verticalCenter: parent.verticalCenter }
+                    StyledText { text: "Play All Bookmarks"; font.pixelSize: Theme.fontSizeSmall; font.weight: Font.DemiBold; color: Theme.onPrimary || "#ffffff"; anchors.verticalCenter: parent.verticalCenter }
+                }
+                MouseArea {
+                    id: playAllBmM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        const pl = playlistBookmarksPopup.targetPl;
+                        playlistBookmarksPopup.close();
+                        VideoService.playPlaylistBookmarks(pl);
+                    }
+                }
+            }
+        }
+    }
+
+    Popup {
+        id: editBookmarkPopup
+        anchors.centerIn: Overlay.overlay
+        width: 380
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        padding: 20
+        Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.55) }
+        background: Rectangle { radius: Theme.cornerRadiusXL; color: Theme.surfaceContainerHigh; border.width: 1; border.color: Theme.outlineVariant }
+
+        property string targetPath: ""
+        property int indexInVideo: -1
+
+        function openFor(bm) {
+            if (!bm) return;
+            targetPath = bm.path || "";
+            indexInVideo = (typeof bm.indexInVideo === "number") ? bm.indexInVideo : -1;
+            editBmNameIn.text = bm.name || "";
+            editBmStartIn.text = VideoService.formatTimeMs(bm.startMs || 0);
+            editBmEndIn.text = VideoService.formatTimeMs(bm.endMs || 0);
+            open();
+            editBmNameIn.forceActiveFocus();
+        }
+
+        function save() {
+            const s = VideoService.parseTimeMs(editBmStartIn.text);
+            const e = VideoService.parseTimeMs(editBmEndIn.text);
+            if (s < 0 || e < 0) return;
+            VideoService.updateBookmark(targetPath, indexInVideo, editBmNameIn.text, s, e);
+            close();
+        }
+
+        contentItem: ColumnLayout {
+            spacing: Theme.spacingM
+
+            RowLayout {
+                Layout.fillWidth: true; spacing: 8
+                DIcon { name: "edit"; size: 20; color: Theme.primary }
+                StyledText { text: "Edit Bookmark Section"; font.pixelSize: Theme.fontSizeMedium; font.weight: Font.Bold; color: Theme.surfaceText; Layout.fillWidth: true }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true; spacing: 4
+                Row { spacing: 5; DIcon { name: "label"; size: 13; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter } StyledText { text: "Section Name"; font.pixelSize: Theme.fontSizeSmall - 1; font.weight: Font.Medium; color: Theme.primary } }
+                Rectangle {
+                    Layout.fillWidth: true; implicitHeight: 36; radius: 18; color: Theme.surfaceContainerLow; border.width: 1; border.color: editBmNameIn.activeFocus ? Theme.primary : Theme.outlineVariant
+                    TextInput { id: editBmNameIn; anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14; verticalAlignment: TextInput.AlignVCenter; color: Theme.surfaceText; font.pixelSize: Theme.fontSizeSmall; selectByMouse: true; onAccepted: editBookmarkPopup.save() }
+                }
+            }
+
+            GridLayout {
+                Layout.fillWidth: true; columns: 2; columnSpacing: Theme.spacingS; rowSpacing: 4
+                Row { spacing: 5; DIcon { name: "schedule"; size: 13; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter } StyledText { text: "Start (MM:SS:MS)"; font.pixelSize: Theme.fontSizeSmall - 1; font.weight: Font.Medium; color: Theme.primary } }
+                Row { spacing: 5; DIcon { name: "schedule"; size: 13; color: Theme.primary; anchors.verticalCenter: parent.verticalCenter } StyledText { text: "End (MM:SS:MS)"; font.pixelSize: Theme.fontSizeSmall - 1; font.weight: Font.Medium; color: Theme.primary } }
+                Rectangle {
+                    Layout.fillWidth: true; implicitHeight: 36; radius: 18; color: Theme.surfaceContainerLow; border.width: 1; border.color: editBmStartIn.activeFocus ? Theme.primary : Theme.outlineVariant
+                    TextInput { id: editBmStartIn; anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14; verticalAlignment: TextInput.AlignVCenter; color: Theme.surfaceText; font.pixelSize: Theme.fontSizeSmall; selectByMouse: true; onAccepted: editBookmarkPopup.save() }
+                }
+                Rectangle {
+                    Layout.fillWidth: true; implicitHeight: 36; radius: 18; color: Theme.surfaceContainerLow; border.width: 1; border.color: editBmEndIn.activeFocus ? Theme.primary : Theme.outlineVariant
+                    TextInput { id: editBmEndIn; anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14; verticalAlignment: TextInput.AlignVCenter; color: Theme.surfaceText; font.pixelSize: Theme.fontSizeSmall; selectByMouse: true; onAccepted: editBookmarkPopup.save() }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true; spacing: 6
+                Rectangle {
+                    Layout.fillWidth: true; implicitHeight: 36
+                    topLeftRadius: 18; bottomLeftRadius: 18
+                    topRightRadius: ebmCanM.containsMouse ? 18 : 6; bottomRightRadius: ebmCanM.containsMouse ? 18 : 6
+                    Behavior on topRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on bottomRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    color: ebmCanM.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerLow
+                    border.width: 1; border.color: Theme.outlineVariant
+                    Row {
+                        anchors.centerIn: parent; spacing: 6
+                        DIcon { name: "close"; size: 16; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                        StyledText { text: "Cancel"; font.pixelSize: Theme.fontSizeSmall; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                    }
+                    MouseArea { id: ebmCanM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: editBookmarkPopup.close() }
+                }
+                Rectangle {
+                    Layout.fillWidth: true; implicitHeight: 36
+                    topLeftRadius: ebmSavM.containsMouse ? 18 : 6; bottomLeftRadius: ebmSavM.containsMouse ? 18 : 6
+                    topRightRadius: 18; bottomRightRadius: 18
+                    Behavior on topLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on bottomLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    color: ebmSavM.containsMouse ? Theme.withAlpha(Theme.primary, 0.88) : Theme.primary
+                    Row {
+                        anchors.centerIn: parent; spacing: 6
+                        DIcon { name: "check"; size: 16; color: Theme.onPrimary || "#ffffff"; anchors.verticalCenter: parent.verticalCenter }
+                        StyledText { text: "Save"; font.pixelSize: Theme.fontSizeSmall; font.weight: Font.DemiBold; color: Theme.onPrimary || "#ffffff"; anchors.verticalCenter: parent.verticalCenter }
+                    }
+                    MouseArea { id: ebmSavM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: editBookmarkPopup.save() }
+                }
             }
         }
     }

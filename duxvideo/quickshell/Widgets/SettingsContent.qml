@@ -119,6 +119,56 @@ Item {
                         }
                     }
                 }
+
+                SettingsToggleRow {
+                    iconName: "view_quilt"
+                    text: "OTT Style Playlist UI"
+                    description: "Display playlist details in a split streaming-style layout with poster and episode grid"
+                    checked: SettingsData.ottPlaylistUi
+                    onToggled: val => SettingsData.ottPlaylistUi = val
+                }
+
+                SettingsToggleRow {
+                    iconName: "edit"
+                    text: "Open Metadata Popup on First Open"
+                    description: "Prompt to search or enter series metadata when opening a playlist for the first time"
+                    enabled: SettingsData.ottPlaylistUi
+                    opacity: SettingsData.ottPlaylistUi ? 1.0 : 0.45
+                    checked: SettingsData.ottAutoMetadataPopup
+                    onToggled: val => SettingsData.ottAutoMetadataPopup = val
+                }
+
+                SettingsRow {
+                    iconName: "animation"
+                    title: "Anime Metadata Priority"
+                    subtitle: "Primary source for anime series metadata"
+                    opacity: SettingsData.ottPlaylistUi ? 1.0 : 0.45
+
+                    DDropdown {
+                        enabled: SettingsData.ottPlaylistUi
+                        options: ["Jikan → LiveChart.me", "LiveChart.me → Jikan"]
+                        currentValue: SettingsData.ottAnimeProviderPriority === "livechart" ? "LiveChart.me → Jikan" : "Jikan → LiveChart.me"
+                        onValueChanged: val => {
+                            SettingsData.ottAnimeProviderPriority = (val === "LiveChart.me → Jikan") ? "livechart" : "jikan";
+                        }
+                    }
+                }
+
+                SettingsRow {
+                    iconName: "movie"
+                    title: "Non-Anime Metadata Priority"
+                    subtitle: "Primary source for movies and TV series metadata"
+                    opacity: SettingsData.ottPlaylistUi ? 1.0 : 0.45
+
+                    DDropdown {
+                        enabled: SettingsData.ottPlaylistUi
+                        options: ["TMDB → TheTVDB", "TheTVDB → TMDB"]
+                        currentValue: SettingsData.ottNonAnimeProviderPriority === "thetvdb" ? "TheTVDB → TMDB" : "TMDB → TheTVDB"
+                        onValueChanged: val => {
+                            SettingsData.ottNonAnimeProviderPriority = (val === "TheTVDB → TMDB") ? "thetvdb" : "tmdb";
+                        }
+                    }
+                }
             }
 
             SettingsCard {
@@ -320,6 +370,56 @@ Item {
                         }
                     }
                 }
+
+                SettingsToggleRow {
+                    iconName: "view_quilt"
+                    text: "OTT Style Playlist UI"
+                    description: "Display playlist details in a split streaming-style layout with poster and episode grid"
+                    checked: SettingsData.ottPlaylistUi
+                    onToggled: val => SettingsData.ottPlaylistUi = val
+                }
+
+                SettingsToggleRow {
+                    iconName: "edit"
+                    text: "Open Metadata Popup on First Open"
+                    description: "Prompt to search or enter series metadata when opening a playlist for the first time"
+                    enabled: SettingsData.ottPlaylistUi
+                    opacity: SettingsData.ottPlaylistUi ? 1.0 : 0.45
+                    checked: SettingsData.ottAutoMetadataPopup
+                    onToggled: val => SettingsData.ottAutoMetadataPopup = val
+                }
+
+                SettingsRow {
+                    iconName: "animation"
+                    title: "Anime Metadata Priority"
+                    subtitle: "Primary source for anime series metadata"
+                    opacity: SettingsData.ottPlaylistUi ? 1.0 : 0.45
+
+                    DDropdown {
+                        enabled: SettingsData.ottPlaylistUi
+                        options: ["Jikan → LiveChart.me", "LiveChart.me → Jikan"]
+                        currentValue: SettingsData.ottAnimeProviderPriority === "livechart" ? "LiveChart.me → Jikan" : "Jikan → LiveChart.me"
+                        onValueChanged: val => {
+                            SettingsData.ottAnimeProviderPriority = (val === "LiveChart.me → Jikan") ? "livechart" : "jikan";
+                        }
+                    }
+                }
+
+                SettingsRow {
+                    iconName: "movie"
+                    title: "Non-Anime Metadata Priority"
+                    subtitle: "Primary source for movies and TV series metadata"
+                    opacity: SettingsData.ottPlaylistUi ? 1.0 : 0.45
+
+                    DDropdown {
+                        enabled: SettingsData.ottPlaylistUi
+                        options: ["TMDB → TheTVDB", "TheTVDB → TMDB"]
+                        currentValue: SettingsData.ottNonAnimeProviderPriority === "thetvdb" ? "TheTVDB → TMDB" : "TMDB → TheTVDB"
+                        onValueChanged: val => {
+                            SettingsData.ottNonAnimeProviderPriority = (val === "TheTVDB → TMDB") ? "thetvdb" : "tmdb";
+                        }
+                    }
+                }
             }
 
             SettingsCard {
@@ -456,45 +556,93 @@ Item {
         id: shortcutsPage
 
         SettingsPage {
-            SettingsCard {
-                title: "Playback Shortcuts"
-                iconName: "keyboard"
+            Repeater {
+                model: [
+                    {
+                        title: "Playback",
+                        icon: "play_circle",
+                        items: [
+                            { key: "Space", desc: "Play / Pause", icon: "play_arrow" },
+                            { key: "Left / Right", desc: "Seek Back / Forward 10s", icon: "fast_forward" },
+                            { key: "Shift + Left / Right", desc: "Seek Back / Forward 30s", icon: "forward_30" },
+                            { key: "< / >", desc: "Decrease / Increase Speed", icon: "speed" },
+                            { key: "Z", desc: "Toggle Loop", icon: "repeat" },
+                            { key: "PageUp / PageDown", desc: "Previous / Next Video", icon: "skip_next" }
+                        ]
+                    },
+                    {
+                        title: "Audio & Subtitles",
+                        icon: "subtitles",
+                        items: [
+                            { key: "Up / Down", desc: "Volume Up / Down 5%", icon: "volume_up" },
+                            { key: "M", desc: "Mute / Unmute", icon: "volume_off" },
+                            { key: "C", desc: "Cycle Subtitles", icon: "closed_caption" },
+                            { key: "X", desc: "Cycle Audio Track", icon: "audiotrack" }
+                        ]
+                    },
+                    {
+                        title: "Zoom & Pan",
+                        icon: "zoom_in",
+                        items: [
+                            { key: "Ctrl + Scroll", desc: "Zoom In / Out at Cursor", icon: "mouse" },
+                            { key: "Ctrl + Shift + +", desc: "Zoom In (Center)", icon: "zoom_in" },
+                            { key: "Ctrl + Shift + -", desc: "Zoom Out (Center)", icon: "zoom_out" },
+                            { key: "Ctrl + Shift + 0", desc: "Reset Zoom", icon: "restart_alt" },
+                            { key: "Ctrl + Shift + Arrows", desc: "Pan Zoomed Video", icon: "open_with" }
+                        ]
+                    },
+                    {
+                        title: "Window & View",
+                        icon: "open_in_full",
+                        items: [
+                            { key: "F / F11", desc: "Toggle Fullscreen", icon: "fullscreen" },
+                            { key: "V", desc: "Cycle Display / Fit Mode", icon: "aspect_ratio" },
+                            { key: "Ctrl + P", desc: "Picture-in-Picture", icon: "picture_in_picture_alt" },
+                            { key: "P", desc: "Toggle Playlist / Queue", icon: "playlist_play" },
+                            { key: "I", desc: "Media Info", icon: "info" },
+                            { key: "K / L / Tab", desc: "Lock / Unlock Controls", icon: "lock" },
+                            { key: "Backspace", desc: "Minimize to Mini Player", icon: "branding_watermark" },
+                            { key: "Esc", desc: "Unlock Controls / Close Overlay", icon: "close" }
+                        ]
+                    },
+                    {
+                        title: "File Actions",
+                        icon: "folder_open",
+                        items: [
+                            { key: "O", desc: "Open File", icon: "file_open" },
+                            { key: "D / Delete", desc: "Move to Trash", icon: "delete" },
+                            { key: "U", desc: "Undo Trash", icon: "undo" }
+                        ]
+                    }
+                ]
 
-                Repeater {
-                    model: [
-                        { key: "Space / K", desc: "Play / Pause" },
-                        { key: "Left / Right", desc: "Seek Back / Forward 10s" },
-                        { key: "Up / Down", desc: "Volume Up / Down 5%" },
-                        { key: "M", desc: "Mute / Unmute" },
-                        { key: "F / F11", desc: "Toggle Fullscreen" },
-                        { key: "Ctrl+P", desc: "Picture-in-Picture" },
-                        { key: "P", desc: "Toggle Playlist / Queue" },
-                        { key: "C", desc: "Cycle Subtitles" },
-                        { key: "X", desc: "Cycle Audio Track" },
-                        { key: "Z", desc: "Toggle Loop" },
-                        { key: "L", desc: "Lock / Unlock Controls" },
-                        { key: "I", desc: "Media Info" },
-                        { key: "Backspace", desc: "Minimize to Mini Player" }
-                    ]
+                delegate: SettingsCard {
+                    required property var modelData
+                    title: modelData.title
+                    iconName: modelData.icon
 
-                    delegate: SettingsRow {
-                        required property var modelData
-                        iconName: "keyboard_command_key"
-                        title: modelData.desc
-                        trailing: Rectangle {
-                            implicitWidth: keyText.implicitWidth + 16
-                            implicitHeight: 26
-                            radius: 8
-                            color: Theme.surfaceContainerHigh
-                            border.width: 1
-                            border.color: Theme.outlineVariant
-                            StyledText {
-                                id: keyText
-                                anchors.centerIn: parent
-                                text: modelData.key
-                                font.pixelSize: 12
-                                font.weight: Font.Medium
-                                color: Theme.primary
+                    Repeater {
+                        model: modelData.items
+
+                        delegate: SettingsRow {
+                            required property var modelData
+                            iconName: modelData.icon
+                            title: modelData.desc
+                            trailing: Rectangle {
+                                implicitWidth: keyText.implicitWidth + 16
+                                implicitHeight: 26
+                                radius: 8
+                                color: Theme.surfaceContainerHigh
+                                border.width: 1
+                                border.color: Theme.outlineVariant
+                                StyledText {
+                                    id: keyText
+                                    anchors.centerIn: parent
+                                    text: modelData.key
+                                    font.pixelSize: 12
+                                    font.weight: Font.Medium
+                                    color: Theme.primary
+                                }
                             }
                         }
                     }

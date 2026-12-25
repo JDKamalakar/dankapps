@@ -88,6 +88,36 @@ FloatingWindow {
         focus: true
 
         Keys.onPressed: event => {
+            const ctrlShift = (event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier);
+            if (!VideoService.galleryMode && ctrlShift) {
+                if (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal) {
+                    videoCanvas.zoomIn();
+                    showInAppToast("Zoom: " + Math.round(videoCanvas.zoomFactor * 100) + "%");
+                    event.accepted = true;
+                    return;
+                }
+                if (event.key === Qt.Key_Minus || event.key === Qt.Key_Underscore) {
+                    videoCanvas.zoomOut();
+                    showInAppToast("Zoom: " + Math.round(videoCanvas.zoomFactor * 100) + "%");
+                    event.accepted = true;
+                    return;
+                }
+                if (event.key === Qt.Key_0 || event.key === Qt.Key_ParenRight) {
+                    videoCanvas.resetZoom();
+                    showInAppToast("Zoom: 100%");
+                    event.accepted = true;
+                    return;
+                }
+                if (videoCanvas.zoomFactor > 1.0 && (event.key === Qt.Key_Left || event.key === Qt.Key_Right || event.key === Qt.Key_Up || event.key === Qt.Key_Down)) {
+                    const step = 40;
+                    if (event.key === Qt.Key_Left) videoCanvas.panBy(step, 0);
+                    else if (event.key === Qt.Key_Right) videoCanvas.panBy(-step, 0);
+                    else if (event.key === Qt.Key_Up) videoCanvas.panBy(0, step);
+                    else if (event.key === Qt.Key_Down) videoCanvas.panBy(0, -step);
+                    event.accepted = true;
+                    return;
+                }
+            }
             if (!VideoService.galleryMode && (event.key === Qt.Key_Less || event.key === Qt.Key_Greater || ((event.modifiers & Qt.ShiftModifier) && (event.key === Qt.Key_Comma || event.key === Qt.Key_Period)))) {
                 const speeds = [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0];
                 let idx = speeds.indexOf(VideoService.playbackRate);
@@ -95,7 +125,7 @@ FloatingWindow {
                 const dec = (event.key === Qt.Key_Less || event.key === Qt.Key_Comma);
                 const nextIdx = Math.max(0, Math.min(speeds.length - 1, idx + (dec ? -1 : 1)));
                 VideoService.playbackRate = speeds[nextIdx];
-                if (!VideoService.uiLocked) showInAppToast("Speed: " + speeds[nextIdx] + "x");
+                showInAppToast("Speed: " + speeds[nextIdx] + "x");
                 event.accepted = true;
                 return;
             }
@@ -141,31 +171,42 @@ FloatingWindow {
                 event.accepted = true;
                 break;
             case Qt.Key_Left:
-                VideoService.seekRelative(event.modifiers & Qt.ShiftModifier ? -30000 : -10000);
+                VideoService.keyboardSeekBy(event.modifiers & Qt.ShiftModifier ? -30000 : -10000);
                 event.accepted = true;
                 break;
             case Qt.Key_Right:
-                VideoService.seekRelative(event.modifiers & Qt.ShiftModifier ? 30000 : 10000);
+                VideoService.keyboardSeekBy(event.modifiers & Qt.ShiftModifier ? 30000 : 10000);
                 event.accepted = true;
                 break;
             case Qt.Key_Up:
+            case Qt.Key_VolumeUp:
                 VideoService.setVolume(VideoService.volume + 0.05);
+                showInAppToast("Volume: " + Math.round(VideoService.volume * 100) + "%");
                 event.accepted = true;
                 break;
             case Qt.Key_Down:
+            case Qt.Key_VolumeDown:
                 VideoService.setVolume(VideoService.volume - 0.05);
+                showInAppToast("Volume: " + Math.round(VideoService.volume * 100) + "%");
                 event.accepted = true;
                 break;
             case Qt.Key_M:
+            case Qt.Key_VolumeMute:
                 VideoService.toggleMute();
+                showInAppToast(VideoService.isMuted ? "Muted" : ("Volume: " + Math.round(VideoService.volume * 100) + "%"));
                 event.accepted = true;
                 break;
 
             // Navigation
             case Qt.Key_PageUp:
-            case Qt.Key_Backspace:
                 VideoService.prevVideo();
                 event.accepted = true;
+                break;
+            case Qt.Key_Backspace:
+                if (!VideoService.galleryMode) {
+                    VideoService.minimizeToMiniPlayer();
+                    event.accepted = true;
+                }
                 break;
             case Qt.Key_PageDown:
                 VideoService.nextVideo();
@@ -209,6 +250,12 @@ FloatingWindow {
             case Qt.Key_I:
                 VideoService.toggleInspector();
                 event.accepted = true;
+                break;
+            case Qt.Key_V:
+                if (!VideoService.galleryMode) {
+                    VideoService.cycleVideoFitMode();
+                    event.accepted = true;
+                }
                 break;
             case Qt.Key_K:
             case Qt.Key_L:
@@ -283,6 +330,22 @@ FloatingWindow {
             VideoCanvas {
                 id: videoCanvas
                 pipVideoOutput: window.pipVideoOutput
+                WheelHandler {
+                    enabled: !VideoService.galleryMode && !VideoService.uiLocked
+                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                    onWheel: event => {
+                        if (event.modifiers & Qt.ControlModifier) {
+                            if (event.angleDelta.y > 0) videoCanvas.zoomInAt(point.position.x, point.position.y);
+                            else if (event.angleDelta.y < 0) videoCanvas.zoomOutAt(point.position.x, point.position.y);
+                            showInAppToast("Zoom: " + Math.round(videoCanvas.zoomFactor * 100) + "%");
+                            event.accepted = true;
+                        } else if (event.angleDelta.y !== 0) {
+                            VideoService.setVolume(VideoService.volume + (event.angleDelta.y > 0 ? 0.05 : -0.05));
+                            showInAppToast("Volume: " + Math.round(VideoService.volume * 100) + "%");
+                            event.accepted = true;
+                        }
+                    }
+                }
                 MouseArea {
                     anchors.fill: parent
                     visible: !VideoService.galleryMode && !VideoService.uiLocked
@@ -290,6 +353,8 @@ FloatingWindow {
                     onClicked: mouse => {
                         if (mouse.button === Qt.RightButton) {
                             VideoService.isPlaying = false;
+                            playerContextMenu.anchorX = mouse.x;
+                            playerContextMenu.anchorY = mouse.y;
                             playerContextMenu.x = Math.min(mouse.x, parent.width - playerContextMenu.width - 12);
                             playerContextMenu.y = Math.min(mouse.y, parent.height - playerContextMenu.height - 12);
                             playerContextMenu.open();
@@ -298,6 +363,31 @@ FloatingWindow {
                 }
                 anchors.fill: parent
                 visible: !VideoService.galleryMode
+            }
+
+            // Smooth crossfade overlay when advancing between bookmarked sections
+            Rectangle {
+                id: bmTransitionOverlay
+                anchors.fill: parent
+                color: "#000000"
+                opacity: 0.0
+                visible: opacity > 0.01
+                z: 40
+                SequentialAnimation {
+                    id: bmTransitionAnim
+                    NumberAnimation { target: bmTransitionOverlay; property: "opacity"; from: 0.0; to: 0.92; duration: 150; easing.type: Easing.InCubic }
+                    PauseAnimation { duration: 90 }
+                    NumberAnimation { target: bmTransitionOverlay; property: "opacity"; from: 0.92; to: 0.0; duration: 280; easing.type: Easing.OutCubic }
+                }
+                Connections {
+                    target: VideoService
+                    function onBookmarkTransitionRequested() {
+                        if (!VideoService.galleryMode) bmTransitionAnim.restart();
+                    }
+                    function onDisplayModeToast(msg) {
+                        if (!VideoService.galleryMode) showInAppToast(msg);
+                    }
+                }
             }
 
             // Video Library / Gallery View
@@ -827,6 +917,37 @@ FloatingWindow {
         }
     }
 
+    // YouTube-style keyboard seek pill (visible even when bottom bar is hidden)
+    Rectangle {
+        id: kbSeekPill
+        readonly property real trackX: VideoService.seekTrackWidth > 10 ? VideoService.seekTrackX : 80
+        readonly property real trackW: VideoService.seekTrackWidth > 10 ? VideoService.seekTrackWidth : Math.max(1, parent.width - 160)
+        readonly property real ratio: VideoService.duration > 0 ? Math.max(0, Math.min(1, VideoService.keyboardSeekTargetMs / VideoService.duration)) : 0
+        x: Math.max(16, Math.min(parent.width - width - 16, trackX + ratio * trackW - width / 2))
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: (window.showOverlays && !VideoService.uiLocked) ? 116 : 36
+        z: 200
+        implicitWidth: kbSeekTxt.implicitWidth + 22
+        implicitHeight: 28
+        radius: 14
+        color: Theme.primary
+        opacity: (!VideoService.galleryMode && VideoService.keyboardSeekActive && VideoService.keyboardSeekDeltaSec !== 0) ? 1.0 : 0.0
+        scale: (!VideoService.galleryMode && VideoService.keyboardSeekActive && VideoService.keyboardSeekDeltaSec !== 0) ? 1.0 : 0.85
+        visible: opacity > 0.01
+        Behavior on x { DAnim { duration: 140; easing.type: Easing.OutCubic } }
+        Behavior on anchors.bottomMargin { DAnim { duration: 160; easing.type: Easing.OutCubic } }
+        Behavior on opacity { DAnim { duration: 160; easing.type: Easing.OutCubic } }
+        Behavior on scale { DAnim { duration: 160; easing.type: Easing.OutCubic } }
+        StyledText {
+            id: kbSeekTxt
+            anchors.centerIn: parent
+            text: (VideoService.keyboardSeekDeltaSec > 0 ? "+" : "") + VideoService.keyboardSeekDeltaSec + "s"
+            font.pixelSize: 13
+            font.weight: Font.Bold
+            color: Theme.onPrimary || "#ffffff"
+        }
+    }
+
     Rectangle {
         id: inAppToastPill
         anchors.horizontalCenter: parent.horizontalCenter
@@ -868,6 +989,8 @@ FloatingWindow {
 
     Popup {
         id: playerContextMenu
+        property real anchorX: 0
+        property real anchorY: 0
         modal: false
         focus: true
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
@@ -875,30 +998,57 @@ FloatingWindow {
         width: 240
         background: Rectangle {
             radius: Theme.cornerRadiusXL
-            color: Theme.withAlpha(Theme.surfaceContainerHigh, 0.94)
+            color: Theme.withAlpha(Theme.surfaceContainer, 0.78)
             border.width: 1
             border.color: Theme.withAlpha(Theme.outlineVariant, 0.45)
         }
         contentItem: ColumnLayout {
             spacing: 4
+            readonly property real outerR: Theme.cornerRadiusXL
+            readonly property real innerR: 4
+
             Repeater {
                 model: [
                     { label: "Use as Video Thumbnail", icon: "image", action: "video_thumb" },
                     { label: "Set As Cover For Playlist", icon: "playlist_play", action: "playlist_thumb" },
-                    { label: "Export Frame", icon: "download", action: "export_frame" }
+                    { label: "Export Frame", icon: "download", action: "export_frame" },
+                    { label: "Zoom In", icon: "zoom_in", action: "zoom_in" },
+                    { label: "Zoom Out", icon: "zoom_out", action: "zoom_out" },
+                    { label: "Reset Zoom", icon: "restart_alt", action: "reset_zoom" },
+                    {
+                        label: (VideoService.bookmarkStartMs >= 0 && VideoService.bookmarkStartPath === VideoService.currentFilePath)
+                            ? ("End Bookmark (" + VideoService.formatTime(VideoService.bookmarkStartMs) + ")")
+                            : "Bookmark Section (Start)",
+                        icon: (VideoService.bookmarkStartMs >= 0 && VideoService.bookmarkStartPath === VideoService.currentFilePath)
+                            ? "bookmark_added"
+                            : "bookmark_add",
+                        action: "toggle_bookmark"
+                    }
                 ]
                 delegate: Rectangle {
                     required property var modelData
                     required property int index
+                    readonly property bool isFirst: index === 0
+                    readonly property bool isLast: index === 6
                     Layout.fillWidth: true
                     implicitHeight: 38
-                    radius: Theme.cornerRadiusL
+                    topLeftRadius: pMenuM.containsMouse ? parent.outerR : (isFirst ? parent.outerR : parent.innerR)
+                    topRightRadius: pMenuM.containsMouse ? parent.outerR : (isFirst ? parent.outerR : parent.innerR)
+                    bottomLeftRadius: pMenuM.containsMouse ? parent.outerR : (isLast ? parent.outerR : parent.innerR)
+                    bottomRightRadius: pMenuM.containsMouse ? parent.outerR : (isLast ? parent.outerR : parent.innerR)
                     color: pMenuM.containsMouse ? Theme.withAlpha(Theme.surfaceContainerHighest, 0.65) : Theme.withAlpha(Theme.surfaceContainerHigh, 0.35)
                     border.width: 1
                     border.color: pMenuM.containsMouse ? Theme.primary : Theme.withAlpha(Theme.outlineVariant, 0.20)
+
+                    Behavior on topLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on topRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on bottomLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on bottomRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on color { DColorAnim { duration: Style.shortDuration } }
+
                     RowLayout {
                         anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12; spacing: 10
-                        DIcon { name: modelData.icon; size: 18; color: Theme.primary }
+                        DIcon { name: modelData.icon; size: 18; color: pMenuM.containsMouse ? Theme.primary : Theme.surfaceText }
                         StyledText { text: modelData.label; font.pixelSize: Theme.fontSizeSmall; font.weight: Font.Medium; color: Theme.surfaceText; Layout.fillWidth: true }
                     }
                     MouseArea {
@@ -927,7 +1077,147 @@ FloatingWindow {
                                         showInAppToast("Frame exported to " + outPath);
                                     }
                                 });
+                            } else if (act === "zoom_in") {
+                                videoCanvas.zoomInAt(playerContextMenu.anchorX, playerContextMenu.anchorY);
+                                showInAppToast("Zoom: " + Math.round(videoCanvas.zoomFactor * 100) + "%");
+                            } else if (act === "zoom_out") {
+                                videoCanvas.zoomOutAt(playerContextMenu.anchorX, playerContextMenu.anchorY);
+                                showInAppToast("Zoom: " + Math.round(videoCanvas.zoomFactor * 100) + "%");
+                            } else if (act === "reset_zoom") {
+                                videoCanvas.resetZoom();
+                                showInAppToast("Zoom: 100%");
+                            } else if (act === "toggle_bookmark") {
+                                const fp = VideoService.currentFilePath;
+                                if (!fp) return;
+                                if (VideoService.bookmarkStartMs >= 0 && VideoService.bookmarkStartPath === fp) {
+                                    saveBookmarkPopup.openFor(fp, VideoService.bookmarkStartMs, VideoService.position);
+                                } else {
+                                    VideoService.bookmarkStartMs = VideoService.position;
+                                    VideoService.bookmarkStartPath = fp;
+                                    showInAppToast("Bookmark start set at " + VideoService.formatTime(VideoService.position));
+                                }
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Popup {
+        id: saveBookmarkPopup
+        modal: true
+        focus: true
+        anchors.centerIn: Overlay.overlay
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        padding: 20
+        width: 380
+        property string targetPath: ""
+        property real startMs: 0
+        property real endMs: 0
+        function openFor(fp, sMs, eMs) {
+            targetPath = fp;
+            startMs = Math.min(sMs, eMs);
+            endMs = Math.max(sMs, eMs);
+            const existing = VideoService.getBookmarksForVideo(fp);
+            bmNameIn.text = "";
+            bmNameIn.placeholderText = "Section " + (existing.length + 1);
+            open();
+            bmNameIn.forceActiveFocus();
+        }
+        background: Rectangle {
+            radius: Theme.cornerRadiusXL
+            color: Theme.surfaceContainerHigh
+            border.width: 1
+            border.color: Theme.outlineVariant
+        }
+        contentItem: ColumnLayout {
+            spacing: Theme.spacingM
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                DIcon { name: "bookmark_add"; size: 20; color: Theme.primary }
+                StyledText { text: "Save Bookmark Section"; font.pixelSize: Theme.fontSizeMedium; font.weight: Font.Bold; color: Theme.surfaceText; Layout.fillWidth: true }
+            }
+            StyledText {
+                text: VideoService.formatTimeMs(saveBookmarkPopup.startMs) + " → " + VideoService.formatTimeMs(saveBookmarkPopup.endMs)
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.primary
+            }
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 38
+                radius: 19
+                color: Theme.surfaceContainerLow
+                border.width: 1
+                border.color: bmNameIn.activeFocus ? Theme.primary : Theme.outlineVariant
+                TextInput {
+                    id: bmNameIn
+                    property string placeholderText: "Section 1"
+                    anchors.fill: parent
+                    anchors.leftMargin: 14
+                    anchors.rightMargin: 14
+                    verticalAlignment: TextInput.AlignVCenter
+                    color: Theme.surfaceText
+                    font.pixelSize: Theme.fontSizeSmall
+                    selectByMouse: true
+                    onAccepted: {
+                        const saved = VideoService.addBookmark(saveBookmarkPopup.targetPath, bmNameIn.text, saveBookmarkPopup.startMs, saveBookmarkPopup.endMs);
+                        showInAppToast("Saved bookmark: " + saved);
+                        saveBookmarkPopup.close();
+                    }
+                    StyledText {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: bmNameIn.placeholderText
+                        color: Theme.surfaceVariantText
+                        font.pixelSize: Theme.fontSizeSmall
+                        visible: bmNameIn.text === ""
+                    }
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+                Rectangle {
+                    Layout.fillWidth: true; implicitHeight: 36
+                    topLeftRadius: 18; bottomLeftRadius: 18
+                    topRightRadius: bmCanM.containsMouse ? 18 : 6; bottomRightRadius: bmCanM.containsMouse ? 18 : 6
+                    Behavior on topRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on bottomRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    color: bmCanM.containsMouse ? Theme.surfaceContainerHighest : Theme.surfaceContainerLow
+                    border.width: 1; border.color: Theme.outlineVariant
+                    Row {
+                        anchors.centerIn: parent; spacing: 6
+                        DIcon { name: "close"; size: 16; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                        StyledText { text: "Cancel"; font.pixelSize: Theme.fontSizeSmall; color: Theme.surfaceText; anchors.verticalCenter: parent.verticalCenter }
+                    }
+                    MouseArea {
+                        id: bmCanM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            VideoService.bookmarkStartMs = -1;
+                            VideoService.bookmarkStartPath = "";
+                            saveBookmarkPopup.close();
+                        }
+                    }
+                }
+                Rectangle {
+                    Layout.fillWidth: true; implicitHeight: 36
+                    topLeftRadius: bmSavM.containsMouse ? 18 : 6; bottomLeftRadius: bmSavM.containsMouse ? 18 : 6
+                    topRightRadius: 18; bottomRightRadius: 18
+                    Behavior on topLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on bottomLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    color: bmSavM.containsMouse ? Theme.withAlpha(Theme.primary, 0.88) : Theme.primary
+                    Row {
+                        anchors.centerIn: parent; spacing: 6
+                        DIcon { name: "check"; size: 16; color: Theme.onPrimary || "#ffffff"; anchors.verticalCenter: parent.verticalCenter }
+                        StyledText { text: "Save"; font.pixelSize: Theme.fontSizeSmall; font.weight: Font.DemiBold; color: Theme.onPrimary || "#ffffff"; anchors.verticalCenter: parent.verticalCenter }
+                    }
+                    MouseArea {
+                        id: bmSavM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            const saved = VideoService.addBookmark(saveBookmarkPopup.targetPath, bmNameIn.text, saveBookmarkPopup.startMs, saveBookmarkPopup.endMs);
+                            showInAppToast("Saved bookmark: " + saved);
+                            saveBookmarkPopup.close();
                         }
                     }
                 }

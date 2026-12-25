@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell.Io
 import Quickshell.Widgets
 import qs.Common
 import qs.Services
@@ -80,23 +81,41 @@ Item {
                             }
                             return root.album.previews[0] || "";
                         }
+                        readonly property bool isVideoFile: /\.(mp4|mkv|webm|mov|avi|m4v|flv|wmv)$/i.test(imgPath)
+                        property string videoThumbPath: ""
+
+                        Process {
+                            id: thumbProc
+                            property string outPath: ""
+                            command: cellClip.isVideoFile && cellClip.imgPath !== ""
+                                ? ["sh", "-c", "mkdir -p /tmp/duxview_thumbs && H=$(printf '%s' \"$1\" | md5sum | cut -d' ' -f1) && OUT=\"/tmp/duxview_thumbs/$H.jpg\" && ([ -f \"$OUT\" ] || ffmpegthumbnailer -i \"$1\" -o \"$OUT\" -s 256 2>/dev/null || ffmpeg -y -ss 1 -i \"$1\" -vframes 1 -vf scale=256:-1 \"$OUT\" >/dev/null 2>&1) && echo \"$OUT\"", "sh", cellClip.imgPath]
+                                : ["true"]
+                            running: cellClip.isVideoFile && cellClip.imgPath !== ""
+                            stdout: StdioCollector {
+                                onStreamFinished: {
+                                    const p = text.trim();
+                                    if (p !== "") cellClip.videoThumbPath = p;
+                                }
+                            }
+                        }
 
                         Image {
                             id: cellThumb
                             anchors.fill: parent
-                            visible: cellClip.imgPath !== ""
+                            readonly property string resolvedSrc: cellClip.isVideoFile ? cellClip.videoThumbPath : cellClip.imgPath
+                            visible: resolvedSrc !== ""
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                             cache: true
-                            source: cellClip.imgPath !== "" ? ("file://" + cellClip.imgPath) : ""
+                            source: resolvedSrc !== "" ? ("file://" + resolvedSrc) : ""
                             sourceSize.width: 180
                             sourceSize.height: 180
                         }
 
                         DIcon {
                             anchors.centerIn: parent
-                            visible: cellClip.imgPath === "" || cellThumb.status !== Image.Ready
-                            name: root.isFavAlbum ? "favorite" : "image"
+                            visible: cellThumb.resolvedSrc === "" || cellThumb.status !== Image.Ready
+                            name: root.isFavAlbum ? "favorite" : (cellClip.isVideoFile ? "movie" : "image")
                             size: Style.iconSize
                             color: root.isFavAlbum ? Theme.error : Theme.surfaceVariantText
                             opacity: root.isFavAlbum ? 0.6 : 1.0

@@ -12,6 +12,31 @@ Rectangle {
     id: root
 
     property bool open: VideoService.playlistDrawerOpen
+    property bool showingSeasonsList: false
+    property string browsingSeasonPlName: ""
+    onOpenChanged: if (!open) { showingSeasonsList = false; browsingSeasonPlName = ""; }
+
+    readonly property string resolvedPlName: VideoService.activePlaylistName || ""
+    readonly property var linkedSeasons: {
+        if (!SettingsData.ottPlaylistUi || !resolvedPlName) return [];
+        const meta = (SettingsData.playlistMetadata || {})[resolvedPlName];
+        if (!meta || !meta.seasons || typeof meta.seasons.length !== "number") return [];
+        const out = [];
+        for (let i = 0; i < meta.seasons.length; i++) {
+            const s = meta.seasons[i];
+            if (s && s.linkedPlaylist && VideoService.customPlaylists && VideoService.customPlaylists[s.linkedPlaylist]) {
+                out.push(s);
+            }
+        }
+        return out;
+    }
+    readonly property var currentSeasonObj: {
+        const targetPl = browsingSeasonPlName || resolvedPlName;
+        for (let i = 0; i < linkedSeasons.length; i++) {
+            if (linkedSeasons[i].linkedPlaylist === targetPl) return linkedSeasons[i];
+        }
+        return null;
+    }
 
     width: 440
     radius: Style.cornerRadiusXL
@@ -38,18 +63,45 @@ Rectangle {
             Layout.fillWidth: true
             spacing: Theme.spacingS
 
-            DIcon {
-                name: "playlist_play"
-                size: Style.iconSizeMedium
-                color: Theme.primary
+            Item {
+                width: Style.iconSizeMedium
+                height: Style.iconSizeMedium
+                DIcon {
+                    anchors.centerIn: parent
+                    name: root.linkedSeasons.length > 1 ? (root.showingSeasonsList ? "layers" : "arrow_back") : "playlist_play"
+                    size: Style.iconSizeMedium
+                    color: (root.linkedSeasons.length > 1 && !root.showingSeasonsList && seasonBackM.containsMouse) ? Theme.primary : (root.linkedSeasons.length > 1 ? Theme.surfaceText : Theme.primary)
+                }
+                MouseArea {
+                    id: seasonBackM
+                    anchors.fill: parent
+                    enabled: root.linkedSeasons.length > 1
+                    hoverEnabled: true
+                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onClicked: root.showingSeasonsList = !root.showingSeasonsList
+                }
             }
 
             StyledText {
                 Layout.fillWidth: true
-                text: "Playlist (" + VideoService.effectivePlaylist.length + ")"
+                text: {
+                    if (root.linkedSeasons.length > 1) {
+                        if (root.showingSeasonsList) return "Seasons (" + root.linkedSeasons.length + ")";
+                        const s = root.currentSeasonObj;
+                        return s ? (s.name || ("Season " + s.number)) : ("Playlist (" + VideoService.effectivePlaylist.length + ")");
+                    }
+                    return "Playlist (" + VideoService.effectivePlaylist.length + ")";
+                }
                 font.pixelSize: Theme.fontSizeMedium
                 font.weight: Font.DemiBold
                 color: Theme.surfaceText
+                elide: Text.ElideRight
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: root.linkedSeasons.length > 1
+                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onClicked: root.showingSeasonsList = !root.showingSeasonsList
+                }
             }
 
             // Segmented Shuffle, Loop, Sort buttons (first / mid / last)
@@ -319,13 +371,134 @@ Rectangle {
             }
         }
 
-        // List of videos
-        ListView {
-            id: playlistView
+        // Seasons List & Video List container with slide animation
+        Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: 2
             clip: true
+            readonly property bool showSeasons: root.showingSeasonsList && root.linkedSeasons.length > 1
+
+            // Seasons List (Netflix-style back view)
+            ListView {
+                id: seasonsListView
+                width: parent.width
+                height: parent.height
+                z: parent.showSeasons ? 2 : 1
+                x: parent.showSeasons ? 0 : -parent.width
+                opacity: parent.showSeasons ? 1.0 : 0.0
+                visible: opacity > 0.01
+                enabled: parent.showSeasons
+                interactive: contentHeight > height
+                clip: true
+                spacing: 2
+                model: root.linkedSeasons
+
+                Behavior on x { DAnim { duration: M3E.spatialMediumMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                Behavior on opacity { DAnim { duration: 180; easing.type: Easing.OutCubic } }
+
+                delegate: Rectangle {
+                    required property var modelData
+                    required property int index
+                    readonly property bool isCur: modelData.linkedPlaylist === root.resolvedPlName
+                    readonly property bool isFirst: index === 0
+                    readonly property bool isLast: index === (seasonsListView.count - 1)
+                    readonly property bool isPill: isCur || sRowM.containsMouse
+                    readonly property real pillR: height / 2
+                    readonly property int epCount: (VideoService.customPlaylists && VideoService.customPlaylists[modelData.linkedPlaylist]) ? VideoService.customPlaylists[modelData.linkedPlaylist].length : 0
+                    readonly property string customThumb: {
+                        const thumbs = SettingsData.customPlaylistThumbnails || {};
+                        if (modelData.linkedPlaylist && thumbs[modelData.linkedPlaylist]) {
+                            const p = thumbs[modelData.linkedPlaylist];
+                            return p.startsWith("/") ? ("file://" + p) : p;
+                        }
+                        return modelData.coverUrl || "";
+                    }
+                    width: ListView.view.width
+                    height: 64
+                    topLeftRadius: isPill ? pillR : (isFirst ? Theme.cornerRadiusL : 6)
+                    topRightRadius: isPill ? pillR : (isFirst ? Theme.cornerRadiusL : 6)
+                    bottomLeftRadius: isPill ? pillR : (isLast ? Theme.cornerRadiusL : 6)
+                    bottomRightRadius: isPill ? pillR : (isLast ? Theme.cornerRadiusL : 6)
+                    color: isCur ? Theme.withAlpha(Theme.primary, 0.16) : (sRowM.containsMouse ? Theme.withAlpha(Theme.surfaceContainerHighest, 0.85) : Theme.withAlpha(Theme.surfaceContainer, 0.65))
+                    border.width: isCur ? 1.5 : 1
+                    border.color: isCur ? Theme.primary : Theme.withAlpha(Theme.outlineVariant, 0.25)
+
+                    Behavior on topLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on topRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on bottomLeftRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                    Behavior on bottomRightRadius { DAnim { duration: M3E.spatialFastMs; easing.bezierCurve: M3E.curveFastSpatial } }
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.margins: 8
+                        spacing: 10
+
+                        ClippingRectangle {
+                            width: 56; height: 36; radius: 10
+                            color: Theme.surfaceContainerHigh
+                            Image {
+                                anchors.fill: parent
+                                source: customThumb
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                            }
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+                            StyledText {
+                                Layout.fillWidth: true
+                                text: modelData.name || ("Season " + modelData.number)
+                                font.pixelSize: Theme.fontSizeSmall
+                                font.weight: isCur ? Font.Bold : Font.Medium
+                                color: isCur ? Theme.primary : Theme.surfaceText
+                                elide: Text.ElideRight
+                            }
+                            StyledText {
+                                text: epCount + (epCount === 1 ? " episode" : " episodes") + (isCur ? " • Current" : "")
+                                font.pixelSize: 11
+                                color: isCur ? Theme.primary : Theme.surfaceVariantText
+                            }
+                        }
+
+                        DIcon {
+                            name: isCur ? "play_arrow" : "chevron_right"
+                            size: 18
+                            color: isCur ? Theme.primary : Theme.surfaceVariantText
+                        }
+                    }
+
+                    MouseArea {
+                        id: sRowM
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        acceptedButtons: Qt.LeftButton
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            const lp = (modelData && modelData.linkedPlaylist) ? modelData.linkedPlaylist : "";
+                            root.browsingSeasonPlName = (lp === root.resolvedPlName) ? "" : lp;
+                            root.showingSeasonsList = false;
+                        }
+                    }
+                }
+            }
+
+            // List of videos
+            ListView {
+                id: playlistView
+                width: parent.width
+                height: parent.height
+                z: parent.showSeasons ? 1 : 2
+                x: parent.showSeasons ? parent.width : 0
+                opacity: parent.showSeasons ? 0.0 : 1.0
+                visible: opacity > 0.01
+                enabled: !parent.showSeasons
+                spacing: 2
+                clip: true
+
+                Behavior on x { DAnim { duration: M3E.spatialMediumMs; easing.bezierCurve: M3E.curveFastSpatial } }
+                Behavior on opacity { DAnim { duration: 180; easing.type: Easing.OutCubic } }
 
             add: Transition {
                 NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 180; easing.type: Easing.OutCubic }
@@ -342,6 +515,24 @@ Rectangle {
 
             readonly property var playlistItems: {
                 let items = VideoService.effectivePlaylist;
+                if (root.browsingSeasonPlName && VideoService.customPlaylists && VideoService.customPlaylists[root.browsingSeasonPlName]) {
+                    const thumbMap = {};
+                    const vids = (VideoService.galleryData && VideoService.galleryData.allVideos) ? VideoService.galleryData.allVideos : [];
+                    for (let j = 0; j < vids.length; j++) {
+                        if (vids[j] && vids[j].path && vids[j].thumbnail) {
+                            thumbMap[vids[j].path] = vids[j].thumbnail;
+                        }
+                    }
+                    const rawList = VideoService.customPlaylists[root.browsingSeasonPlName];
+                    const mapped = [];
+                    for (let k = 0; k < rawList.length; k++) {
+                        const p = rawList[k];
+                        if (typeof p === "string") {
+                            mapped.push({ path: p, fileName: p.split("/").pop(), thumbnail: thumbMap[p] || "" });
+                        }
+                    }
+                    items = mapped;
+                }
                 const q = plSearchInput.searchQuery;
                 if (q) {
                     items = items.filter(it => it.fileName.toLowerCase().indexOf(q) !== -1);
@@ -389,7 +580,15 @@ Rectangle {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     acceptedButtons: Qt.LeftButton
-                    onClicked: VideoService.playFromPlaylist(modelData.path)
+                    onClicked: {
+                        if (root.browsingSeasonPlName) {
+                            VideoService.playCustomPlaylist(root.browsingSeasonPlName);
+                            VideoService.playFromPlaylist(modelData.path);
+                            root.browsingSeasonPlName = "";
+                        } else {
+                            VideoService.playFromPlaylist(modelData.path);
+                        }
+                    }
                 }
 
                 RowLayout {
@@ -519,6 +718,7 @@ Rectangle {
                     }
                 }
             }
-        }
+            } // end playlistView
+        } // end seasons/videos slide container
     }
 }

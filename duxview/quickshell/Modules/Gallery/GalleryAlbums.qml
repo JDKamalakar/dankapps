@@ -409,7 +409,7 @@ Item {
                 id: cloudSection
                 Layout.fillWidth: true
                 spacing: Style.spacingM
-                visible: root.cloudAlbums.length > 0 && (ImageService.gphotosStatus.signedIn || SettingsData.gphotosAutoSync)
+                visible: root.cloudAlbums.length > 0 && (ImageService.gphotosStatus.signedIn || SettingsData.gphotosAutoSync) && (ImageService.gphotosStatus.itemCount || 0) > 0
 
                 RowLayout {
                     spacing: Style.spacingS
@@ -421,7 +421,7 @@ Item {
                     }
 
                     StyledText {
-                        text: "Cloud"
+                        text: "Online Accounts"
                         font.pixelSize: Theme.fontSizeLarge
                         font.weight: Theme.fontWeightBold
                         color: Theme.surfaceText

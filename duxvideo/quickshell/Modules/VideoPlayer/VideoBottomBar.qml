@@ -108,6 +108,21 @@ Rectangle {
                 Layout.alignment: Qt.AlignVCenter
                 height: 36
                 readonly property bool showSlider: trackHover.hovered || seekSlider.pressed || seekSlider.visualFocus
+                property bool isScrubbing: false
+                Timer {
+                    id: scrubHideTimer
+                    interval: 600
+                    repeat: false
+                    onTriggered: trackArea.isScrubbing = false
+                }
+                function _syncTrackGeom() {
+                    const pt = mapToItem(null, 0, 0);
+                    VideoService.seekTrackX = pt.x;
+                    VideoService.seekTrackWidth = width;
+                }
+                onXChanged: _syncTrackGeom()
+                onWidthChanged: _syncTrackGeom()
+                Component.onCompleted: Qt.callLater(_syncTrackGeom)
 
                 HoverHandler {
                     id: trackHover
@@ -164,6 +179,8 @@ Rectangle {
                         if (VideoService.duration > 0) {
                             VideoService.position = (newValue / 1000) * VideoService.duration;
                         }
+                        trackArea.isScrubbing = true;
+                        scrubHideTimer.restart();
                         root.requestPlayerFocus();
                     }
 
@@ -177,6 +194,79 @@ Rectangle {
                         DAnim {
                             duration: 280
                             easing.bezierCurve: Style.expressiveCurves.standard
+                        }
+                    }
+                }
+
+                // Time preview pill shown above the handle while dragging the seekbar
+                Rectangle {
+                    id: dragTimePill
+                    readonly property real ratio: VideoService.duration > 0 ? Math.max(0, Math.min(1, VideoService.position / VideoService.duration)) : 0
+                    x: Math.max(0, Math.min(parent.width - width, ratio * parent.width - width / 2))
+                    anchors.bottom: parent.top
+                    anchors.bottomMargin: 6
+                    z: 10
+                    implicitWidth: dragTimeTxt.implicitWidth + 16
+                    implicitHeight: 24
+                    radius: 12
+                    color: Theme.primary
+                    opacity: (trackArea.isScrubbing || seekSlider.pressed) ? 1.0 : 0.0
+                    scale: (trackArea.isScrubbing || seekSlider.pressed) ? 1.0 : 0.88
+                    visible: opacity > 0.01
+                    Behavior on opacity { DAnim { duration: 140; easing.type: Easing.OutCubic } }
+                    Behavior on scale { DAnim { duration: 140; easing.type: Easing.OutCubic } }
+                    StyledText {
+                        id: dragTimeTxt
+                        anchors.centerIn: parent
+                        text: VideoService.formatTime(VideoService.position)
+                        font.pixelSize: 12
+                        font.weight: Font.Bold
+                        color: Theme.onPrimary || "#ffffff"
+                    }
+                }
+
+                // Bookmark section markers aligned vertically behind the seekbar
+                Item {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: 14
+                    z: trackArea.showSlider ? 5 : -1
+                    visible: VideoService.duration > 0
+
+                    Repeater {
+                        model: VideoService.getBookmarksForVideo(VideoService.currentFilePath)
+                        delegate: Rectangle {
+                            id: bmSeg
+                            required property var modelData
+                            readonly property real dur: Math.max(1, VideoService.duration)
+                            readonly property real startRatio: Math.max(0, Math.min(1, (modelData.startMs || 0) / dur))
+                            readonly property real endRatio: Math.max(startRatio, Math.min(1, (modelData.endMs || 0) / dur))
+                            x: startRatio * parent.width
+                            width: Math.max(6, (endRatio - startRatio) * parent.width)
+                            height: bmSegM.containsMouse ? 14 : 10
+                            anchors.verticalCenter: parent.verticalCenter
+                            radius: height / 2
+                            color: bmSegM.containsMouse ? Theme.withAlpha(Theme.tertiary || Theme.primary, 0.90) : Theme.withAlpha(Theme.tertiary || Theme.primary, 0.68)
+                            Behavior on height { DAnim { duration: 150; easing.type: Easing.OutCubic } }
+                            Behavior on color { DColorAnim { duration: Style.shortDuration } }
+
+                            MouseArea {
+                                id: bmSegM
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    VideoService.playBookmark(VideoService.currentFilePath, modelData.startMs, modelData.endMs, modelData.name);
+                                    root.requestPlayerFocus();
+                                }
+                            }
+                            DTooltipHost {
+                                target: bmSeg
+                                hoverArea: bmSegM
+                                text: (modelData.name || "Section") + " (" + VideoService.formatTime(modelData.startMs) + " → " + VideoService.formatTime(modelData.endMs) + ")"
+                                side: "top"
+                            }
                         }
                     }
                 }
@@ -227,6 +317,23 @@ Rectangle {
                     DIcon { anchors.centerIn: parent; name: VideoService.pipMode ? "close_fullscreen" : "picture_in_picture_alt"; size: Style.iconSizeSmall; color: pipSegM.containsMouse ? Theme.primary : Theme.surfaceText }
                     MouseArea { id: pipSegM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: VideoService.togglePip() }
                     DTooltipHost { target: pipSegBtn; hoverArea: pipSegM; text: VideoService.pipMode ? "Exit PiP (Ctrl+P)" : "Picture in Picture (Ctrl+P)"; side: "top" }
+                }
+
+                Rectangle {
+                    id: fitSegBtn
+                    implicitWidth: Style.buttonHeightXS
+                    implicitHeight: Style.buttonHeightXS
+                    radius: fitSegM.containsMouse ? height / 2 : 6
+                    color: fitSegM.containsMouse ? Theme.withAlpha(Theme.primary, 0.22) : Theme.surfaceContainerHighest
+                    border.width: 1
+                    border.color: fitSegM.containsMouse ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
+                    scale: fitSegM.pressed ? 0.94 : (fitSegM.containsMouse ? 1.04 : 1.0)
+                    Behavior on radius { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                    Behavior on color { ColorAnimation { duration: 150 } }
+                    Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                    DIcon { anchors.centerIn: parent; name: "aspect_ratio"; size: Style.iconSizeSmall; color: fitSegM.containsMouse ? Theme.primary : Theme.surfaceText }
+                    MouseArea { id: fitSegM; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { VideoService.cycleVideoFitMode(); root.requestPlayerFocus(); } }
+                    DTooltipHost { target: fitSegBtn; hoverArea: fitSegM; text: "Display: " + VideoService.getVideoFitModeLabel() + " (click to cycle)"; side: "top" }
                 }
 
                 Rectangle {

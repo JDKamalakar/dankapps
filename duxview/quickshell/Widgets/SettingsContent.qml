@@ -399,21 +399,26 @@ Item {
 
                         DButton {
                             visible: !ImageService.gphotosStatus.signedIn
-                            enabled: !ImageService.gphotosBusy && SettingsData.gphotosClientId.trim() !== "" && SettingsData.gphotosClientSecret.trim() !== ""
+                            enabled: !ImageService.gphotosBusy
                             text: "Login Photos"
                             iconName: "login"
                             buttonHeight: 36
-                            onClicked: ImageService.signInGPhotos(SettingsData.gphotosClientId, SettingsData.gphotosClientSecret)
+                            onClicked: {
+                                if (SettingsData.gphotosClientId.trim() === "" || SettingsData.gphotosClientSecret.trim() === "") {
+                                    oauthMissingPopup.open();
+                                } else {
+                                    ImageService.signInGPhotos(SettingsData.gphotosClientId, SettingsData.gphotosClientSecret);
+                                }
+                            }
                         }
 
                         Rectangle {
-                            visible: ImageService.gphotosStatus.signedIn
                             implicitWidth: syncRow.implicitWidth + 24
                             implicitHeight: 36
                             topLeftRadius: parent.outerR
                             bottomLeftRadius: parent.outerR
-                            topRightRadius: syncM.containsMouse ? parent.outerR : parent.innerR
-                            bottomRightRadius: syncM.containsMouse ? parent.outerR : parent.innerR
+                            topRightRadius: ImageService.gphotosStatus.signedIn ? (syncM.containsMouse ? parent.outerR : parent.innerR) : parent.outerR
+                            bottomRightRadius: ImageService.gphotosStatus.signedIn ? (syncM.containsMouse ? parent.outerR : parent.innerR) : parent.outerR
                             Behavior on topRightRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
                             Behavior on bottomRightRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
                             Behavior on color { ColorAnimation { duration: 180 } }
