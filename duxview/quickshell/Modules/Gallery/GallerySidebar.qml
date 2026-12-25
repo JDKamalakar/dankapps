@@ -109,9 +109,9 @@ Item {
     }
 
     Rectangle {
-        visible: SettingsData.sidebarFloating
-        opacity: root._isHidden ? 0 : 1
-        Behavior on opacity { enabled: Theme.animationsEnabled; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+        opacity: (SettingsData.sidebarFloating && !root._isHidden) ? 1.0 : 0.0
+        visible: opacity > 0.01
+        Behavior on opacity { enabled: Theme.animationsEnabled; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
         anchors.fill: parent
         anchors.topMargin: Theme.spacingM
         anchors.bottomMargin: Theme.spacingM

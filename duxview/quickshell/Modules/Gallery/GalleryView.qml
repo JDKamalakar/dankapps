@@ -82,8 +82,9 @@ Item {
     // Main Content Card (Rounded container adjacent to sidebar, matching M3 / DankCalendar aesthetic)
     Rectangle {
         id: mainArea
-        anchors.left: SettingsData.sidebarFloating ? parent.left : sidebar.right
-        anchors.leftMargin: Style.spacingS
+        anchors.left: parent.left
+        anchors.leftMargin: SettingsData.sidebarFloating ? (Style.spacingS + 4) : (sidebar.width + Style.spacingS)
+        Behavior on anchors.leftMargin { enabled: Theme.animationsEnabled; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
         anchors.right: parent.right
         anchors.rightMargin: Style.spacingM
         anchors.top: parent.top

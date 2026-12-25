@@ -37,6 +37,11 @@ FloatingWindow {
 
         // Keyboard navigation and shortcuts
         Keys.onPressed: event => {
+            if (event.key === Qt.Key_Q && (event.modifiers & Qt.ControlModifier)) {
+                Qt.quit();
+                event.accepted = true;
+                return;
+            }
             switch (event.key) {
             // Navigation
             case Qt.Key_Left:
@@ -386,15 +391,40 @@ FloatingWindow {
                 }
             }
 
+            // Thin Drag Handle (when Compositor title bars are off and Window layout === "handle")
+            Rectangle {
+                id: windowDragHandlePill
+                visible: !SettingsData.windowTitleBars && SettingsData.windowLayout === "handle" && !ImageService.uiLocked
+                anchors.top: parent.top
+                anchors.topMargin: 8
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: 96
+                height: 5
+                radius: 2.5
+                z: 45
+                color: handleM.containsMouse ? Theme.primary : Theme.withAlpha(Theme.surfaceText, 0.45)
+                Behavior on color { ColorAnimation { duration: Style.shortDuration } }
+                MouseArea {
+                    id: handleM
+                    anchors.fill: parent
+                    anchors.margins: -8
+                    hoverEnabled: true
+                    cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                    onPressed: windowControls.tryStartMove()
+                }
+            }
+
             // Top Header Bar — thin DankWindowHeader with centered title, expand & close
             Rectangle {
                 id: headerBarBg
                 property bool headerAutoHidden: false
-                readonly property bool headerVisible: !ImageService.uiLocked && (ImageService.galleryMode || !headerAutoHidden || headerHover.hovered || headerBarHover.hovered)
+                readonly property bool layoutAllowsHeader: SettingsData.windowTitleBars || (SettingsData.windowLayout || "integrated") === "integrated"
+                readonly property bool headerVisible: layoutAllowsHeader && !ImageService.uiLocked && (ImageService.galleryMode || !headerAutoHidden || headerHover.hovered || headerBarHover.hovered)
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                height: headerBar.implicitHeight
+                height: layoutAllowsHeader ? headerBar.implicitHeight : 0
+                Behavior on height { enabled: Theme.animationsEnabled; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                 bottomLeftRadius: ImageService.galleryMode ? 0 : Theme.cornerRadiusL
                 bottomRightRadius: ImageService.galleryMode ? 0 : Theme.cornerRadiusL
                 color: ImageService.galleryMode ? "transparent" : Theme.withAlpha(Theme.cardSurface, 0.90)

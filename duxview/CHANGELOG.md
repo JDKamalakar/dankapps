@@ -1,3 +1,13 @@
+## v0.8.0
+
+- `[feat]` Upgraded app sidebar (`AppSidebarRail`) to match the Settings sidebar style (circular accented icon badges, `Theme.selectedContainer` active state, ripple feedback, keyboard-only focus ring, smooth first/mid/last corner morph, thinner/longer in-sidebar floating reveal pill)
+- `[feat]` Full Window Layout support (`Integrated`, `Handle`, and `Hidden` modes) in both the Gallery window and Settings with thin drag handle pill (`OpenHandCursor` / `ClosedHandCursor`), `Ctrl+Q` close shortcut, and fixed inverted `ownWindowDecorations` binding
+- `[feat]` Unified Settings slider UI (top-right value label with click-to-edit on editable sliders; `0.5px` stepped Focus Ring thickness slider with stops)
+- `[feat]` In-app `DCommon.FileBrowser` JSON picker for custom color themes and smooth animated transitions for `colorSource`, `Typography`, and `Motion` rows
+- `[feat]` Added Typography **Family**, **Monospace family**, and **Display family** dropdowns (hiding Weight/Scale in Auto mode) and updated Motion duration options (`Off`, `Shorter`, `Short`, `Medium`, `Long`, `Longer`)
+- `[fix]` Smoothed floating sidebar backdrop and main content margin transitions when toggling floating sidebar mode
+- `[fix]` Updated `DCommon` to latest `dux-qml-common` with backward-compat radius/`reserveText` properties and open-dropdown marquee scroll
+
 ## v0.7.0
 
 - `[feat]` Google Photos Cloud sync with incremental background auto-sync via CDP browser session or Google Photos Picker

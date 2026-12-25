@@ -591,7 +591,7 @@ Item {
 
             DHeroCard {
                 brand: "DUX Gallery"
-                caption: "v0.7.0 • Part of the Dux Shell ecosystem."
+                caption: "v0.8.0 • Part of the Dux Shell ecosystem."
 
                 DButton {
                     anchors.horizontalCenter: parent.horizontalCenter
