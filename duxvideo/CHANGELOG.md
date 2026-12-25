@@ -2,9 +2,12 @@
 
 - `[feat]` Brand-new OTT-style playlist mode with split streaming layout, poster view, episode grid, and linked season grouping
 - `[feat]` Online metadata fetching for OTT playlist mode (LiveChart.me & Jikan/MAL for anime; TMDB & TheTVDB for movies/TV) with seasons, cast, characters, and media tabs
+- `[feat]` Bookmark Sections & Playlist Bookmark Playback (set start/end markers from right-click menu, persistent storage across relaunches, edit name & `MM:SS:MS` timestamps, seekbar segment markers, smooth fade transitions between sections)
+- `[feat]` Video Display / Fit Mode options (`V` shortcut & player button cycling 9 animated modes: Fit, Fit Window, Fit Height, Fit Width, Original, Fill, Best Fit, 4:3, 16:9, saved per-video or per-playlist)
+- `[feat]` Per-video Zoom & Pan controls (cursor-centered `Ctrl+Scroll`, `Ctrl+Shift++`/`-`/`0` zoom/reset, bounded `Ctrl+Shift+Arrows` pan, and right-click menu actions)
 - `[feat]` Upgraded app sidebar (`AppSidebarRail`) across all DUX apps to match the Settings sidebar style (circular accented icon badges, `Theme.selectedContainer` active state, ripple feedback, keyboard-only focus ring, smooth first/mid/last corner morph, thinner/longer in-sidebar floating reveal pill)
 - `[feat]` Unified Settings slider UI across all apps (top-right value label with click-to-edit on editable sliders; `0.5px` stepped Focus Ring thickness slider with stops)
-- `[feat]` Wired `Window layout` mode (`Integrated` / `Handle` / `Hidden`) with drag handle pill (`OpenHandCursor` / `ClosedHandCursor`), `Ctrl+Q` close shortcut, smooth disabled subtitle animation, and fixed inverted `ownWindowDecorations` binding across all apps
+- `[feat]` Full Window Layout support (`Integrated`, `Handle`, and `Hidden` modes) across all apps with thin drag handle pill (`OpenHandCursor` / `ClosedHandCursor`), `Ctrl+Q` close shortcut, smooth disabled subtitle animation, and fixed inverted `ownWindowDecorations` binding
 - `[feat]` Custom theme JSON picker now uses the in-app `DCommon.FileBrowser` `FileBrowserModal` instead of the system portal; animated `colorSource`, `Typography`, and `Motion` row transitions
 - `[feat]` Added Typography **Family**, **Monospace family**, and **Display family** dropdowns (hiding Weight/Scale in Auto mode) and updated Motion duration options (`Off`, `Shorter`, `Short`, `Medium`, `Long`, `Longer`) across all apps
 - `[feat]` Added OTT Media tab right-click menu (**Set as season poster** / **Set as season playlist cover**) with selected frame and `Poster` / `Cover` badge UI
