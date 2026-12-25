@@ -11,20 +11,22 @@ Item {
 
     readonly property bool hasFavorites: ImageService.favoriteCount > 0
     readonly property var primaryItems: {
-        const items = [{ text: "Timeline", icon: "timeline" }];
-        if (hasFavorites) items.push({ text: "Favorites", icon: "favorite" });
-        items.push({ text: "Albums", icon: "collections_bookmark" });
+        const items = [{ text: "Timeline", icon: "timeline", accent: "blue" }];
+        if (hasFavorites) items.push({ text: "Favorites", icon: "favorite", accent: "pink" });
+        items.push({ text: "Albums", icon: "collections_bookmark", accent: "teal" });
         return items;
     }
     readonly property var quickAccessAlbumsFiltered: ImageService.quickAccessFolderAlbums.filter(album => album.name !== "Google Photos")
     readonly property var quickAccessItems: quickAccessAlbumsFiltered.map(album => ({
                 text: album.name,
-                icon: "folder"
+                icon: "folder",
+                accent: "amber"
             }))
     readonly property bool showCloudSection: !!((ImageService.gphotosStatus.signedIn || SettingsData.gphotosAutoSync) && (ImageService.gphotosStatus.itemCount || 0) > 0)
     readonly property var cloudItems: showCloudSection ? [{
                 text: "Google Photos",
                 icon: "cloud",
+                accent: "blue",
                 iconUrl: Qt.resolvedUrl("../../assets/google-photos.svg").toString()
             }] : []
     readonly property int cloudIndex: (ImageService.galleryTab === "timeline" && ImageService.selectedCategory === "Google Photos") ? 0 : -1
@@ -34,11 +36,13 @@ Item {
         {
             text: "Trash",
             icon: "delete",
+            accent: "red",
             badgeCount: ImageService.trashCount
         },
         {
             text: "Settings",
-            icon: "settings"
+            icon: "settings",
+            accent: "blue"
         }
     ]
     readonly property int primaryIndex: {
@@ -88,18 +92,20 @@ Item {
         }
     }
 
-    // Edge reveal pill when floating
+    // Edge reveal pill when floating (inside sidebar, thinner & taller)
     Rectangle {
         anchors.right: parent.right
-        anchors.rightMargin: 4
+        anchors.rightMargin: root._isHidden ? 6 : (Theme.spacingS + 5)
         anchors.verticalCenter: parent.verticalCenter
-        width: 5
-        height: 48
-        radius: 2.5
+        width: 3
+        height: 76
+        radius: 1.5
         color: Theme.primary
-        opacity: 0.75
-        visible: SettingsData.sidebarFloating
-        z: 5
+        opacity: SettingsData.sidebarFloating ? (root._isHidden ? 0.78 : 0.42) : 0.0
+        visible: opacity > 0.01
+        z: 6
+        Behavior on anchors.rightMargin { enabled: Theme.animationsEnabled; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+        Behavior on opacity { enabled: Theme.animationsEnabled; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
     }
 
     Rectangle {

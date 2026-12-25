@@ -6,18 +6,12 @@ import "Shape.js" as Shape
 import "Surface.js" as Surface
 import "Contrast.js" as Contrast
 import "Accents.js" as Accents
+import "Tonal.js" as Tonal
+import "IconUrl.js" as IconUrl
 import Quickshell
 
 Singleton {
     id: root
-
-    enum AnimationSpeed {
-        None,
-        Short,
-        Medium,
-        Long,
-        Custom
-    }
 
     enum TextRenderType {
         Qt,
@@ -44,8 +38,11 @@ Singleton {
     readonly property color primaryText: theme?.primaryText ?? "#381E72"
     readonly property color primaryContainer: theme?.primaryContainer ?? "#4F378B"
     readonly property real selectedContainerTint: theme?.selectedContainerTint ?? 0.2
-    readonly property bool themedSelectedContainer: theme?.themedSelectedContainer ?? (Contrast.isTonal(secondaryContainer, onSecondaryContainer) && Contrast.isTonal(secondaryContainer, surfaceText))
-    readonly property color selectedContainer: theme?.selectedContainer ?? (themedSelectedContainer ? secondaryContainer : Contrast.subtleTint(surfaceContainerHigh, primary, surfaceText, selectedContainerTint))
+    // A selected row has to read against the rows beside it and the surface behind them
+    readonly property var selectionNeighbors: [hostSurface, cardSurface, chipSurface]
+    readonly property real selectedContainerDistinction: 1.15
+    readonly property bool themedSelectedContainer: theme?.themedSelectedContainer ?? (Contrast.isTonal(secondaryContainer, onSecondaryContainer) && Contrast.isTonal(secondaryContainer, surfaceText) && Contrast.worstRatio(secondaryContainer, selectionNeighbors) >= selectedContainerDistinction)
+    readonly property color selectedContainer: theme?.selectedContainer ?? (themedSelectedContainer ? secondaryContainer : Contrast.distinctTint(chipSurface, primary, surfaceText, selectedContainerTint, selectionNeighbors, selectedContainerDistinction))
     readonly property color accentOnSelectedContainer: theme?.accentOnSelectedContainer ?? (Contrast.ratio(primary, selectedContainer) >= 3 ? primary : onSelectedContainer)
     readonly property color accentOnPrimaryContainer: theme?.accentOnPrimaryContainer ?? (Contrast.ratio(primary, primaryContainer) >= 3 ? primary : onPrimaryContainer)
     readonly property var accents: theme?.accents ?? Accents.derive(primary, isLightMode, null)
@@ -68,12 +65,15 @@ Singleton {
     readonly property color surfaceContainerHighest: theme?.surfaceContainerHighest ?? "#36343b"
     readonly property color surfaceBright: theme?.surfaceBright ?? "#3b383e"
     readonly property color surfaceDim: theme?.surfaceDim ?? "#141218"
-    readonly property color hostSurface: theme?.hostSurface ?? surface
-    readonly property color cardSurface: theme?.cardSurface ?? surfaceContainer
-    readonly property color chipSurface: theme?.chipSurface ?? surfaceContainerHigh
-    readonly property color chipSurfaceNested: theme?.chipSurfaceNested ?? surfaceContainerHighest
-    readonly property color tooltipSurface: theme?.tooltipSurface ?? surfaceContainerHighest
-    readonly property color tooltipText: theme?.tooltipText ?? Contrast.readableOn(tooltipSurface, [surfaceText, contrastLight, contrastDark])
+    readonly property var surfaceLadder: Tonal.surfaceLadder(surface, surfaceContainerLow, surfaceContainer, surfaceContainerHigh, surfaceContainerHighest)
+    readonly property color hostSurface: theme?.hostSurface ?? surfaceLadder.host
+    readonly property color cardSurface: theme?.cardSurface ?? surfaceLadder.card
+    readonly property color chipSurface: theme?.chipSurface ?? surfaceLadder.chip
+    readonly property color chipSurfaceNested: theme?.chipSurfaceNested ?? surfaceLadder.nested
+    readonly property bool lightSurfaces: theme?.lightSurfaces ?? Tonal.isLight(surface)
+    readonly property color hostChipSurface: theme?.hostChipSurface ?? (Tonal.isLight(surface) ? cardSurface : chipSurface)
+    readonly property color tooltipSurface: theme?.tooltipSurface ?? inverseSurface
+    readonly property color tooltipText: theme?.tooltipText ?? Contrast.readableOn(tooltipSurface, [inverseOnSurface, surfaceText, contrastLight, contrastDark])
     readonly property color outlineVariant: theme?.outlineVariant ?? "#49454f"
     readonly property color secondaryContainer: theme?.secondaryContainer ?? "#4a4458"
     readonly property color tertiaryContainer: theme?.tertiaryContainer ?? "#633b48"
@@ -86,6 +86,7 @@ Singleton {
     property color onSurfaceVariant
     property color onPrimaryContainer
     property color onSecondaryContainer
+    property color onError
     property color onErrorContainer
     property color onTertiaryContainer
     property color onSelectedContainer
@@ -99,6 +100,11 @@ Singleton {
             target: root
             property: "onSurfaceVariant_40"
             value: root.theme?.onSurfaceVariant_40 ?? "#66CAC4D0"
+        },
+        Binding {
+            target: root
+            property: "onError"
+            value: root.theme?.onError ?? Contrast.readableOn(root.error, [root.contrastLight, root.contrastDark])
         },
         Binding {
             target: root
@@ -148,10 +154,10 @@ Singleton {
     readonly property color primaryPressed: theme?.primaryPressed ?? withAlpha(primary, 0.16)
     readonly property color primarySelected: theme?.primarySelected ?? withAlpha(primary, 0.3)
 
-    readonly property color surfaceHover: theme?.surfaceHover ?? withAlpha(surfaceVariant, 0.08)
-    readonly property color surfacePressed: theme?.surfacePressed ?? withAlpha(surfaceVariant, 0.12)
-    readonly property color surfaceLight: theme?.surfaceLight ?? withAlpha(surfaceVariant, 0.1)
-    readonly property color surfaceVariantAlpha: theme?.surfaceVariantAlpha ?? withAlpha(surfaceVariant, 0.2)
+    readonly property color surfaceHover: theme?.surfaceHover ?? withAlpha(surfaceText, stateLayerHover)
+    readonly property color surfacePressed: theme?.surfacePressed ?? withAlpha(surfaceText, stateLayerPressed)
+    readonly property color surfaceLight: theme?.surfaceLight ?? withAlpha(surfaceText, 0.03)
+    readonly property color surfaceVariantAlpha: theme?.surfaceVariantAlpha ?? withAlpha(surfaceText, 0.06)
 
     readonly property color surfaceTextHover: theme?.surfaceTextHover ?? withAlpha(surfaceText, 0.08)
     readonly property color surfaceTextSecondary: theme?.surfaceTextSecondary ?? withAlpha(surfaceText, 0.6)
@@ -180,6 +186,10 @@ Singleton {
 
     function foregroundColor(baseColor, floatingWindow = false) {
         return blendAlpha(baseColor, floatingWindow ? floatingWindowForegroundAlpha : foregroundAlpha);
+    }
+
+    function selectedColor(floatingWindow = false) {
+        return blendAlpha(selectedContainer, Math.max(selectedLayerMinAlpha, floatingWindow ? floatingWindowForegroundAlpha : foregroundAlpha));
     }
 
     readonly property color floatingSurface: theme?.floatingSurface ?? withAlpha(hostSurface, popupTransparency)
@@ -227,13 +237,21 @@ Singleton {
     readonly property real cornerRadiusSmall: cornerRadiusS
     readonly property real cornerRadiusLarge: cornerRadiusL
     readonly property real windowRadius: theme?.windowRadius ?? cornerRadiusL
+    readonly property bool shapeMorph: theme?.shapeMorph ?? true
+    readonly property bool buttonPressExpand: theme?.buttonPressExpand ?? true
+    readonly property bool pillControls: theme?.pillControls ?? true
+    readonly property bool classicStyle: theme?.classicStyle ?? false
 
     function iconRasterSize(size) {
-        return Math.max(32, Math.ceil(size / 16) * 16);
+        return IconUrl.stepSize(size);
     }
 
     function scaledRadius(radius, limit) {
         return Shape.scaledRadius(radius, limit, shapeScale, fixedRadius);
+    }
+
+    function innerRadius(token) {
+        return Shape.innerRadius(token, shapeScale, fixedRadius);
     }
 
     function fullRadius(width, height) {
@@ -241,27 +259,38 @@ Singleton {
     }
 
     function buttonRadius(width, height, sizeHeight, pressed, round) {
-        if (!pressed && round)
-            return fullRadius(width, height);
-        const token = Shape.buttonCorner(sizeHeight, pressed);
-        return root["cornerRadius" + token.toUpperCase()];
+        return Shape.buttonRadius(width, height, sizeHeight, pressed, round, shapeScale, fixedRadius, shapeMorph, pillControls);
     }
 
     readonly property int densityLevel: theme?.densityLevel ?? 0
     readonly property real menuItemIconSize: densityLevel < -1 ? iconSizeSmall : iconSizeMedium
-    readonly property real menuRowHeight: menuItemHeight + densityLevel * spacingXS
+    readonly property real menuRowHeight: Math.max(menuItemIconSize, Math.round(fontSizeMedium * 1.4)) + spacingL + densityLevel * spacingXXS
     readonly property real menuPadding: spacingS + densityLevel * spacingXXS
+    readonly property real menuWidth: spacingXL * 9
+    readonly property real menuDividerHeight: Math.max(spacingXS, spacingS + densityLevel * spacingXXS)
+    readonly property real menuScreenMargin: spacingL
+    readonly property real submenuOverlap: spacingS
+    readonly property real submenuAimSlope: 0.3
+    readonly property int submenuDelay: 200
     readonly property real groupedListGap: theme?.groupedListGap ?? spacingXXS
-    readonly property real groupedListInnerRadius: theme?.groupedListInnerRadius ?? cornerRadiusXS
+    readonly property real groupedListInnerRadius: theme?.groupedListInnerRadius ?? innerRadius("xs")
     readonly property real groupedListOuterRadius: theme?.groupedListOuterRadius ?? cornerRadiusL
     readonly property real spacingXXS: theme?.spacingXXS ?? 2
     readonly property real spacingXS: theme?.spacingXS ?? 4
     readonly property real spacingS: theme?.spacingS ?? 8
     readonly property real spacingM: theme?.spacingM ?? 12
     readonly property real windowInset: theme?.windowInset ?? spacingM
+    readonly property real windowButtonSize: buttonHeightXS
+    // Gap around each window button glyph; past spacingL the hover circle shares the window corner's center.
+    readonly property real windowChromeGap: Math.max(spacingL, windowRadius - iconSizeSmall / 2)
+    readonly property real windowChromeInset: windowChromeGap - (windowButtonSize - iconSizeSmall) / 2
+    readonly property real windowChromeHeight: windowChromeInset * 2 + windowButtonSize
+    readonly property real windowChromeColumn: windowChromeGap + iconSizeSmall / 2
     readonly property real spacingL: theme?.spacingL ?? 16
     readonly property real spacingXL: theme?.spacingXL ?? 24
+    readonly property real fontSizeXSmall: theme?.fontSizeXSmall ?? 10
     readonly property real fontSizeSmall: theme?.fontSizeSmall ?? 12
+    readonly property real fontScale: theme?.fontScale ?? 1
     readonly property real fontSizeMedium: theme?.fontSizeMedium ?? 14
     readonly property real fontSizeLarge: theme?.fontSizeLarge ?? 16
     readonly property real fontSizeXLarge: theme?.fontSizeXLarge ?? 20
@@ -311,6 +340,7 @@ Singleton {
     readonly property real sliderStopSize: theme?.sliderStopSize ?? 4
     readonly property real sliderTickSize: theme?.sliderTickSize ?? 3
     readonly property real sliderTrackMinAlpha: theme?.sliderTrackMinAlpha ?? 0.4
+    readonly property real selectedLayerMinAlpha: theme?.selectedLayerMinAlpha ?? 0.4
     readonly property real menuItemHeight: theme?.menuItemHeight ?? 40
     readonly property real outlineWidth: theme?.outlineWidth ?? 1
     readonly property real outlineWidthFocused: theme?.outlineWidthFocused ?? 2
@@ -325,6 +355,7 @@ Singleton {
     readonly property color screenOffColor: theme?.screenOffColor ?? "#000000"
     readonly property real scrimAlpha: theme?.scrimAlpha ?? 0.55
     readonly property color scrimColor: theme?.scrimColor ?? "#000000"
+    readonly property color backdropColor: theme?.backdropColor ?? scrimColor
     readonly property real buttonHeightXXS: theme?.buttonHeightXXS ?? 28
     readonly property real buttonHeightXS: theme?.buttonHeightXS ?? 32
     readonly property real buttonHeightS: theme?.buttonHeightS ?? 40
@@ -335,6 +366,26 @@ Singleton {
     readonly property real popupEnterScale: theme?.popupEnterScale ?? 0.92
     readonly property real pendingOpacity: theme?.pendingOpacity ?? 0.6
     readonly property real spinnerStrokeWidth: theme?.spinnerStrokeWidth ?? 2
+    readonly property real linearProgressThickness: theme?.linearProgressThickness ?? 4
+    readonly property real linearProgressGapSize: theme?.linearProgressGapSize ?? 4
+    readonly property color circularWavyProgressColor: theme?.circularWavyProgressColor ?? primary
+    readonly property color circularWavyProgressTrackColor: theme?.circularWavyProgressTrackColor ?? secondaryContainer
+    readonly property real circularWavyProgressSize: theme?.circularWavyProgressSize ?? 48
+    readonly property real circularWavyProgressStrokeWidth: theme?.circularWavyProgressStrokeWidth ?? 4
+    readonly property real circularWavyProgressTrackStrokeWidth: theme?.circularWavyProgressTrackStrokeWidth ?? 4
+    readonly property real circularWavyProgressGapSize: theme?.circularWavyProgressGapSize ?? 4
+    readonly property real circularWavyProgressWavelength: theme?.circularWavyProgressWavelength ?? 15
+    readonly property real circularWavyProgressWaveAmplitude: theme?.circularWavyProgressWaveAmplitude ?? 1.6
+    readonly property real circularWavyProgressStartAngle: theme?.circularWavyProgressStartAngle ?? -90
+    readonly property real circularWavyProgressAmplitudeRampStart: theme?.circularWavyProgressAmplitudeRampStart ?? 0.1
+    readonly property real circularWavyProgressAmplitudeRampEnd: theme?.circularWavyProgressAmplitudeRampEnd ?? 0.95
+    readonly property int circularWavyProgressAmplitudeDuration: theme?.circularWavyProgressAmplitudeDuration ?? 500
+    readonly property real circularWavyProgressIndeterminateMinProgress: theme?.circularWavyProgressIndeterminateMinProgress ?? 0.1
+    readonly property real circularWavyProgressIndeterminateMaxProgress: theme?.circularWavyProgressIndeterminateMaxProgress ?? 0.87
+    readonly property int circularWavyProgressIndeterminateCycleDuration: theme?.circularWavyProgressIndeterminateCycleDuration ?? 6000
+    readonly property real circularWavyProgressGlobalRotationTarget: theme?.circularWavyProgressGlobalRotationTarget ?? 1080
+    readonly property int circularWavyProgressRotationStepDuration: theme?.circularWavyProgressRotationStepDuration ?? 300
+    readonly property int circularWavyProgressRotationStepDelay: theme?.circularWavyProgressRotationStepDelay ?? 1500
     readonly property real tabMinWidth: theme?.tabMinWidth ?? 64
     readonly property real tabIndicatorHeight: theme?.tabIndicatorHeight ?? 3
     readonly property real navigationHeight: theme?.navigationHeight ?? 64
@@ -359,13 +410,10 @@ Singleton {
     readonly property real fieldHeight: theme?.fieldHeight ?? Math.round(fontSizeMedium * 3) + densityLevel * spacingXS
     readonly property real fieldHeightLarge: theme?.fieldHeightLarge ?? 48 + densityLevel * spacingXS
     readonly property real outlinedFieldLabelLineHeight: theme?.outlinedFieldLabelLineHeight ?? 16
-    readonly property real textFieldSpatialStiffness: theme?.textFieldSpatialStiffness ?? 800
-    readonly property real textFieldSpatialDampingRatio: theme?.textFieldSpatialDampingRatio ?? 1
-    readonly property real textFieldFastEffectsStiffness: theme?.textFieldFastEffectsStiffness ?? 3800
-    readonly property real textFieldSlowEffectsStiffness: theme?.textFieldSlowEffectsStiffness ?? 800
     readonly property real textEditHeight: theme?.textEditHeight ?? Math.round(fontSizeMedium * 8)
-    readonly property real tooltipMaxWidth: theme?.tooltipMaxWidth ?? 500
+    readonly property real tooltipMaxWidth: theme?.tooltipMaxWidth ?? 300
     readonly property int tooltipDelay: theme?.tooltipDelay ?? 400
+    readonly property real tooltipEnterScale: theme?.tooltipEnterScale ?? 0.8
     readonly property real scrollbarThickness: theme?.scrollbarThickness ?? 6
     readonly property real scrollbarGap: theme?.scrollbarGap ?? spacingXS
     readonly property int scrollbarHideDelay: theme?.scrollbarHideDelay ?? 1200
@@ -382,6 +430,7 @@ Singleton {
     readonly property string fontFamily: theme?.fontFamily ?? Fonts.sans
     readonly property string monoFontFamily: theme?.monoFontFamily ?? Fonts.mono
     readonly property string displayFontFamily: theme?.displayFontFamily ?? Fonts.display
+    readonly property string passwordMaskCharacter: "●"
 
     function fontFor(token) {
         switch (token) {
@@ -420,21 +469,18 @@ Singleton {
         return Math.max(Font.Thin, Math.min(Font.Black, weight + fontWeight - Font.Normal));
     }
 
-    readonly property int currentAnimationSpeed: theme?.currentAnimationSpeed ?? Style.AnimationSpeed.Short
-    readonly property int currentAnimationBaseDuration: theme?.currentAnimationBaseDuration ?? 500
-    readonly property int shorterDuration: theme?.shorterDuration ?? 50
-    readonly property int shortDuration: theme?.shortDuration ?? 75
-    readonly property int mediumDuration: theme?.mediumDuration ?? 150
-    readonly property int standardEasing: theme?.standardEasing ?? Easing.OutCubic
-    readonly property int emphasizedEasing: theme?.emphasizedEasing ?? Easing.OutQuart
+    readonly property real motionScale: theme?.motionScale ?? 1
+    readonly property bool motionOff: theme?.motionOff ?? false
+
+    function motionMs(specMs) {
+        return Math.round(specMs * motionScale);
+    }
+
+    readonly property int shorterDuration: theme?.shorterDuration ?? 100
+    readonly property int shortDuration: theme?.shortDuration ?? 150
+    readonly property int mediumDuration: theme?.mediumDuration ?? 300
 
     readonly property var expressiveCurves: theme?.expressiveCurves ?? ({
-            "emphasized": [0.05, 0, 2 / 15, 0.06, 1 / 6, 0.4, 5 / 24, 0.82, 0.25, 1, 1, 1],
-            "emphasizedAccel": [0.3, 0, 0.8, 0.15, 1, 1],
-            "emphasizedDecel": [0.05, 0.7, 0.1, 1, 1, 1],
-            "standard": [0.2, 0, 0, 1, 1, 1],
-            "standardAccel": [0.3, 0, 1, 1, 1, 1],
-            "standardDecel": [0, 0, 0, 1, 1, 1],
             "expressiveFastSpatial": [0.42, 1.67, 0.21, 0.9, 1, 1],
             "expressiveDefaultSpatial": [0.38, 1.21, 0.22, 1, 1, 1],
             "expressiveSlowSpatial": [0.39, 1.29, 0.35, 0.98, 1, 1],
@@ -444,10 +490,6 @@ Singleton {
         })
 
     readonly property var expressiveDurations: theme?.expressiveDurations ?? ({
-            "fast": 200,
-            "normal": 400,
-            "large": 600,
-            "extraLarge": 1000,
             "expressiveFastSpatial": 350,
             "expressiveDefaultSpatial": 500,
             "expressiveSlowSpatial": 650,
@@ -500,11 +542,8 @@ Singleton {
     readonly property real stateLayerPressed: theme?.stateLayerPressed ?? 0.1
     readonly property real stateLayerDrag: theme?.stateLayerDrag ?? 0.16
 
-    // [stiffness, damping] at unit mass; *Spatial and *Effects are Compose ExpressiveMotionTokens with the damping ratio converted
+    // [stiffness, damping] at unit mass, Compose ExpressiveMotionTokens with the damping ratio converted
     readonly property var springSpecs: theme?.springSpecs ?? ({
-            "expressive": [560, 37],
-            "fast": [220, 23],
-            "default": [300, 24],
             "fastSpatial": [800, 33.9],
             "defaultSpatial": [380, 31.2],
             "slowSpatial": [200, 22.6],
@@ -513,7 +552,6 @@ Singleton {
             "slowEffects": [800, 56.6]
         })
     readonly property var springDampingScales: theme?.springDampingScales ?? [1.22, 1.0, 0.82]
-    readonly property bool springMotionDisabled: theme?.springMotionDisabled ?? (currentAnimationBaseDuration <= 0)
 
     readonly property bool blurLayersActive: theme?.blurLayersActive ?? true
     readonly property bool connectedSurfaceBlurEnabled: theme?.connectedSurfaceBlurEnabled ?? true
@@ -539,6 +577,9 @@ Singleton {
     readonly property bool enableRippleEffects: settings?.enableRippleEffects ?? true
     readonly property bool popoutElevationEnabled: settings?.popoutElevationEnabled ?? true
     readonly property bool scrollbarsEnabled: settings?.scrollbarsEnabled ?? true
+    readonly property bool scrollShadowsEnabled: settings?.scrollShadowsEnabled ?? true
+    readonly property real sectionDividerOpacity: settings?.sectionDividerOpacity ?? 0.1
+    readonly property bool switchStateIcons: settings?.switchStateIcons ?? false
     readonly property int textRenderType: settings?.textRenderType ?? Style.TextRenderType.Qt
     readonly property int textRenderQuality: settings?.textRenderQuality ?? Style.TextRenderQuality.Default
     readonly property bool powerActionConfirm: settings?.powerActionConfirm ?? true
@@ -546,18 +587,17 @@ Singleton {
     readonly property var powerMenuActions: settings?.powerMenuActions ?? ["reboot", "logout", "poweroff", "lock", "suspend", "restart"]
     readonly property string powerMenuDefaultAction: settings?.powerMenuDefaultAction ?? "logout"
     readonly property bool powerMenuGridLayout: settings?.powerMenuGridLayout ?? false
-    readonly property bool reduceMotion: settings?.reduceMotion ?? false
+    readonly property bool reduceMotion: theme?.reduceMotion ?? settings?.reduceMotion ?? false
     readonly property int springBounce: settings?.springBounce ?? 1
 
-    function springPreset(name, baseDuration) {
-        if (theme && typeof theme.springPreset === "function")
-            return theme.springPreset(name, baseDuration);
-        const spec = springSpecs[name] ?? springSpecs["default"];
-        const f = Math.max(0.05, baseDuration / 500);
-        const bounce = springBounce >= 0 && springBounce < springDampingScales.length ? springDampingScales[Math.round(springBounce)] : 1;
+    function springPreset(name) {
+        if (theme)
+            return theme.springPreset(name);
+        const spec = springSpecs[name];
+        const dampingScale = name.endsWith("Spatial") ? (springDampingScales[springBounce] ?? 1) : 1;
         return {
-            "stiffness": spec[0] / (f * f),
-            "damping": spec[1] / f * bounce,
+            "stiffness": spec[0],
+            "damping": spec[1] * dampingScale,
             "mass": 1
         };
     }
@@ -586,6 +626,10 @@ Singleton {
         if (!col)
             return Qt.rgba(0, 0, 0, 0);
         return Qt.rgba(col.r, col.g, col.b, col.a * a);
+    }
+
+    function blend(c1, c2, r) {
+        return _blend(c1, c2, r);
     }
 
     function _blend(c1, c2, r) {

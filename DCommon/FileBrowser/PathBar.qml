@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Effects
 import qs.DCommon.Common
 import qs.DCommon.Widgets
 import "PathCompletion.js" as PathCompletion
@@ -10,8 +11,13 @@ FocusScope {
 
     property string path: ""
     property string homePath: FilePaths.home
+    property var mountRoots: []
     property color chipColor: Style.chipSurface
     property bool editing: false
+    property bool editable: true
+    property bool flat: false
+    property bool pill: false
+    signal editRequested
     property bool jumpMode: false
     property bool connecting: false
     property var backend: null
@@ -27,14 +33,14 @@ FocusScope {
 
     readonly property bool canComplete: typeof backend?.list === "function"
     readonly property bool canResolve: typeof backend?.resolveLocation === "function"
-    readonly property string typed: field.text.trim()
-    readonly property var completionTarget: editing && !connecting && canComplete ? PathCompletion.target(typed, path, homePath) : null
+    readonly property string typed: field.displayText.trim()
+    readonly property var completionTarget: editing && !connecting && canComplete ? PathCompletion.target(typed, path, homePath, mountRoots) : null
     readonly property string completionDir: completionTarget?.dir ?? ""
     readonly property string completionPrefix: completionTarget?.prefix ?? ""
     readonly property var rows: {
         if (!editing || connecting)
             return [];
-        const completed = completionTarget ? PathCompletion.rank(completions, completionTarget, homePath, FileBrowserMetrics.suggestionCap) : [];
+        const completed = completionTarget ? PathCompletion.rank(completions, completionTarget, homePath, FileBrowserMetrics.suggestionCap, mountRoots) : [];
         const visited = visitedRows(typed);
         return jumpMode ? PathCompletion.merge(visited, completed) : PathCompletion.merge(completed, visited);
     }
@@ -48,24 +54,40 @@ FocusScope {
     signal menuRequested(string target, real pointX, real pointY)
     signal itemsDropped(string dest, var drop)
 
-    readonly property var segments: bar.segmentsFor(path, homePath)
+    readonly property var segments: bar.segmentsFor(path, homePath, mountRoots)
+    readonly property real frameRadius: pill ? Style.fullRadius(width, height) : FileBrowserMetrics.pathPillRadius
 
-    function segmentsFor(path, home) {
+    function segmentsFor(path, home, mounts) {
         if (path === "")
             return [];
 
-        const rooted = home !== "" && (path === home || path.startsWith(home + "/"));
-        const head = rooted ? {
-            "label": "",
-            "iconName": "home",
-            "path": home
-        } : {
-            "label": "",
-            "iconName": "hard_drive",
-            "path": "/"
-        };
+        let head = null;
+        if (home !== "" && (path === home || path.startsWith(home + "/")))
+            head = {
+                "label": "",
+                "iconName": "home",
+                "path": home
+            };
+        for (const mount of Array.isArray(mounts) ? mounts : []) {
+            const root = typeof mount?.path === "string" ? mount.path.replace(/\/+$/, "") : "";
+            if (!root.startsWith("/") || !(path === root || path.startsWith(root + "/")))
+                continue;
+            if (head && head.path.length >= root.length)
+                continue;
+            head = {
+                "label": mount.name || root.substring(root.lastIndexOf("/") + 1),
+                "iconName": mount.icon ?? "",
+                "path": root
+            };
+        }
+        if (!head)
+            head = {
+                "label": "",
+                "iconName": "hard_drive",
+                "path": "/"
+            };
 
-        const rest = rooted ? path.substring(home.length) : path;
+        const rest = head.path === "/" ? path : path.substring(head.path.length);
         const out = [head];
         let walked = head.path === "/" ? "" : head.path;
         for (const name of rest.split("/")) {
@@ -82,7 +104,11 @@ FocusScope {
     }
 
     function startEditing() {
-        beginEditing(false, path);
+        if (!editable) {
+            editRequested();
+            return;
+        }
+        beginEditing(false, PathCompletion.toAddress(path, mountRoots));
         field.selectAll();
     }
 
@@ -119,6 +145,7 @@ FocusScope {
             "limit": FileBrowserMetrics.completionLimit,
             "includeHidden": hidden,
             "dirsFirst": true,
+            "hiddenLast": true,
             "sortKey": "name"
         }, result => {
             if (request !== bar.completionRequest)
@@ -128,10 +155,14 @@ FocusScope {
     }
 
     function completeTab() {
-        const next = PathCompletion.tab(field.text, rows, suggestionPopup.highlightIndex);
+        const current = field.displayText;
+        field.commitInputMethod();
+        const next = PathCompletion.tab(current, rows, suggestionPopup.highlightIndex);
         if (!next)
             return false;
         if (next.text !== field.text) {
+            if (field.composing)
+                Qt.inputMethod.reset();
             field.text = next.text;
             field.cursorPosition = next.text.length;
         }
@@ -228,17 +259,23 @@ FocusScope {
             navigated(target);
     }
 
-    function resolve(text, fallback, staleJump) {
+    function resolve(text, fallback, staleJump, asTyped) {
+        const location = asTyped ? text : PathCompletion.fromAddress(text, mountRoots);
         if (!canResolve) {
-            resolveLocally(text, fallback);
+            resolveLocally(location, fallback);
             return;
         }
         const request = ++resolveRequest;
-        backend.resolveLocation(text, path, result => {
+        backend.resolveLocation(location, path, result => {
             if (request !== bar.resolveRequest || !bar.editing)
                 return;
             if (!result.error) {
                 bar.apply(result.location);
+                return;
+            }
+            // A pasted address can be percent-encoded, which only the server side decodes.
+            if (result.code === "ENOENT" && location !== text && /^[^:]+:\/\/[^/]*\/.*%[0-9A-F]{2}/i.test(text)) {
+                bar.resolve(text, fallback, staleJump, true);
                 return;
             }
             if (result.code === "ENOENT" && fallback) {
@@ -269,16 +306,18 @@ FocusScope {
     function acceptTyped() {
         if (connecting)
             return;
+        const target = typed;
+        field.commitInputMethod();
         const picked = suggestionPopup.highlightedRow();
         if (picked) {
             openRow(picked);
             return;
         }
-        if (typed === "") {
+        if (target === "") {
             stopEditing();
             return;
         }
-        resolve(typed, rows.length > 0 && !PathCompletion.isPathLike(typed) ? rows[0] : null, "");
+        resolve(target, rows.length > 0 && !PathCompletion.isPathLike(target) ? rows[0] : null, "");
     }
 
     onPathChanged: {
@@ -340,93 +379,163 @@ FocusScope {
         id: suggestionPopup
 
         anchorItem: field
+        width: field.width
         rows: bar.rows
         errorText: bar.errorText
         visible: bar.editing && !bar.connecting && (bar.rows.length > 0 || bar.errorText !== "")
+        exit: null
         onChosen: row => bar.openRow(row)
     }
 
-    DFlickable {
-        id: strip
-
-        readonly property bool mirrored: LayoutMirroring.enabled
-        readonly property real overflow: Math.max(0, contentWidth - width)
-
-        function scrollToCurrent() {
-            contentX = mirrored ? 0 : overflow;
-        }
+    Rectangle {
+        id: frame
 
         anchors.fill: parent
         visible: !bar.editing && !bar.connecting
-        wheelEnabled: false
-        clip: true
-        flickableDirection: Flickable.HorizontalFlick
-        contentWidth: Math.max(width, pills.width)
-        contentHeight: height
+        radius: bar.frameRadius
+        color: Style.foregroundColor(bar.chipColor, Style.isFloatingWindow(bar))
 
-        onContentWidthChanged: scrollToCurrent()
-        onWidthChanged: scrollToCurrent()
+        Rectangle {
+            anchors.fill: parent
+            radius: frame.radius
+            color: Style.surfaceText
+            opacity: stripArea.containsMouse && !bar.pill ? Style.stateLayerHover : 0
+        }
 
-        WheelHandler {
-            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-            onWheel: event => {
-                const delta = event.angleDelta.y !== 0 ? event.angleDelta.y : event.angleDelta.x;
-                strip.contentX = Math.max(0, Math.min(strip.contentWidth - strip.width, strip.contentX - delta));
+        DFlickable {
+            id: strip
+
+            readonly property bool mirrored: LayoutMirroring.enabled
+            readonly property real inset: Style.spacingXXS
+            readonly property real lead: bar.pill ? Style.spacingS : 0
+            readonly property real overflow: Math.max(0, contentWidth - width)
+            readonly property real fadeStop: Math.min(0.5, Style.spacingXL / Math.max(1, width))
+            readonly property real leftFade: fadeStrength(contentX)
+            readonly property real rightFade: fadeStrength(overflow - contentX)
+
+            function fadeStrength(hidden) {
+                return Math.max(0, Math.min(1, hidden / Style.spacingXL));
+            }
+
+            function scrollToCurrent() {
+                contentX = mirrored ? 0 : Math.max(0, contentWidth - width);
+            }
+
+            anchors.fill: parent
+            wheelEnabled: false
+            clip: true
+            flickableDirection: Flickable.HorizontalFlick
+            contentWidth: Math.max(width, pills.width + (inset + lead) * 2)
+            contentHeight: height
+            layer.enabled: overflow > 0
+            layer.effect: MultiEffect {
+                maskEnabled: true
+                maskSource: edgeMask
+                maskThresholdMin: 0.5
+                maskSpreadAtMin: 1
+            }
+
+            onContentWidthChanged: scrollToCurrent()
+            onWidthChanged: scrollToCurrent()
+
+            WheelHandler {
+                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                onWheel: event => {
+                    const delta = event.angleDelta.y !== 0 ? event.angleDelta.y : event.angleDelta.x;
+                    strip.contentX = Math.max(0, Math.min(strip.contentWidth - strip.width, strip.contentX - delta));
+                }
+            }
+
+            MouseArea {
+                id: stripArea
+
+                width: strip.contentWidth
+                height: strip.height
+                hoverEnabled: true
+                cursorShape: Qt.IBeamCursor
+                onClicked: bar.startEditing()
+            }
+
+            Row {
+                id: pills
+
+                x: strip.mirrored ? strip.contentWidth - width - strip.inset - strip.lead : strip.inset + strip.lead
+                y: strip.inset
+                height: strip.height - strip.inset * 2
+                spacing: FileBrowserMetrics.pathBarSpacing
+
+                Repeater {
+                    model: bar.segments
+
+                    Row {
+                        id: segment
+
+                        required property int index
+                        required property var modelData
+
+                        anchors.verticalCenter: pills.verticalCenter
+                        spacing: FileBrowserMetrics.pathBarSpacing
+
+                        StyledText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: segment.index > 0
+                            text: "/"
+                            color: Style.outline
+                            font.pixelSize: Style.fontSizeMedium
+                        }
+
+                        PathPill {
+                            id: pill
+
+                            height: pills.height
+                            radius: Math.max(0, bar.frameRadius - strip.inset)
+                            label: segment.modelData.label !== "" ? segment.modelData.label : (segment.modelData.iconName === "home" ? I18n.tr("Home", "file browser quick access location") : "")
+                            iconName: bar.pill ? "" : segment.modelData.iconName
+                            path: segment.modelData.path
+                            flat: bar.flat || bar.pill
+                            chipColor: "transparent"
+                            current: segment.index === bar.segments.length - 1
+                            quiet: bar.pill && current
+                            dropEnabled: bar.dropEnabled
+                            onClicked: quiet ? bar.startEditing() : bar.pillClicked(segment.modelData.path)
+                            onMiddleClicked: bar.tabRequested(segment.modelData.path)
+                            onDropped: drop => bar.itemsDropped(segment.modelData.path, drop)
+                            onSpringLoaded: bar.navigated(segment.modelData.path)
+                            onMenuRequested: (pointX, pointY) => {
+                                const point = pill.mapToItem(bar, pointX, pointY);
+                                bar.menuRequested(segment.modelData.path, point.x, point.y);
+                            }
+                        }
+                    }
+                }
             }
         }
 
-        MouseArea {
-            width: Math.max(strip.width, pills.width)
-            height: strip.height
-            cursorShape: Qt.PointingHandCursor
-            onClicked: bar.startEditing()
-        }
+        Rectangle {
+            id: edgeMask
 
-        Row {
-            id: pills
+            anchors.fill: strip
+            visible: false
+            layer.enabled: strip.overflow > 0
+            radius: frame.radius
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
 
-            x: strip.mirrored ? strip.contentWidth - width : 0
-            height: strip.height
-            spacing: FileBrowserMetrics.pathBarSpacing
-
-            Repeater {
-                model: bar.segments
-
-                Row {
-                    id: segment
-
-                    required property int index
-                    required property var modelData
-
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: FileBrowserMetrics.pathBarSpacing
-
-                    StyledText {
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: segment.index > 0
-                        text: "/"
-                        color: Style.outline
-                        font.pixelSize: Style.fontSizeMedium
-                    }
-
-                    PathPill {
-                        id: pill
-
-                        label: segment.modelData.iconName === "home" ? I18n.tr("Home", "file browser quick access location") : segment.modelData.label
-                        iconName: segment.modelData.iconName
-                        path: segment.modelData.path
-                        chipColor: bar.chipColor
-                        current: segment.index === bar.segments.length - 1
-                        dropEnabled: bar.dropEnabled
-                        onClicked: bar.pillClicked(segment.modelData.path)
-                        onMiddleClicked: bar.tabRequested(segment.modelData.path)
-                        onDropped: drop => bar.itemsDropped(segment.modelData.path, drop)
-                        onSpringLoaded: bar.navigated(segment.modelData.path)
-                        onMenuRequested: (pointX, pointY) => {
-                            const point = pill.mapToItem(bar, pointX, pointY);
-                            bar.menuRequested(segment.modelData.path, point.x, point.y);
-                        }
-                    }
+                GradientStop {
+                    position: 0
+                    color: Qt.rgba(0, 0, 0, 1 - strip.leftFade)
+                }
+                GradientStop {
+                    position: strip.fadeStop
+                    color: "black"
+                }
+                GradientStop {
+                    position: 1 - strip.fadeStop
+                    color: "black"
+                }
+                GradientStop {
+                    position: 1
+                    color: Qt.rgba(0, 0, 0, 1 - strip.rightFade)
                 }
             }
         }
@@ -438,7 +547,11 @@ FocusScope {
         anchors.fill: parent
         visible: bar.editing || bar.connecting
         readOnly: bar.connecting
-        cornerRadius: FileBrowserMetrics.pathPillRadius
+        cornerRadius: bar.frameRadius
+        bottomLeftRadius: radius * (1 - suggestionPopup.attachment)
+        bottomRightRadius: bottomLeftRadius
+        color: Style._blend(Style.foregroundColor(backgroundColor, !usePopupTransparency), suggestionPopup.containerColor, suggestionPopup.attachment)
+        border.pixelAligned: false
         controlHeight: bar.height
         backgroundColor: bar.chipColor
         leftIconName: bar.jumpMode ? "history" : "edit_location"

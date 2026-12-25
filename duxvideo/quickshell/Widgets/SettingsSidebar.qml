@@ -12,8 +12,8 @@ Item {
     property alias query: searchField.text
     readonly property var tabKeywords: [
         "theme mode color source preset custom radius strength shape density spacious comfortable compact dense typography font scale weight title bar opacity transparency foreground layers blur separation sidebar center motion duration bounce ripple reduce focus ring thickness",
-        "auto hide controls external open folder ask play all single library play mode default tab rounded video corners",
-        "add folder library watched rescan clear thumbnail cache",
+        "auto hide controls external open folder ask play all single rounded video corners audio extended volume subtitles container opacity corner radius font size text color session restore relaunch miniplayer fullscreen",
+        "add folder library watched rescan play mode default tab playlists albums quick access sidebar ott playlist metadata popup anime jikan livechart non-anime tmdb thetvdb",
         "about version license github repository dux",
         "keyboard shortcuts hotkeys keys play pause seek volume mute fullscreen pip subtitles audio loop lock",
         "media codecs h264 h265 hevc vp9 av1 aac opus mp3 flac ac3 dts dolby vision pgs supported installed unsupported"
@@ -90,14 +90,14 @@ Item {
                 accent: "blue",
                 index: 1,
                 label: "Playback",
-                hint: "Controls and display",
+                hint: "Controls, audio and subtitles",
                 icon: "play_circle"
             },
             {
                 accent: "blue",
                 index: 2,
                 label: "Library & folders",
-                hint: "Manage watched folders",
+                hint: "Playlists, metadata and folders",
                 icon: "folder"
             }
         ], [

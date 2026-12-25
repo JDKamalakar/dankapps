@@ -435,7 +435,7 @@ Rectangle {
     }
 
     anchors.fill: parent
-    color: expressive ? Style.withAlpha(Style.scrimColor, Style.scrimAlpha) : Qt.rgba(0, 0, 0, 0.5)
+    color: expressive ? Style.withAlpha(Style.backdropColor, Style.scrimAlpha) : Qt.rgba(0, 0, 0, 0.5)
     visible: expressive ? opacity > 0 : isVisible
     opacity: isVisible ? 1 : 0
     enabled: isVisible
@@ -457,7 +457,7 @@ Rectangle {
 
     Timer {
         id: holdTimer
-        interval: 16
+        interval: Timing.cappedTick
         repeat: true
         onTriggered: {
             root.holdProgress = Math.min(1, root.holdProgress + (interval / root.holdDurationMs));
@@ -470,7 +470,7 @@ Rectangle {
 
     Timer {
         id: hintTimer
-        interval: 2000
+        interval: Timing.hold
         onTriggered: root.showHoldHint = false
     }
 
@@ -619,7 +619,7 @@ Rectangle {
                                         return Style.primaryHover;
                                     if (mouseArea.containsMouse)
                                         return Style.primaryHoverLight;
-                                    return Style.surfaceHover;
+                                    return Style.surfaceLight;
                                 }
                                 border.color: isSelected ? Style.primary : Style.withAlpha(Style.primary, 0)
                                 border.width: isSelected ? 2 : 0
@@ -683,7 +683,7 @@ Rectangle {
 
                                         StyledText {
                                             text: gridButtonRect.actionData.key
-                                            font.pixelSize: Style.fontSizeSmall - 1
+                                            font.pixelSize: Style.fontSizeXSmall
                                             color: Style.surfaceTextSecondary
                                             font.weight: Style.fontWeightMedium
                                             anchors.centerIn: parent
@@ -739,7 +739,7 @@ Rectangle {
                                         return Style.primaryHover;
                                     if (listMouseArea.containsMouse)
                                         return Style.primaryHoverLight;
-                                    return Style.surfaceHover;
+                                    return Style.surfaceLight;
                                 }
                                 border.color: isSelected ? Style.primary : Style.withAlpha(Style.primary, 0)
                                 border.width: isSelected ? 2 : 0
@@ -844,7 +844,9 @@ Rectangle {
 
                         Behavior on opacity {
                             NumberAnimation {
-                                duration: 150
+                                duration: Style.expressiveDurations.expressiveFastEffects
+                                easing.type: Easing.BezierSpline
+                                easing.bezierCurve: Style.expressiveCurves.expressiveFastEffects
                             }
                         }
 

@@ -43,13 +43,27 @@ FloatingWindow {
         function onGalleryModeChanged() {
             if (!VideoService.galleryMode) {
                 window.showOverlays = true;
-                if (typeof hideTimer !== "undefined") hideTimer.restart();
+                if (SettingsData.autoHideControls)
+                    hideOverlaysTimer.restart();
             }
         }
         function onCurrentFilePathChanged() {
             if (!VideoService.galleryMode && VideoService.currentFilePath !== "") {
                 window.showOverlays = true;
-                if (typeof hideTimer !== "undefined") hideTimer.restart();
+                if (SettingsData.autoHideControls)
+                    hideOverlaysTimer.restart();
+            }
+        }
+    }
+
+    Connections {
+        target: SettingsData
+        function onAutoHideControlsChanged() {
+            if (!SettingsData.autoHideControls) {
+                hideOverlaysTimer.stop();
+                window.showOverlays = true;
+            } else if (!VideoService.galleryMode && VideoService.isPlaying) {
+                hideOverlaysTimer.restart();
             }
         }
     }
@@ -74,7 +88,7 @@ FloatingWindow {
         interval: (bottomBar.anyMenuOpen || VideoService.playlistDrawerOpen) ? 10000 : 1500
         repeat: false
         onTriggered: {
-            if (!headerHover.hovered && !bottomHover.hovered && !pillHover.hovered && !VideoService.inspectorOpen && VideoService.isPlaying) {
+            if (SettingsData.autoHideControls && !headerHover.hovered && !bottomHover.hovered && !pillHover.hovered && !VideoService.inspectorOpen && VideoService.isPlaying) {
                 bottomBar.closeAllMenus();
                 VideoService.playlistDrawerOpen = false;
                 window.showOverlays = false;
@@ -88,6 +102,12 @@ FloatingWindow {
         focus: true
 
         Keys.onPressed: event => {
+            if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Q) {
+                window.visible = false;
+                Qt.quit();
+                event.accepted = true;
+                return;
+            }
             const ctrlShift = (event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier);
             if (!VideoService.galleryMode && ctrlShift) {
                 if (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal) {
@@ -279,6 +299,8 @@ FloatingWindow {
                     event.accepted = true;
                 } else if (!VideoService.galleryMode) {
                     VideoService.returnToGallery();
+                    event.accepted = true;
+                } else if (VideoService.galleryMode && galleryView.handleEscape()) {
                     event.accepted = true;
                 } else if (window.maximized) {
                     windowControls.tryToggleMaximize();
@@ -587,6 +609,29 @@ FloatingWindow {
                 onClicked: VideoService.inspectorOpen = false
             }
 
+            // Thin Drag Handle (when Compositor title bars are off and Window layout === "handle")
+            Rectangle {
+                id: windowDragHandlePill
+                visible: !SettingsData.windowTitleBars && SettingsData.windowLayout === "handle" && !VideoService.uiLocked
+                anchors.top: parent.top
+                anchors.topMargin: 8
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: 96
+                height: 5
+                radius: 2.5
+                z: 45
+                color: handleM.containsMouse ? Theme.primary : Theme.withAlpha(Theme.surfaceText, 0.45)
+                Behavior on color { DColorAnim { duration: Style.shortDuration } }
+                MouseArea {
+                    id: handleM
+                    anchors.fill: parent
+                    anchors.margins: -8
+                    hoverEnabled: true
+                    cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                    onPressed: windowControls.tryStartMove()
+                }
+            }
+
             // Top Header Bar
             VideoHeaderBar {
                 id: headerBar
@@ -595,7 +640,8 @@ FloatingWindow {
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                opacity: !VideoService.galleryMode && !VideoService.uiLocked && !VideoService.playlistDrawerOpen && (window.showOverlays || VideoService.inspectorOpen) ? 1.0 : 0.0
+                readonly property bool layoutAllowsHeader: SettingsData.windowTitleBars || (SettingsData.windowLayout || "integrated") === "integrated"
+                opacity: layoutAllowsHeader && !VideoService.galleryMode && !VideoService.uiLocked && !VideoService.playlistDrawerOpen && (window.showOverlays || VideoService.inspectorOpen) ? 1.0 : 0.0
                 visible: opacity > 0
                 z: 40
 

@@ -13,12 +13,13 @@ T.Control {
     property int orientation: Qt.Horizontal
     property bool editable: false
     property bool evenlySpaced: true
-    property real labelFontSize: Style.fontSizeSmall
     readonly property bool vertical: orientation === Qt.Vertical
     readonly property int count: destinations.count
     readonly property real destinationHeight: Math.max(Style.navigationHeight, ...items.children.map(item => item.implicitHeight))
     property Item nextFocusTarget: null
     property Item previousFocusTarget: null
+    property bool tabHighlights: false
+    property int highlightedIndex: -1
 
     signal activated(int index)
     signal editRequested(int index)
@@ -31,7 +32,7 @@ T.Control {
 
     function revealCurrent() {
         items.forceLayout();
-        const item = destinations.itemAt(currentIndex);
+        const item = destinations.itemAt(highlightedIndex >= 0 ? highlightedIndex : currentIndex);
         if (!item)
             return;
         if (vertical) {
@@ -41,14 +42,43 @@ T.Control {
         viewport.contentX = Math.max(0, Math.min(item.x, Math.max(viewport.contentX, item.x + item.width - viewport.width)));
     }
 
+    function isAction(index) {
+        return destinations.itemAt(index)?.modelData?.action === true;
+    }
+
+    // Selection follows the arrow keys, so action destinations are click-only or arrowing past one would fire it.
+    function activateSelectable(start, step) {
+        for (let i = 1; i <= count; i++) {
+            const index = ((start + step * i) % count + count) % count;
+            if (!isAction(index)) {
+                activated(index);
+                return;
+            }
+        }
+    }
+
     function moveSelection(step) {
         if (count === 0)
             return;
-        const start = currentIndex < 0 ? (step > 0 ? -1 : 0) : currentIndex;
-        activated((start + step + count) % count);
+        activateSelectable(currentIndex < 0 ? (step > 0 ? -1 : 0) : currentIndex, step);
     }
 
-    onCurrentIndexChanged: revealTimer.restart()
+    function moveHighlight(step) {
+        if (count === 0)
+            return;
+        const from = highlightedIndex >= 0 ? highlightedIndex : currentIndex;
+        highlightedIndex = from < 0 ? (step > 0 ? 0 : count - 1) : ((from + step) % count + count) % count;
+    }
+
+    onCurrentIndexChanged: {
+        highlightedIndex = -1;
+        revealTimer.restart();
+    }
+    onHighlightedIndexChanged: revealTimer.restart()
+    onActiveFocusChanged: {
+        if (!activeFocus)
+            highlightedIndex = -1;
+    }
     onWidthChanged: revealTimer.restart()
     onHeightChanged: revealTimer.restart()
     onOrientationChanged: {
@@ -66,7 +96,20 @@ T.Control {
     Keys.onPressed: event => {
         if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
             return;
+        const highlighted = root.highlightedIndex;
+        if (event.key !== Qt.Key_Tab && event.key !== Qt.Key_Backtab)
+            root.highlightedIndex = -1;
         switch (event.key) {
+        case Qt.Key_Tab:
+        case Qt.Key_Backtab:
+            if (!root.tabHighlights)
+                return;
+            root.moveHighlight(event.key === Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier) ? -1 : 1);
+            break;
+        case Qt.Key_Escape:
+            if (highlighted < 0)
+                return;
+            break;
         case Qt.Key_F2:
             if (!root.editable || root.currentIndex < 0)
                 return;
@@ -85,18 +128,16 @@ T.Control {
             root.moveSelection(event.key === Qt.Key_Down ? 1 : -1);
             break;
         case Qt.Key_Home:
-            if (root.count > 0)
-                root.activated(0);
+            root.activateSelectable(-1, 1);
             break;
         case Qt.Key_End:
-            if (root.count > 0)
-                root.activated(root.count - 1);
+            root.activateSelectable(root.count, -1);
             break;
         case Qt.Key_Return:
         case Qt.Key_Enter:
         case Qt.Key_Space:
-            if (!event.isAutoRepeat && root.currentIndex >= 0)
-                root.activated(root.currentIndex);
+            if (!event.isAutoRepeat && (highlighted >= 0 || root.currentIndex >= 0))
+                root.activated(highlighted >= 0 ? highlighted : root.currentIndex);
             break;
         default:
             return;
@@ -104,8 +145,8 @@ T.Control {
         event.accepted = true;
     }
 
-    KeyNavigation.tab: nextFocusTarget
-    KeyNavigation.backtab: previousFocusTarget
+    KeyNavigation.tab: tabHighlights ? null : nextFocusTarget
+    KeyNavigation.backtab: tabHighlights ? null : previousFocusTarget
 
     DFlickable {
         id: viewport
@@ -151,7 +192,7 @@ T.Control {
                     width: root.vertical ? root.width : root.evenlySpaced ? Math.max(Style.navigationItemMinWidth, (root.width - root.spacing * (root.count - 1)) / Math.max(1, root.count)) : Style.navigationItemMinWidth
                     height: root.vertical && root.evenlySpaced ? Math.max(root.destinationHeight, (root.height - root.spacing * (root.count - 1)) / Math.max(1, root.count)) : root.destinationHeight
                     focusPolicy: Qt.NoFocus
-                    Accessible.role: Accessible.PageTab
+                    Accessible.role: modelData?.action === true ? Accessible.Button : Accessible.PageTab
                     Accessible.name: modelData?.text ?? ""
                     Accessible.selected: selected
                     onClicked: root.activated(index)
@@ -166,7 +207,7 @@ T.Control {
                         color: destination.selected ? Style.selectedContainer : "transparent"
 
                         Behavior on color {
-                            enabled: !Style.reduceMotion && Style.currentAnimationSpeed !== Style.AnimationSpeed.None
+                            enabled: !Style.reduceMotion
                             DColorAnim {
                                 duration: Style.expressiveDurations.expressiveEffects
                                 easing.bezierCurve: Style.expressiveCurves.expressiveEffects
@@ -176,6 +217,7 @@ T.Control {
                         StateLayer {
                             control: destination
                             disabled: editButton.visible
+                            hovered: destination.hovered || root.highlightedIndex === destination.index
                             stateColor: Style.onSelectedContainer
                         }
                     }
@@ -191,37 +233,13 @@ T.Control {
                         visible: !editButton.revealed
                     }
 
-                    Rectangle {
-                        readonly property int badgeCount: Math.max(0, Number(destination.modelData?.badgeCount ?? 0))
-
-                        visible: badgeCount > 0
-                        anchors.top: indicator.top
-                        anchors.topMargin: -2
-                        anchors.right: indicator.right
-                        anchors.rightMargin: 4
-                        z: 1
-                        height: 18
-                        width: Math.max(18, badgeText.implicitWidth + 10)
-                        radius: height / 2
-                        color: destination.selected ? Style.surfaceContainerLowest : Style.primaryContainer
-
-                        StyledText {
-                            id: badgeText
-                            anchors.centerIn: parent
-                            text: parent.badgeCount > 99 ? "99+" : parent.badgeCount
-                            font.pixelSize: 10
-                            font.weight: Style.fontWeightBold
-                            color: destination.selected ? Style.secondary : Style.onPrimaryContainer
-                        }
-                    }
-
                     StyledText {
                         id: label
                         x: Style.spacingXS
                         y: indicator.y + indicator.height + Style.spacingXS
                         width: parent.width - Style.spacingXS * 2
                         text: destination.modelData?.text ?? ""
-                        font.pixelSize: root.labelFontSize
+                        font.pixelSize: Style.fontSizeSmall
                         font.weight: Style.fontWeightMedium
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.Wrap
@@ -242,7 +260,7 @@ T.Control {
 
                         DIcon {
                             anchors.centerIn: parent
-                            name: "edit"
+                            name: "dashboard_2_edit"
                             size: Style.iconSize
                             color: Style.onSelectedContainer
                             visible: editButton.revealed

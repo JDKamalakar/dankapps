@@ -18,8 +18,10 @@ DActionButton {
     signal moveRequested(int delta)
 
     iconName: "drag_indicator"
+    pressCancelled: dragging
     buttonSize: Style.iconButtonSize
-    tooltipText: I18n.tr("Drag to reorder")
+    cursorShape: dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+    tooltipText: dragging ? null : I18n.tr("Drag to reorder")
     Accessible.name: label
     Accessible.description: I18n.tr("Drag to reorder")
     Accessible.onIncreaseAction: {

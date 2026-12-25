@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import qs.DCommon.Common
+import qs.DCommon.Widgets
 import "NameFilter.js" as NameFilter
 
 FocusScope {
@@ -13,12 +14,14 @@ FocusScope {
     property var backend: Host.files
     property bool showSidebar: true
     property bool showNavigation: true
+    property bool showPathBar: true
     property bool showHidden: false
     property var filters: []
     property string sortKey: "name"
     property bool sortDescending: false
     property string viewMode: "list"
     property int gridZoom: 1
+    property alias gridResize: viewBody.gridResize
     property int listZoom: 1
     property int columnZoom: FileBrowserMetrics.defaultColumnZoom
     property real columnPaneWidth: 0
@@ -36,6 +39,7 @@ FocusScope {
     property string emptyText: I18n.tr("This folder is empty", "empty directory placeholder")
     property Component header: null
     property Component pathBarTrailing: null
+    property Item pathBarHost: null
     property var cutSet: ({})
     property string nameFilter: ""
     property bool singleClickActivates: false
@@ -43,6 +47,7 @@ FocusScope {
     property string typeAheadMode: "jump"
     property bool countFolders: true
     property bool dirsFirst: true
+    property bool hiddenLast: true
     property bool thumbnailsEnabled: true
     property real thumbnailSizeLimit: -1
     property bool networkThumbnails: true
@@ -50,6 +55,7 @@ FocusScope {
     property var unlistedPaths: []
     property color paneColor: "transparent"
     property color chipColor: Style.chipSurface
+    property color pathBarColor: chipColor
     property real paneRadius: FileBrowserMetrics.paneRadius
     property real paneMargin: FileBrowserMetrics.paneMargin
     property real paneMarginHorizontal: FileBrowserMetrics.paneMarginHorizontal
@@ -62,9 +68,11 @@ FocusScope {
     readonly property alias canGoForward: history.canGoForward
     readonly property alias canGoUp: history.canGoUp
     readonly property bool editingPath: pathBar.editing || pathBar.connecting
+    readonly property bool pathBarHosted: pathBarHost !== null
     readonly property bool renaming: viewBody.renamingPath !== ""
     property int sidebarBreakpoint: FileBrowserMetrics.sidebarBreakpoint
     readonly property bool sidebarShown: showSidebar && width >= sidebarBreakpoint
+    property var mountRoots: []
     readonly property string homePath: backend?.userDirs?.find(dir => dir.key === "home")?.path ?? FilePaths.home
     readonly property alias selection: selectionModel
     readonly property var directory: pool.active ?? pool.empty
@@ -81,13 +89,14 @@ FocusScope {
     signal backgroundMenuRequested(real pointX, real pointY)
     signal columnsMenuRequested(real pointX, real pointY)
     signal itemsDropped(string dest, var drop)
-    signal dragRequested(var paths)
+    signal dragRequested(var paths, var entry)
     signal renameRequested(string target, string name)
     signal sortRequested(string key)
     signal zoomRequested(string viewMode, int level)
     signal columnResizeRequested(string id, real width)
     signal columnPaneResizeRequested(real width)
     signal previewToggleRequested
+    signal previewKeyRequested(string action, int step)
     signal previewResized(real width)
     signal focusRequested
     signal tabRequested(string path)
@@ -153,6 +162,9 @@ FocusScope {
     }
 
     function refresh() {
+        if (!directory.pollOnFocus)
+            return;
+        viewBody.keepScroll();
         directory.refresh();
     }
 
@@ -222,6 +234,8 @@ FocusScope {
     onSortKeyChanged: optionsSettle.restart()
     onSortDescendingChanged: optionsSettle.restart()
     onFiltersChanged: optionsSettle.restart()
+    onDirsFirstChanged: optionsSettle.restart()
+    onHiddenLastChanged: optionsSettle.restart()
 
     Timer {
         id: optionsSettle
@@ -240,8 +254,10 @@ FocusScope {
         sortKey: root.sortKey
         sortDesc: root.sortDescending
         dirsFirst: root.dirsFirst
+        hiddenLast: root.hiddenLast
         nameFilter: root.nameFilter
         thumbnailsEnabled: root.thumbnailsEnabled
+        thumbnailSize: viewBody.thumbnailSize
         thumbnailSizeLimit: root.thumbnailSizeLimit
         networkThumbnails: root.networkThumbnails
     }
@@ -351,6 +367,36 @@ FocusScope {
             border.width: root.paneBorderWidth
             border.color: root.paneBorderColor
 
+            Item {
+                id: paneBackground
+
+                anchors.fill: parent
+                anchors.rightMargin: drawer.width
+
+                MouseArea {
+                    anchors.fill: parent
+                    onPressed: mouse => {
+                        const point = mapToItem(viewBody, mouse.x, mouse.y);
+                        viewBody.beginBand(point.x, point.y, mouse.modifiers);
+                    }
+                    onPositionChanged: mouse => {
+                        const point = mapToItem(viewBody, mouse.x, mouse.y);
+                        viewBody.dragBand(point.x, point.y);
+                    }
+                    onReleased: viewBody.endBand()
+                    onCanceled: viewBody.endBand()
+                }
+
+                TapHandler {
+                    acceptedButtons: Qt.RightButton
+                    onTapped: point => {
+                        root.focusRequested();
+                        const pos = paneBackground.mapToItem(root, point.position.x, point.position.y);
+                        root.backgroundMenuRequested(pos.x, pos.y);
+                    }
+                }
+            }
+
             FileDropArea {
                 anchors.fill: parent
                 enabled: root.dropEnabled && root.directory.path !== ""
@@ -359,20 +405,32 @@ FocusScope {
                 onDropped: drop => root.itemsDropped(root.directory.path, drop)
             }
 
-            PathBar {
-                id: pathBar
+            Item {
+                id: pathSlot
 
                 readonly property bool trailingShown: pathBarTrailingLoader.visible && pathBarTrailingLoader.width > 0
 
+                visible: root.showPathBar && !root.pathBarHosted
+                height: visible ? pathBar.implicitHeight : 0
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: trailingShown ? pathBarTrailingLoader.left : parent.right
-                anchors.topMargin: root.paneMargin
+                anchors.topMargin: visible ? root.paneMargin : 0
                 anchors.leftMargin: root.paneMarginHorizontal
                 anchors.rightMargin: trailingShown ? FileBrowserMetrics.contentSpacing : root.paneMarginHorizontal
+            }
+
+            PathBar {
+                id: pathBar
+
+                parent: root.pathBarHost ?? pathSlot
+                anchors.fill: parent
+                visible: root.showPathBar
                 path: root.path
                 homePath: root.homePath
-                chipColor: root.chipColor
+                mountRoots: root.mountRoots
+                chipColor: root.pathBarHosted ? root.pathBarColor : root.chipColor
+                pill: root.pathBarHosted
                 folderJump: root.folderJump
                 backend: root.backend
                 dropEnabled: root.dropEnabled
@@ -401,16 +459,16 @@ FocusScope {
 
                 anchors.right: parent.right
                 anchors.rightMargin: root.paneMarginHorizontal
-                anchors.verticalCenter: pathBar.verticalCenter
+                anchors.verticalCenter: pathSlot.verticalCenter
                 active: root.pathBarTrailing !== null
-                visible: !root.editingPath
+                visible: !root.editingPath && pathSlot.visible
                 sourceComponent: root.pathBarTrailing
             }
 
             FileViewBody {
                 id: viewBody
 
-                anchors.top: pathBar.bottom
+                anchors.top: pathSlot.bottom
                 anchors.bottom: parent.bottom
                 anchors.left: parent.left
                 anchors.right: parent.right
@@ -469,7 +527,7 @@ FocusScope {
                     root.columnsMenuRequested(point.x, point.y);
                 }
                 onItemsDropped: (dest, drop) => root.itemsDropped(dest, drop)
-                onDragRequested: paths => root.dragRequested(paths)
+                onDragRequested: (paths, entry) => root.dragRequested(paths, entry)
                 onRenameRequested: (target, name) => root.renameRequested(target, name)
                 onSortRequested: key => root.sortRequested(key)
                 onZoomRequested: (mode, level) => root.zoomRequested(mode, level)
@@ -484,7 +542,9 @@ FocusScope {
                         root.previewToggleRequested();
                         return;
                     }
-                    drawer.handleKey(action, step);
+                    root.previewKeyRequested(action, step);
+                    if (root.previewDrawer)
+                        drawer.handleKey(action, step);
                 }
                 onFocusRequested: {
                     root._pendingReveal = [];
@@ -514,6 +574,7 @@ FocusScope {
                 anchors.right: parent.right
                 anchors.rightMargin: root.paneMarginHorizontal
                 body: viewBody
+                mountRoots: root.mountRoots
                 visible: root.previewDrawer
                 open: root.previewDrawer && root.previewOpen && !viewBody.columnsMode
                 available: pane.width - root.paneMarginHorizontal * 2
@@ -525,15 +586,24 @@ FocusScope {
         }
     }
 
-    TapHandler {
-        acceptedButtons: Qt.BackButton | Qt.ForwardButton
-        onTapped: (point, button) => {
-            root.focusRequested();
-            if (button === Qt.BackButton) {
-                root.back();
-                return;
+    // Overlay so child Controls (FileItemSurface, PathPill, etc.) cannot swallow Back/Forward presses first
+    Item {
+        anchors.fill: parent
+        z: 1000
+
+        TapHandler {
+            acceptedButtons: Qt.BackButton | Qt.ForwardButton
+            // Touch has no buttons, so without this the overlay grabs every tap and rows never see the release
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            gesturePolicy: TapHandler.WithinBounds
+            onTapped: (point, button) => {
+                root.focusRequested();
+                if (button === Qt.BackButton) {
+                    root.back();
+                    return;
+                }
+                root.forward();
             }
-            root.forward();
         }
     }
 }

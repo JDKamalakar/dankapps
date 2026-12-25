@@ -24,30 +24,34 @@ FloatingWindow {
     }
 
     readonly property var navDestinations: [
-        { tabIndex: 0, icon: "alarm", text: "Alarms" },
-        { tabIndex: 1, icon: "public", text: "World Clock" },
+        { tabIndex: 0, icon: "alarm", text: "Alarms", accent: "blue" },
+        { tabIndex: 1, icon: "public", text: "World Clock", accent: "teal" },
         {
             tabIndex: 3,
             icon: "hourglass_empty",
             text: "Timers",
+            accent: "amber",
             badgeCount: ClockService.runningTimerCount
         },
         {
             tabIndex: 5,
             icon: "timer",
             text: "Stopwatch",
+            accent: "green",
             badgeCount: ClockService.stopwatchRunning ? 1 : 0
         },
         {
             tabIndex: 4,
             icon: "psychology",
             text: "Pomodoro",
+            accent: "purple",
             badgeCount: ClockService.pomodoroRunning ? 1 : 0
         },
         {
             tabIndex: 2,
             icon: "notifications",
             text: "Reminders",
+            accent: "pink",
             badgeCount: ClockService.activeReminderCount
         }
     ]
@@ -213,15 +217,17 @@ FloatingWindow {
 
             Rectangle {
                 anchors.right: parent.right
-                anchors.rightMargin: 4
+                anchors.rightMargin: sidebar._isHidden ? 6 : (Theme.spacingS + 5)
                 anchors.verticalCenter: parent.verticalCenter
-                width: 5
-                height: 48
-                radius: 2.5
+                width: 3
+                height: 76
+                radius: 1.5
                 color: Theme.primary
-                opacity: 0.75
-                visible: SettingsData.sidebarFloating
-                z: 5
+                opacity: SettingsData.sidebarFloating ? (sidebar._isHidden ? 0.78 : 0.42) : 0.0
+                visible: opacity > 0.01
+                z: 6
+                Behavior on anchors.rightMargin { enabled: Theme.animationsEnabled; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                Behavior on opacity { enabled: Theme.animationsEnabled; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
             }
 
             Rectangle {
@@ -283,7 +289,7 @@ FloatingWindow {
                     id: clockBottomNav
                     Layout.fillWidth: true
                     Layout.preferredHeight: implicitHeight
-                    model: [{ icon: "settings", text: "Settings" }]
+                    model: [{ icon: "settings", text: "Settings", accent: "blue" }]
                     currentIndex: ClockService.settingsOpen ? 0 : -1
                     onActivated: {
                         ClockService.settingsOpen = true;

@@ -11,6 +11,12 @@ Rectangle {
     property string accent: ""
     property bool active: false
     property bool highlighted: false
+    property bool pointerFocused: false
+    readonly property bool showKeyboardFocus: SettingsData.focusRingEnabled && Theme.focusRingWidth > 0 && root.activeFocus && !root.pointerFocused
+    onActiveFocusChanged: {
+        if (!activeFocus)
+            pointerFocused = false;
+    }
     property bool isFirstInGroup: true
     property bool isLastInGroup: true
     property int matchCount: -1
@@ -39,9 +45,8 @@ Rectangle {
     readonly property color glyphColor: accentPair?.onContainer ?? Theme.primary
     readonly property real baseOuterRadius: Theme.groupedListOuterRadius ?? 16
     readonly property real baseInnerRadius: Theme.groupedListInnerRadius ?? 4
-    readonly property real hoverRadius: baseOuterRadius + 3 * (SettingsData.radiusStrength !== undefined ? SettingsData.radiusStrength / 50.0 : 1.0)
-    readonly property real topRadius: (active || mouseArea.containsMouse) ? hoverRadius : (mouseArea.pressed ? (Theme.cornerRadiusS ?? 8) : (isFirstInGroup ? baseOuterRadius : baseInnerRadius))
-    readonly property real bottomRadius: (active || mouseArea.containsMouse) ? hoverRadius : (mouseArea.pressed ? (Theme.cornerRadiusS ?? 8) : (isLastInGroup ? baseOuterRadius : baseInnerRadius))
+    readonly property real topRadius: (active || mouseArea.containsMouse || isFirstInGroup) ? baseOuterRadius : baseInnerRadius
+    readonly property real bottomRadius: (active || mouseArea.containsMouse || isLastInGroup) ? baseOuterRadius : baseInnerRadius
 
     width: parent?.width ?? 0
     height: Math.max(SettingsMetrics.navItemMinHeight, textColumn.implicitHeight + Theme.spacingS * 2)
@@ -54,8 +59,8 @@ Rectangle {
     topRightRadius: topRadius
     bottomLeftRadius: bottomRadius
     bottomRightRadius: bottomRadius
-    border.width: root.activeFocus ? Math.max(2, Theme.focusRingWidth) : 1
-    border.color: root.activeFocus ? Theme.focusRingColor : ((root.active || mouseArea.containsMouse) ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant))
+    border.width: root.showKeyboardFocus ? Math.max(2, Theme.focusRingWidth) : 1
+    border.color: root.showKeyboardFocus ? Theme.focusRingColor : (Theme.outlineMedium ?? Theme.outlineVariant)
 
     Behavior on topLeftRadius {
         enabled: Theme.animationsEnabled
@@ -94,7 +99,7 @@ Rectangle {
     }
     color: {
         if (active)
-            return SettingsMetrics.selectedRowColor;
+            return Theme.selectedContainer ?? SettingsMetrics.selectedRowColor;
         if (highlighted)
             return Theme.blend(SettingsMetrics.sidebarRowColor, Theme.primary, SettingsMetrics.highlightBlend);
         return SettingsMetrics.sidebarRowColor;
@@ -147,7 +152,7 @@ Rectangle {
         color: "transparent"
         border.width: Theme.focusRingWidth
         border.color: Theme.focusRingColor
-        visible: root.activeFocus
+        visible: root.showKeyboardFocus
     }
 
     Rectangle {
@@ -174,6 +179,7 @@ Rectangle {
             name: root.iconName
             size: Theme.iconSizeMedium
             color: root.glyphColor
+            filled: root.active
         }
     }
 
@@ -226,7 +232,10 @@ Rectangle {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onPressed: mouse => ripple.trigger(mouse.x, mouse.y)
+        onPressed: mouse => {
+            root.pointerFocused = true;
+            ripple.trigger(mouse.x, mouse.y);
+        }
         onClicked: root.clicked()
     }
 }

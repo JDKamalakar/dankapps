@@ -1,69 +1,93 @@
 {
   "%1 items": {
-    "%1 items": ""
+    "%1 items": "%1 öge"
+  },
+  "%1 of %2": {
+    "%1 of %2": "%1 / %2"
   },
   "%1 selected": {
-    "%1 selected": ""
+    "%1 selected": "%1 seçili"
+  },
+  "%1 × %2": {
+    "%1 × %2": "%1 × %2"
+  },
+  "%1, %2": {
+    "%1, %2": "%1, %2"
   },
   "1 item": {
-    "1 item": ""
+    "1 item": "1 öge"
   },
   "1 selected": {
-    "1 selected": ""
+    "1 selected": "1 seçili"
   },
   "A file with this name already exists. Do you want to overwrite it?": {
-    "A file with this name already exists. Do you want to overwrite it?": ""
+    "A file with this name already exists. Do you want to overwrite it?": "Bu isimde bir dosya zaten var. Üzerine yazmak istiyor musun?"
   },
   "A name cannot be empty or contain a slash": {
-    "A name cannot be empty or contain a slash": ""
+    "A name cannot be empty or contain a slash": "Ad boş olamaz veya eğik çizgi içeremez"
   },
   "AM": {
-    "AM": ""
+    "AM": "ÖÖ"
   },
   "Actions": {
     "Actions": "Eylemler"
   },
   "Ascending": {
-    "Ascending": ""
+    "Ascending": "Artan"
   },
   "B": {
-    "B": ""
+    "B": "B"
   },
   "Back": {
     "Back": "Geri"
   },
   "Backspace": {
-    "Backspace": ""
+    "Backspace": "Backspace"
   },
   "Binary file": {
-    "Binary file": ""
+    "Binary file": "İkili dosya"
   },
   "Broken link": {
-    "Broken link": ""
+    "Broken link": "Bozuk bağlantı"
+  },
+  "Buttons share the title row": {
+    "Buttons share the title row": ""
   },
   "Cancel": {
     "Cancel": "İptal"
   },
+  "Cards": {
+    "Cards": "Kartlar"
+  },
+  "Chip": {
+    "Chip": "Çip"
+  },
   "Choose icon": {
-    "Choose icon": ""
+    "Choose icon": "Simge seç"
   },
   "Clear": {
     "Clear": "Temizle"
   },
   "Clear the selection": {
-    "Clear the selection": ""
+    "Clear the selection": "Seçimi temizle"
   },
   "Close": {
     "Close": "Kapat"
+  },
+  "Close Tab": {
+    "Close Tab": ""
   },
   "Color": {
     "Color": "Renk"
   },
   "Communication": {
-    "Communication": ""
+    "Communication": "İletişim"
   },
   "Confirm": {
     "Confirm": "Onayla"
+  },
+  "Copy": {
+    "Copy": "Kopyala"
   },
   "Copy path": {
     "Copy path": "Yolu Kopyala"
@@ -72,73 +96,100 @@
     "Create": "Yap"
   },
   "Created": {
-    "Created": ""
+    "Created": "Oluşturuldu"
+  },
+  "Custom": {
+    "Custom": "Özel"
   },
   "Decrease": {
-    "Decrease": ""
+    "Decrease": "Azalt"
+  },
+  "Default": {
+    "Default": "Varsayılan"
+  },
+  "Deleted": {
+    "Deleted": "Silinme"
   },
   "Descending": {
-    "Descending": ""
+    "Descending": "Azalan"
   },
   "Development": {
     "Development": "Geliştirme"
   },
+  "Dimensions": {
+    "Dimensions": "Boyutlar"
+  },
   "Drag to reorder": {
-    "Drag to reorder": ""
+    "Drag to reorder": "Sıralamak için sürükle"
   },
   "Edit": {
-    "Edit": ""
+    "Edit": "Düzenle"
   },
   "Enter": {
-    "Enter": ""
+    "Enter": "Enter"
   },
   "Enter filename...": {
-    "Enter filename...": ""
+    "Enter filename...": "Dosya adı gir..."
+  },
+  "Enter time": {
+    "Enter time": "Saat girin"
   },
   "File": {
     "File": "Dosya"
   },
   "File Already Exists": {
-    "File Already Exists": ""
+    "File Already Exists": "Dosya Zaten Mevcut"
   },
   "File System": {
-    "File System": ""
+    "File System": "Dosya Sistemi"
   },
   "Files - %1": {
-    "Files - %1": ""
+    "Files - %1": "Dosyalar - %1"
   },
   "Files are unavailable because the file service is not running": {
-    "Files are unavailable because the file service is not running": ""
+    "Files are unavailable because the file service is not running": "Dosya hizmeti çalışmadığı için dosyalar kullanılamıyor"
   },
   "First %1 of %2": {
-    "First %1 of %2": ""
+    "First %1 of %2": "%2 içinden ilk %1"
   },
   "Folder": {
     "Folder": "Klasör"
   },
   "Folder name": {
-    "Folder name": ""
+    "Folder name": "Klasör adı"
   },
   "Forward": {
-    "Forward": ""
+    "Forward": "İleri"
   },
   "Fun": {
-    "Fun": ""
+    "Fun": "Eğlence"
   },
   "GB": {
-    "GB": ""
+    "GB": "GB"
   },
   "Grid view": {
-    "Grid view": ""
+    "Grid view": "Izgara görünümü"
+  },
+  "Handle": {
+    "Handle": ""
   },
   "Hibernate": {
     "Hibernate": "Hazırda Beklet"
   },
+  "Hidden": {
+    "Hidden": "Gizli"
+  },
+  "Hide details": {
+    "Hide details": "Ayrıntıları gizle"
+  },
   "Hide keyboard": {
-    "Hide keyboard": ""
+    "Hide keyboard": "Klavyeyi gizle"
   },
   "Hide password": {
-    "Hide password": ""
+    "Hide password": "Şifreyi gizle"
+  },
+  "Hide preview": {
+    "Hide preview": "Önizlemeyi gizle"
   },
   "Hold longer to confirm": {
     "Hold longer to confirm": "Onaylamak için daha uzun süre basılı tutun"
@@ -150,16 +201,37 @@
     "Hold to confirm (%1s)": "Onaylamak için basılı tutun (%1s)"
   },
   "Home": {
-    "Home": ""
+    "Home": "Ev"
+  },
+  "Host": {
+    "Host": "Host"
   },
   "Hour": {
-    "Hour": ""
+    "Hour": "Saat"
   },
   "Increase": {
-    "Increase": ""
+    "Increase": "Artır"
+  },
+  "Inline": {
+    "Inline": "Satır içi"
+  },
+  "Integrated": {
+    "Integrated": ""
+  },
+  "Inverse Surface": {
+    "Inverse Surface": "Ters Yüzey"
+  },
+  "Jump to a folder you visited": {
+    "Jump to a folder you visited": "Ziyaret ettiğin bir klasöre atla"
+  },
+  "Last used": {
+    "Last used": "Son kullanım"
+  },
+  "Layout": {
+    "Layout": "Düzen"
   },
   "List view": {
-    "List view": ""
+    "List view": "Liste görünümü"
   },
   "Location": {
     "Location": "Konum"
@@ -168,7 +240,10 @@
     "Log Out": "Çıkış"
   },
   "MB": {
-    "MB": ""
+    "MB": "MB"
+  },
+  "Match": {
+    "Match": "Eşleştir"
   },
   "Maximize": {
     "Maximize": "Maksimize et"
@@ -177,31 +252,46 @@
     "Media": "Medya"
   },
   "Minimize": {
-    "Minimize": ""
+    "Minimize": "Küçült"
   },
   "Minute": {
-    "Minute": ""
+    "Minute": "Dakika"
   },
   "Modified": {
     "Modified": "Değiştirilmiş"
   },
   "Move to Trash": {
-    "Move to Trash": ""
+    "Move to Trash": "Çöp Kovasına Taşı"
   },
   "Name": {
     "Name": "İsim"
   },
   "Navigation": {
-    "Navigation": ""
+    "Navigation": "Gezinme"
+  },
+  "Nested chip": {
+    "Nested chip": "İç içe çip"
+  },
+  "New Tab": {
+    "New Tab": ""
   },
   "New folder": {
-    "New folder": ""
+    "New folder": "Yeni klasör"
   },
   "No locations found": {
-    "No locations found": ""
+    "No locations found": "Konum bulunamadı"
+  },
+  "No matches": {
+    "No matches": "Eşleşme yok"
+  },
+  "No title area, close with Esc": {
+    "No title area, close with Esc": ""
+  },
+  "Nothing is at this location": {
+    "Nothing is at this location": "Bu konumda bir şey yok"
   },
   "Numbers": {
-    "Numbers": ""
+    "Numbers": "Sayılar"
   },
   "OK": {
     "OK": "Tamam"
@@ -209,26 +299,38 @@
   "Open": {
     "Open": "Aç"
   },
+  "Open in large view": {
+    "Open in large view": "Büyük görünümde aç"
+  },
+  "Open settings in": {
+    "Open settings in": ""
+  },
+  "Original location": {
+    "Original location": "Özgün konum"
+  },
   "Overwrite": {
-    "Overwrite": ""
+    "Overwrite": "Üzerine yaz"
   },
   "Owner": {
-    "Owner": ""
+    "Owner": "Sahip"
   },
   "PM": {
-    "PM": ""
+    "PM": "ÖS"
   },
   "Permissions": {
-    "Permissions": ""
+    "Permissions": "İzinler"
   },
   "Power Off": {
     "Power Off": "Kapat"
   },
   "Power Options": {
-    "Power Options": ""
+    "Power Options": "Güç Ayarları"
+  },
+  "Primary Container": {
+    "Primary Container": "Ana Kap"
   },
   "Quick Access": {
-    "Quick Access": ""
+    "Quick Access": "Hızlı Erişim"
   },
   "Reboot": {
     "Reboot": "Yeniden Başlat"
@@ -239,41 +341,59 @@
   "Rename": {
     "Rename": "Yeniden Adlandır"
   },
+  "Reset to default": {
+    "Reset to default": "Varsayılana sıfırla"
+  },
   "Restore": {
-    "Restore": ""
+    "Restore": "Geri yükle"
   },
   "Review changes": {
-    "Review changes": ""
+    "Review changes": "Değişiklikleri incele"
   },
   "Saturation %1%, brightness %2%": {
-    "Saturation %1%, brightness %2%": ""
+    "Saturation %1%, brightness %2%": "Doygunluk %1%, parlaklık %2%"
   },
   "Save": {
     "Save": "Kaydet"
   },
   "Search for a location...": {
-    "Search for a location...": ""
+    "Search for a location...": "Konum ara..."
+  },
+  "Search settings": {
+    "Search settings": "Ayarlarda ara"
   },
   "Search...": {
     "Search...": "Ara..."
   },
   "Searching...": {
-    "Searching...": ""
+    "Searching...": "Aranıyor..."
+  },
+  "Secondary Container": {
+    "Secondary Container": "İkincil Kapsayıcı"
   },
   "Select File": {
-    "Select File": ""
+    "Select File": "Dosya Seç"
+  },
+  "Select all": {
+    "Select all": "Tümünü seç"
   },
   "Select time": {
-    "Select time": ""
+    "Select time": "Saat seç"
+  },
+  "Separate window": {
+    "Separate window": ""
   },
   "Shift": {
-    "Shift": ""
+    "Shift": "Shift"
+  },
+  "Show details": {
+    "Show details": "Ayrıntıları göster"
   },
   "Show hidden files": {
-    "Show hidden files": ""
+    "Show hidden files": "Gizli dosyaları göster"
   },
   "Show password": {
-    "Show password": ""
+    "Show password": "Şifreyi göster"
   },
   "Size": {
     "Size": "Boyut"
@@ -282,10 +402,22 @@
     "Sort By": "Şuna Göre Sırala"
   },
   "Space": {
-    "Space": ""
+    "Space": "Boşluk"
   },
   "Status": {
     "Status": "Durum"
+  },
+  "Surface": {
+    "Surface": "Yüzey"
+  },
+  "Surface Container": {
+    "Surface Container": "Yüzey Kapsayıcı"
+  },
+  "Surface High": {
+    "Surface High": "Yüksek Yüzey"
+  },
+  "Surface Highest": {
+    "Surface Highest": "En Yüksek Yüzey"
   },
   "Suspend": {
     "Suspend": "Askıya Al"
@@ -293,55 +425,91 @@
   "Switch User": {
     "Switch User": "Kullanıcı Değiştir"
   },
+  "Switch to clock": {
+    "Switch to clock": "Saate geç"
+  },
+  "Switch to text input": {
+    "Switch to text input": "Metin girişine geç"
+  },
   "System": {
     "System": "Sistem"
   },
   "TB": {
-    "TB": ""
+    "TB": "TB"
+  },
+  "Tertiary Container": {
+    "Tertiary Container": "Üçüncül Kapsayıcı"
+  },
+  "Thin drag handle, right-click for actions": {
+    "Thin drag handle, right-click for actions": ""
   },
   "This folder could not be opened": {
-    "This folder could not be opened": ""
+    "This folder could not be opened": "Bu klasör açılamadı"
   },
   "This folder is empty": {
-    "This folder is empty": ""
+    "This folder is empty": "Bu klasör boş"
   },
   "This folder no longer exists": {
-    "This folder no longer exists": ""
+    "This folder no longer exists": "Bu klasör artık yok"
   },
   "This item already exists": {
-    "This item already exists": ""
+    "This item already exists": "Bu öge zaten var"
   },
   "This item cannot be moved here directly": {
-    "This item cannot be moved here directly": ""
+    "This item cannot be moved here directly": "Bu öge buraya doğrudan taşınamaz"
   },
   "This item could not be handled": {
-    "This item could not be handled": ""
+    "This item could not be handled": "Bu öge işlenemedi"
   },
   "This item is in use": {
-    "This item is in use": ""
+    "This item is in use": "Bu öge kullanımda"
   },
   "This item no longer exists": {
-    "This item no longer exists": ""
+    "This item no longer exists": "Bu öge artık yok"
+  },
+  "This kind of location is not supported": {
+    "This kind of location is not supported": "Bu tür bir konum desteklenmiyor"
+  },
+  "Today, %1": {
+    "Today, %1": "Bugün, %1"
+  },
+  "Tooltip": {
+    "Tooltip": "Araç ipucu"
   },
   "Type": {
     "Type": "Tip"
+  },
+  "Type a path, ~ or an address such as sftp://host": {
+    "Type a path, ~ or an address such as sftp://host": "Bir yol, ~ veya sftp://sunucu gibi bir adres yaz"
   },
   "Unknown": {
     "Unknown": "Bilinmeyen"
   },
   "Use this folder": {
-    "Use this folder": ""
+    "Use this folder": "Bu klasörü kullan"
+  },
+  "Use ~ for your own home folder or type the full path": {
+    "Use ~ for your own home folder or type the full path": "Kendi ev klasörün için ~ kullan veya tam yolu yaz"
+  },
+  "Window handle": {
+    "Window handle": ""
   },
   "Workspace": {
     "Workspace": "Çalışma Alanı"
   },
+  "Yesterday, %1": {
+    "Yesterday, %1": "Dün, %1"
+  },
   "You do not have permission to do this": {
-    "You do not have permission to do this": ""
+    "You do not have permission to do this": "Bunu yapma iznin yok"
   },
   "You do not have permission to view this folder": {
-    "You do not have permission to view this folder": ""
+    "You do not have permission to view this folder": "Bu klasörü görüntüleme iznin yok"
+  },
+  "inline popout separate window": {
+    "inline popout separate window": ""
   },
   "kB": {
-    "kB": ""
+    "kB": "kB"
   }
 }

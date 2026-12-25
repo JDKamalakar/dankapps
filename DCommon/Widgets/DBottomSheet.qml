@@ -16,16 +16,19 @@ FocusScope {
     property real contentSpacing: Style.spacingS
     property real scrimRadius: 0
     property vector4d scrimRadii: Qt.vector4d(scrimRadius, scrimRadius, scrimRadius, scrimRadius)
+    property bool scrimVisible: true
     property color surfaceColor: Style.cardSurface
     property Item initialFocusItem: null
     property Item returnFocusItem: null
     default property alias content: body.data
     readonly property alias contentItem: body
+    // top edge of the sheet in its own coordinates; follows the slide and the handle drag
+    readonly property real surfaceTop: surface.y
     readonly property bool animating: slide.running
     readonly property bool active: opened || progress > 0
     readonly property Item focusTarget: initialFocusItem?.visible && initialFocusItem.enabled ? initialFocusItem : focusItems(body)[0] ?? root
     readonly property real focusPadding: Style.focusRingOffset + Style.focusRingWidth
-    readonly property bool animationsEnabled: !Style.reduceMotion && Style.currentAnimationSpeed !== Style.AnimationSpeed.None
+    readonly property bool animationsEnabled: !Style.reduceMotion
     property real progress: opened ? 1 : 0
     property real dragOffset: 0
     property bool backwardsFocus: false
@@ -189,7 +192,8 @@ FocusScope {
             topRightRadius: root.scrimRadii.y
             bottomRightRadius: root.scrimRadii.z
             bottomLeftRadius: root.scrimRadii.w
-            color: Style.scrimColor
+            visible: root.scrimVisible
+            color: Style.backdropColor
             opacity: root.opened ? Style.scrimAlpha : 0
 
             Behavior on opacity {
@@ -277,7 +281,7 @@ FocusScope {
             Item {
                 id: header
                 x: root.padding
-                y: handleArea.height
+                y: root.title !== "" ? (handleArea.height + Style.bottomSheetHandleHeight) / 2 + Style.spacingS : handleArea.height
                 width: parent.width - root.padding * 2
                 height: heading.implicitHeight
                 visible: root.title !== ""
@@ -288,7 +292,7 @@ FocusScope {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.title
-                    font.pixelSize: Style.fontSizeLarge
+                    font.pixelSize: Style.fontSizeXLarge
                     font.weight: Style.fontWeightMedium
                     color: Style.onSurface
                     elide: Text.ElideRight

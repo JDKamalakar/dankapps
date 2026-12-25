@@ -130,11 +130,11 @@ Item {
         id: segment
 
         property bool isTrailing: false
-        readonly property real outerRadius: Style.fullRadius(width, root.visualHeight)
+        readonly property real outerRadius: Style.pillControls ? Style.fullRadius(width, root.visualHeight) : Style.cornerRadiusL
         property real innerRadius: {
-            if (pressed)
+            if (pressed && Style.shapeMorph)
                 return Math.min(outerRadius, root.metrics.activeInnerRadius);
-            if (isTrailing && root.expanded)
+            if (isTrailing && root.expanded && Style.shapeMorph)
                 return outerRadius;
             return Math.min(outerRadius, root.metrics.innerRadius);
         }
@@ -154,10 +154,10 @@ Item {
         border.color: enabled ? Style.outlineVariant : Style.onSurface_12
 
         Behavior on innerRadius {
-            enabled: !Style.reduceMotion && Style.currentAnimationSpeed !== Style.AnimationSpeed.None
+            enabled: !Style.reduceMotion
             DAnim {
                 duration: Style.expressiveDurations.expressiveEffects
-                easing.bezierCurve: Style.expressiveCurves.standard
+                easing.bezierCurve: Style.expressiveCurves.expressiveEffects
             }
         }
 
@@ -281,10 +281,10 @@ Item {
             rotation: root.expanded ? 180 : 0
 
             Behavior on rotation {
-                enabled: !Style.reduceMotion && Style.currentAnimationSpeed !== Style.AnimationSpeed.None
+                enabled: !Style.reduceMotion
                 DAnim {
-                    duration: Style.expressiveDurations.expressiveEffects
-                    easing.bezierCurve: Style.expressiveCurves.standard
+                    duration: Style.expressiveDurations.expressiveFastSpatial
+                    easing.bezierCurve: Style.expressiveCurves.expressiveFastSpatial
                 }
             }
         }

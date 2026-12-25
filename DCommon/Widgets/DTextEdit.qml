@@ -13,6 +13,8 @@ StyledRect {
     property alias textColor: textEdit.color
     property alias wrapMode: textEdit.wrapMode
     property alias readOnly: textEdit.readOnly
+    property alias horizontalAlignment: textEdit.horizontalAlignment
+    property alias textFormat: textEdit.textFormat
     property string placeholderText: ""
     property string leftIconName: ""
     property int leftIconSize: Style.iconSize
@@ -22,16 +24,23 @@ StyledRect {
     property color backgroundColor: Style.chipSurface
     property color focusedBorderColor: Style.primary
     property color normalBorderColor: Style.outlineVariant
+    property color errorBorderColor: Style.error
     property color placeholderColor: Style.onSurfaceVariant
     property bool hidePlaceholderOnFocus: true
+    property bool isError: false
     property real borderWidth: Style.outlineWidth
     property real focusedBorderWidth: Style.outlineWidthFocused
     property real cornerRadius: Style.cornerRadiusXS
     property real topPadding: Style.spacingS
     property real bottomPadding: Style.spacingS
+    property real horizontalPadding: Style.spacingM
     property var keyForwardTargets: []
 
-    readonly property bool placeholderVisible: textEdit.text.length === 0 && !textEdit.inputMethodComposing && (!hidePlaceholderOnFocus || !textEdit.activeFocus)
+    readonly property real contentHeight: textEdit.contentHeight
+    readonly property bool composing: textEdit.inputMethodComposing
+    readonly property string preeditText: textEdit.preeditText
+    readonly property string displayText: composing ? textEdit.text.slice(0, textEdit.cursorPosition) + textEdit.preeditText + textEdit.text.slice(textEdit.cursorPosition) : textEdit.text
+    readonly property bool placeholderVisible: textEdit.text.length === 0 && !composing && (!hidePlaceholderOnFocus || !textEdit.activeFocus)
 
     signal textEdited
     signal editingFinished
@@ -49,8 +58,17 @@ StyledRect {
     function selectAll() {
         textEdit.selectAll();
     }
+    function select(start, end) {
+        textEdit.select(start, end);
+    }
     function clear() {
+        if (composing)
+            Qt.inputMethod.reset();
         textEdit.clear();
+    }
+    function commitInputMethod() {
+        if (composing)
+            Qt.inputMethod.commit();
     }
     function insertText(str) {
         textEdit.insert(textEdit.cursorPosition, str);
@@ -60,8 +78,8 @@ StyledRect {
     height: Style.textEditHeight
     radius: cornerRadius
     color: Style.foregroundColor(backgroundColor, !usePopupTransparency)
-    border.color: textEdit.activeFocus ? focusedBorderColor : normalBorderColor
-    border.width: textEdit.activeFocus ? focusedBorderWidth : borderWidth
+    border.color: isError ? errorBorderColor : (textEdit.activeFocus ? focusedBorderColor : normalBorderColor)
+    border.width: textEdit.activeFocus || isError ? focusedBorderWidth : borderWidth
 
     DIcon {
         id: leftIcon
@@ -92,9 +110,9 @@ StyledRect {
         }
 
         anchors.left: leftIcon.visible ? leftIcon.right : parent.left
-        anchors.leftMargin: leftIcon.visible ? Style.spacingS : Style.spacingM
+        anchors.leftMargin: leftIcon.visible ? Style.spacingS : root.horizontalPadding
         anchors.right: parent.right
-        anchors.rightMargin: Style.spacingM
+        anchors.rightMargin: root.horizontalPadding
         anchors.top: parent.top
         anchors.topMargin: root.topPadding
         anchors.bottom: parent.bottom
@@ -162,7 +180,6 @@ StyledRect {
     }
 
     Behavior on border.color {
-        enabled: Style.currentAnimationSpeed !== Style.AnimationSpeed.None
         DColorAnim {
             duration: Style.expressiveDurations.expressiveEffects
             easing.bezierCurve: Style.expressiveCurves.expressiveEffects
@@ -170,7 +187,6 @@ StyledRect {
     }
 
     Behavior on border.width {
-        enabled: Style.currentAnimationSpeed !== Style.AnimationSpeed.None
         DAnim {
             duration: Style.expressiveDurations.expressiveEffects
             easing.bezierCurve: Style.expressiveCurves.expressiveEffects

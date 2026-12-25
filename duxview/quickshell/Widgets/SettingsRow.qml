@@ -31,6 +31,7 @@ T.Control {
     property color titleColor: Theme.surfaceText
     property string settingKey: ""
     property bool active: false
+    property bool shown: true
     readonly property bool modified: settingKey !== "" && typeof SettingsData.hasDefault === "function" && SettingsData.hasDefault(settingKey) && !SettingsData.isDefault(settingKey)
 
     default property alias trailing: trailingSlot.data
@@ -44,9 +45,8 @@ T.Control {
     readonly property bool isRowHovered: rowHover.hovered || clickControl.hovered
     readonly property real baseOuterRadius: Theme.groupedListOuterRadius ?? 16
     readonly property real baseInnerRadius: Theme.groupedListInnerRadius ?? 4
-    readonly property real hoverRadius: baseOuterRadius + 3 * (SettingsData.radiusStrength !== undefined ? SettingsData.radiusStrength / 50.0 : 1.0)
-    property real topRadius: clickControl.down ? (Theme.cornerRadiusS ?? 8) : (isRowHovered ? hoverRadius : (isFirstInGroup ? baseOuterRadius : baseInnerRadius))
-    property real bottomRadius: clickControl.down ? (Theme.cornerRadiusS ?? 8) : (isRowHovered ? hoverRadius : (isLastInGroup ? baseOuterRadius : baseInnerRadius))
+    property real topRadius: (active || isRowHovered || isFirstInGroup) ? baseOuterRadius : baseInnerRadius
+    property real bottomRadius: (active || isRowHovered || isLastInGroup) ? baseOuterRadius : baseInnerRadius
     readonly property real minHeight: subtitle !== "" ? SettingsMetrics.rowMinHeightTwoLine : SettingsMetrics.rowMinHeight
 
     Behavior on topRadius {
@@ -112,7 +112,7 @@ T.Control {
         let last = null;
         for (let i = 0; i < siblings.length; i++) {
             const sibling = siblings[i];
-            if (!sibling || sibling.isSettingsRow !== true || !sibling.visible)
+            if (!sibling || sibling.isSettingsRow !== true || !sibling._isShown)
                 continue;
             if (first)
                 return sibling;
@@ -129,13 +129,14 @@ T.Control {
             || (subtitle || "").toLowerCase().indexOf(q) !== -1
             || (keywords || "").toLowerCase().indexOf(q) !== -1;
     }
+    readonly property bool _isShown: shown && _matchesSearch
 
-    height: _matchesSearch ? implicitHeight : 0
-    opacity: _matchesSearch ? 1.0 : 0.0
+    height: _isShown ? implicitHeight : 0
+    opacity: _isShown ? 1.0 : 0.0
     clip: true
     Behavior on height {
         enabled: Theme.animationsEnabled
-        NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
     }
     Behavior on opacity {
         enabled: Theme.animationsEnabled
@@ -156,8 +157,8 @@ T.Control {
         topRightRadius: root.topRadius
         bottomLeftRadius: root.bottomRadius
         bottomRightRadius: root.bottomRadius
-        border.width: root.active ? Theme.outlineWidthFocused : (root.isRowHovered ? Theme.layerOutlineWidth ?? 1 : (separate ? 1 : 0))
-        border.color: root.active ? Theme.primary : (root.isRowHovered ? Theme.outline : (separate ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.10) : "transparent"))
+        border.width: root.active ? Theme.outlineWidthFocused : (separate ? 1 : 0)
+        border.color: root.active ? Theme.primary : (separate ? (Theme.outlineMedium ?? Theme.outlineVariant) : "transparent")
 
         Behavior on color {
             enabled: Theme.animationsEnabled
@@ -206,10 +207,10 @@ T.Control {
         bottomLeftRadius: root.bottomRadius
         bottomRightRadius: bottomLeftRadius
         color: "transparent"
-        border.width: root.activeFocus ? Math.max(2, Theme.focusRingWidth) : 1
-        border.color: root.activeFocus ? Theme.focusRingColor : (root.isRowHovered ? Theme.primary : "transparent")
+        border.width: (SettingsData.focusRingEnabled && Theme.focusRingWidth > 0 && root.activeFocus) ? Math.max(2, Theme.focusRingWidth) : 0
+        border.color: (SettingsData.focusRingEnabled && Theme.focusRingWidth > 0 && root.activeFocus) ? Theme.focusRingColor : "transparent"
         visible: opacity > 0
-        opacity: (root.activeFocus || root.isRowHovered) ? 1.0 : 0.0
+        opacity: (SettingsData.focusRingEnabled && Theme.focusRingWidth > 0 && root.activeFocus) ? 1.0 : 0.0
 
         Behavior on border.color {
             enabled: Theme.animationsEnabled
@@ -284,6 +285,10 @@ T.Control {
                 spacing: Theme.spacingM
                 visible: leadingSlot.children.length > 0 || root.iconName !== ""
                 opacity: root.enabled ? 1 : SettingsMetrics.disabledOpacity
+                Behavior on opacity {
+                    enabled: Theme.animationsEnabled
+                    NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+                }
 
                 Row {
                     id: leadingSlot
@@ -319,6 +324,10 @@ T.Control {
                 spacing: Theme.spacingXXS
                 opacity: root.enabled ? 1 : SettingsMetrics.disabledOpacity
                 visible: root.hasText
+                Behavior on opacity {
+                    enabled: Theme.animationsEnabled
+                    NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+                }
 
                 Item {
                     id: titleLine
@@ -381,14 +390,33 @@ T.Control {
                     }
                 }
 
-                StyledText {
+                Item {
+                    id: subtitleWrapper
+                    readonly property bool hasSubtitle: root.subtitle !== ""
                     width: parent.width
-                    text: root.subtitle
-                    font.pixelSize: Theme.fontSizeSmall
-                    color: root.subtitleColor
-                    wrapMode: Text.WordWrap
-                    visible: root.subtitle !== ""
-                    horizontalAlignment: Text.AlignLeft
+                    height: hasSubtitle ? subtitleText.implicitHeight : 0
+                    opacity: hasSubtitle ? 1.0 : 0.0
+                    clip: true
+                    visible: height > 0 || opacity > 0
+
+                    Behavior on height {
+                        enabled: Theme.animationsEnabled
+                        NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
+                    }
+                    Behavior on opacity {
+                        enabled: Theme.animationsEnabled
+                        NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+                    }
+
+                    StyledText {
+                        id: subtitleText
+                        width: parent.width
+                        text: root.subtitle
+                        font.pixelSize: Theme.fontSizeSmall
+                        color: root.subtitleColor
+                        wrapMode: Text.WordWrap
+                        horizontalAlignment: Text.AlignLeft
+                    }
                 }
             }
 

@@ -17,14 +17,16 @@ Column {
 
         NumberAnimation {
             to: FileBrowserMetrics.skeletonOpacity
-            duration: Style.currentAnimationBaseDuration
-            easing.type: Style.standardEasing
+            duration: Style.motionMs(500)
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Style.expressiveCurves.expressiveSlowEffects
         }
 
         NumberAnimation {
             to: 1
-            duration: Style.currentAnimationBaseDuration
-            easing.type: Style.standardEasing
+            duration: Style.motionMs(500)
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Style.expressiveCurves.expressiveSlowEffects
         }
     }
 
@@ -37,7 +39,7 @@ Column {
             width: skeleton.width
             height: skeleton.rowHeight
             radius: Style.groupedListInnerRadius
-            color: Style.surfaceContainerHigh
+            color: Style.chipSurface
 
             Rectangle {
                 anchors.left: parent.left
@@ -46,7 +48,7 @@ Column {
                 width: Style.iconSize
                 height: Style.iconSize
                 radius: Style.cornerRadiusXS
-                color: Style.surfaceContainerHighest
+                color: Style.chipSurfaceNested
             }
 
             Rectangle {
@@ -56,7 +58,7 @@ Column {
                 width: Math.min(parent.width / 2, Style.spacingXL * (6 + index % 4))
                 height: Style.fontSizeMedium
                 radius: Style.cornerRadiusXS
-                color: Style.surfaceContainerHighest
+                color: Style.chipSurfaceNested
             }
         }
     }

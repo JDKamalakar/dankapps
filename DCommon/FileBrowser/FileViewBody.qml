@@ -3,6 +3,8 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.DCommon.Common
 import qs.DCommon.Widgets
+import "ClickIntent.js" as ClickIntent
+import "FilePreview.js" as FilePreview
 import "TypeAhead.js" as TypeAhead
 
 FocusScope {
@@ -13,6 +15,8 @@ FocusScope {
 
     property string viewMode: "list"
     property int gridZoom: 1
+    // Width offsets from the viewport to the start (x) and end (y) of the slide.
+    property point gridResize: Qt.point(0, 0)
     property int listZoom: 1
     property int columnZoom: FileBrowserMetrics.defaultColumnZoom
     property real columnPaneWidth: 0
@@ -49,6 +53,7 @@ FocusScope {
     property var selected: []
     property real _lastActivation: 0
     property real _pendingScroll: -1
+    property string _enteringPath: ""
 
     readonly property var view: viewLoader.item
     readonly property bool columnsMode: viewMode === "columns" && directoryPool !== null
@@ -57,19 +62,20 @@ FocusScope {
     readonly property real columnZoomFactor: FileBrowserMetrics.columnZoomFactor(columnZoom)
     readonly property var iconSizes: FileBrowserMetrics.iconSizesFor(viewMode)
     readonly property real iconSize: iconSizes[Math.max(0, Math.min(iconSizes.length - 1, zoom))]
-    readonly property string fittingKey: {
-        let available = width - iconSize - FileBrowserMetrics.listRowPadding * 2 - FileBrowserMetrics.listRowGap - FileBrowserMetrics.nameColumnMinWidth;
-        const kept = [];
+    readonly property real devicePixelRatio: Window.window?.devicePixelRatio ?? Screen.devicePixelRatio
+    readonly property string thumbnailSize: FilePreview.thumbnailSizeFor(Style.iconRasterSize(iconSize * devicePixelRatio))
+    readonly property real listNameReserve: iconSize + FileBrowserMetrics.listRowPadding * 2 + FileBrowserMetrics.listRowGap + FileBrowserMetrics.nameColumnMinWidth
+    readonly property var listWidths: {
+        const widths = {};
+        const room = width - listNameReserve - FileBrowserMetrics.columnGap;
         for (const id of listColumns) {
-            const needed = columnWidthFor(id) + FileBrowserMetrics.columnGap;
-            if (needed > available)
-                break;
-            available -= needed;
-            kept.push(id);
+            const fallback = defaultColumnWidth(id);
+            widths[id] = Math.max(FileBrowserMetrics.columnMinWidth, Math.min(columnWidths[id] ?? fallback, Math.max(fallback, room)));
         }
-        return kept.join(",");
+        return widths;
     }
-    readonly property var fittingColumns: fittingKey === "" ? [] : fittingKey.split(",")
+    readonly property real listNaturalWidth: listColumns.reduce((total, id) => total + listWidths[id] + FileBrowserMetrics.columnGap, listNameReserve)
+    readonly property real listRowWidth: Math.max(width, listNaturalWidth)
     readonly property bool listing: directory.loading && directory.count === 0
     readonly property bool empty: !directory.loading && directory.error === "" && directory.count === 0
     readonly property var dragScrollTarget: dragScrollTargetFor(FileDragHover.area)
@@ -86,12 +92,14 @@ FocusScope {
         return 0;
     }
 
+    clip: viewLoader.anchors.rightMargin < 0
+
     signal activateRequested(var entry)
     signal itemMenuRequested(int index, real pointX, real pointY, int modifiers)
     signal backgroundMenuRequested(real pointX, real pointY)
     signal columnsMenuRequested(real pointX, real pointY)
     signal itemsDropped(string dest, var drop)
-    signal dragRequested(var paths)
+    signal dragRequested(var paths, var entry)
     signal renameRequested(string path, string name)
     signal openRequested(string path)
     signal tabRequested(string path)
@@ -175,6 +183,10 @@ FocusScope {
         renamingPath = target;
     }
 
+    function dismissRename() {
+        renamingPath = "";
+    }
+
     function finishRename(target, name) {
         renamingPath = "";
         focusBody();
@@ -202,6 +214,10 @@ FocusScope {
     function restoreScroll(offset) {
         _pendingScroll = Math.max(0, offset);
         scrollSettle.restart();
+    }
+
+    function keepScroll() {
+        _pendingScroll = scrollOffset();
     }
 
     function resetScroll() {
@@ -234,8 +250,22 @@ FocusScope {
 
     function enterCursor() {
         const entry = cursorEntry();
-        if (entry?.isDir)
-            openRequested(entry.path);
+        if (!entry?.isDir)
+            return;
+
+        openRequested(entry.path);
+        if (directory.path !== entry.path)
+            return;
+        _enteringPath = entry.path;
+        _selectEntered();
+    }
+
+    function _selectEntered() {
+        if (_enteringPath === "" || (directory.count === 0 && directory.loading))
+            return;
+        _enteringPath = "";
+        if (directory.count > 0 && selection.empty)
+            jumpTo(0, Qt.NoModifier);
     }
 
     function leaveColumn() {
@@ -275,8 +305,8 @@ FocusScope {
         itemMenuRequested(index, point.x, point.y, modifiers);
     }
 
-    function columnWidthFor(id) {
-        return columnWidths[id] ?? FileColumns.specFor(id)?.width ?? FileBrowserMetrics.columnMinWidth;
+    function defaultColumnWidth(id) {
+        return FileColumns.specFor(id)?.width ?? FileBrowserMetrics.columnMinWidth;
     }
 
     function zoomBy(step) {
@@ -325,28 +355,26 @@ FocusScope {
     }
 
     function click(index, modifiers) {
+        if (renamingPath !== "")
+            dismissRename();
         focusRequested();
         const entry = entryAt(index);
         if (!entry)
             return;
         selection.keyboardCursor = false;
-        if (!multiSelect) {
-            selection.select(entry.path);
-            return;
-        }
-        if (singleClickActivates && modifiers === Qt.NoModifier) {
+        switch (ClickIntent.resolve(entry, multiSelect, singleClickActivates, modifiers)) {
+        case ClickIntent.Intent.activate:
             activate(index);
             return;
-        }
-        if ((modifiers & Qt.ShiftModifier) !== 0) {
+        case ClickIntent.Intent.extend:
             selection.extendTo(directory.entries, index);
             return;
-        }
-        if ((modifiers & Qt.ControlModifier) !== 0) {
+        case ClickIntent.Intent.toggle:
             selection.toggle(entry.path);
             return;
+        default:
+            selection.select(entry.path);
         }
-        selection.select(entry.path);
     }
 
     function moveTo(target, modifiers) {
@@ -386,12 +414,9 @@ FocusScope {
         }
         const match = TypeAhead.next(directory.count, index => directory.entries.get(index).name, cursorIndex(), typeAheadTimer.prefix, text);
         typeAheadTimer.prefix = match.prefix;
-        if (match.index < 0) {
-            typeAheadTimer.stop();
-            return;
-        }
         typeAheadTimer.restart();
-        jumpTo(match.index, Qt.NoModifier);
+        if (match.index >= 0)
+            jumpTo(match.index, Qt.NoModifier);
     }
 
     function springLoad(index) {
@@ -420,7 +445,13 @@ FocusScope {
     }
 
     function requestCounts(first, last) {
-        if (!countFolders || viewMode !== "list" || !fittingColumns.includes("size"))
+        if (!countFolders || viewMode !== "list" || !listColumns.includes("size"))
+            return;
+        // Counting a folder costs one directory round trip per folder; gvfs
+        // watches run without inotify, so on network mounts that serializes
+        // into seconds per screen — the size column stays empty there (same
+        // pollOnFocus check as networkThumbnails).
+        if (directory.pollOnFocus)
             return;
         const wanted = [];
         for (let i = Math.max(0, first); i <= Math.min(last, directory.count - 1); i++) {
@@ -470,7 +501,7 @@ FocusScope {
             return;
         if (!selection.contains(entry.path))
             selection.select(entry.path);
-        dragRequested(selection.paths.slice());
+        dragRequested(selection.paths.slice(), entry);
     }
 
     function settleNow() {
@@ -485,9 +516,11 @@ FocusScope {
     }
 
     onViewModeChanged: renamingPath = ""
+    onThumbnailSizeChanged: settle.restart()
     onDirectoryChanged: {
         selection.clear();
         renamingPath = "";
+        _enteringPath = "";
         typeAheadTimer.prefix = "";
         childCounts = ({});
         countsPending = ({});
@@ -515,6 +548,7 @@ FocusScope {
         function onPathReset() {
             body.selection.clear();
             body.renamingPath = "";
+            body._enteringPath = "";
             typeAheadTimer.prefix = "";
             body.childCounts = ({});
             body.countsPending = ({});
@@ -523,6 +557,7 @@ FocusScope {
 
         function onListed() {
             body._syncEntries();
+            body._selectEntered();
             body._applyPendingScroll();
             body.settleNow();
         }
@@ -697,19 +732,34 @@ FocusScope {
         event.accepted = true;
     }
 
-    WheelHandler {
-        acceptedModifiers: Qt.ControlModifier
-        onWheel: event => body.zoomBy(event.angleDelta.y > 0 ? 1 : -1)
+    function beginBand(pointX, pointY, modifiers) {
+        const point = view?.backdrop ? view.mapFromItem(body, pointX, pointY) : null;
+        if (point)
+            view.backdrop.beginBand(point.x, point.y, modifiers);
+    }
+
+    function dragBand(pointX, pointY) {
+        const point = view?.backdrop ? view.mapFromItem(body, pointX, pointY) : null;
+        if (point)
+            view.backdrop.dragBand(point.x, point.y);
+    }
+
+    function endBand() {
+        view?.backdrop?.endBand();
     }
 
     component ViewBackground: FileViewBackground {
         selection: body.selection
         dropPath: body.directory.path
         onCleared: {
+            if (body.renamingPath !== "")
+                body.dismissRename();
             body.focusRequested();
             body.selection.clear();
         }
         onContextMenuRequested: (pointX, pointY) => {
+            if (body.renamingPath !== "")
+                body.dismissRename();
             const point = view.mapToItem(body, pointX, pointY);
             body.backgroundMenuRequested(point.x, point.y);
         }
@@ -728,8 +778,9 @@ FocusScope {
             renamingPath: body.renamingPath
             cutSet: body.cutSet
             childCounts: body.childCounts
-            columnIds: body.fittingColumns
-            storedWidths: body.columnWidths
+            columnIds: body.listColumns
+            storedWidths: body.listWidths
+            rowWidth: body.listRowWidth
             singleClickActivates: body.singleClickActivates
             nameHighlight: body.nameHighlight
             multiSelect: body.multiSelect
@@ -746,10 +797,15 @@ FocusScope {
             onItemSpringLoaded: index => body.springLoad(index)
             onRenameSubmitted: (target, name) => body.finishRename(target, name)
             onRenameCancelled: body.finishRename("", "")
+            onRenameDismissed: body.dismissRename()
             onContentYChanged: settle.restart()
             onCountChanged: settle.restart()
 
+            property Item backdrop: listBackdrop
+
             ViewBackground {
+                id: listBackdrop
+
                 view: listView
             }
         }
@@ -771,6 +827,8 @@ FocusScope {
 
             selection: body.selection
             iconSize: body.iconSize
+            viewportWidth: body.width
+            resizeOffsets: body.gridResize
             renamingPath: body.renamingPath
             cutSet: body.cutSet
             singleClickActivates: body.singleClickActivates
@@ -789,10 +847,15 @@ FocusScope {
             onItemSpringLoaded: index => body.springLoad(index)
             onRenameSubmitted: (target, name) => body.finishRename(target, name)
             onRenameCancelled: body.finishRename("", "")
+            onRenameDismissed: body.dismissRename()
             onContentYChanged: settle.restart()
             onCountChanged: settle.restart()
 
+            property Item backdrop: gridBackdrop
+
             ViewBackground {
+                id: gridBackdrop
+
                 view: gridView
             }
         }
@@ -801,8 +864,9 @@ FocusScope {
     component ColumnHeader: FileColumnHeader {
         id: columns
 
-        columnIds: body.fittingColumns
-        widths: body.columnWidths
+        listColumns: body.listColumns
+        columnIds: body.listColumns
+        widths: body.listWidths
         sortKey: body.sortKey
         sortDescending: body.sortDescending
         columnSortKeys: body.columnSortKeys
@@ -820,10 +884,11 @@ FocusScope {
         id: scrollingHeader
 
         Column {
-            width: parent?.width ?? 0
+            width: body.listRowWidth
 
             Loader {
-                width: parent.width
+                x: parent.ListView.view?.contentX ?? 0
+                width: body.width
                 sourceComponent: body.header
             }
 
@@ -833,14 +898,20 @@ FocusScope {
         }
     }
 
-    ColumnHeader {
+    Item {
         id: columnHeader
 
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
         visible: body.viewMode === "list" && !body.columnsScroll
-        height: visible ? implicitHeight : 0
+        height: visible ? FileBrowserMetrics.columnHeaderHeight : 0
+        clip: true
+
+        ColumnHeader {
+            x: -(body.view?.contentX ?? 0)
+            width: body.listRowWidth
+        }
     }
 
     Loader {
@@ -850,6 +921,12 @@ FocusScope {
         anchors.bottom: parent.bottom
         anchors.left: parent.left
         anchors.right: parent.right
+        // GridView packs by its actual width, so reveal the extra columns through the body clip.
+        anchors.rightMargin: {
+            if (body.gridResize.y === 0 || !(item instanceof FileGridView))
+                return 0;
+            return body.width - Math.ceil(item.cellWidth * item.columnsPerRow);
+        }
         sourceComponent: body.viewMode === "grid" ? gridComponent : (body.columnsMode ? columnsComponent : listComponent)
     }
 
@@ -888,5 +965,33 @@ FocusScope {
         count: body.selection.count
         bytes: body.selectedBytes()
         onCleared: body.selection.clear()
+    }
+
+    // Stacked above the views, which take every wheel event that reaches them
+    Item {
+        anchors.fill: parent
+
+        WheelHandler {
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            acceptedModifiers: Qt.ControlModifier
+            // One level per 15 degree notch: high-res wheels and touchpads send fractions of one
+            onRotationChanged: {
+                const steps = Math.trunc(rotation / 15);
+                if (steps === 0)
+                    return;
+                rotation -= steps * 15;
+                body.zoomBy(steps);
+            }
+            onActiveChanged: {
+                if (!active)
+                    rotation = 0;
+            }
+        }
+
+        WheelHandler {
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            acceptedModifiers: Qt.ShiftModifier
+            onWheel: event => (body.view?.activeList ?? body.view)?.scrollSideways?.(event)
+        }
     }
 }

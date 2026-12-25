@@ -17,9 +17,9 @@ ColumnLayout {
     readonly property bool isCompact: densityMode === "compact" || densityMode === "dense"
     readonly property real railWidth: effectiveStyle === "icons_only"
         ? (isSpacious ? 76 : (isCompact ? 62 : 68))
-        : (effectiveStyle === "below" ? (isSpacious ? 96 : Style.navigationRailWidth) : (isSpacious ? 204 : (isCompact ? 168 : 184)))
+        : (effectiveStyle === "below" ? (isSpacious ? 104 : Math.max(Style.navigationRailWidth, 88)) : (isSpacious ? 220 : (isCompact ? 180 : 200)))
 
-    spacing: isSpacious ? 4 : 2
+    spacing: Theme.groupedListGap
 
     Repeater {
         model: root.model
@@ -30,40 +30,85 @@ ColumnLayout {
             required property var modelData
             required property int index
 
+            property bool pointerFocused: false
             readonly property bool active: index === root.currentIndex
+            readonly property bool showKeyboardFocus: SettingsData.focusRingEnabled && Theme.focusRingWidth > 0 && navItem.activeFocus && !navItem.pointerFocused
+            onActiveFocusChanged: {
+                if (!activeFocus)
+                    pointerFocused = false;
+            }
+
             readonly property bool isFirstInGroup: index === 0
             readonly property bool isLastInGroup: index === (root.model ? root.model.length - 1 : 0)
             readonly property string itemText: (modelData && modelData.text) ? modelData.text : ""
+            readonly property string itemHint: (modelData && modelData.hint) ? modelData.hint : ""
             readonly property string itemIcon: (modelData && modelData.icon) ? modelData.icon : ""
+            readonly property string itemAccent: (modelData && modelData.accent) ? modelData.accent : ""
             readonly property int badgeCount: (modelData && modelData.badgeCount !== undefined) ? modelData.badgeCount : 0
+
+            readonly property var accentPair: (itemAccent !== "" && typeof Theme.accent === "function") ? Theme.accent(itemAccent) : null
+            readonly property color badgeColor: accentPair?.container ?? Theme.withAlpha(Theme.primary, Theme.tonalTintAlpha)
+            readonly property color glyphColor: accentPair?.onContainer ?? Theme.primary
 
             readonly property real baseOuterRadius: Theme.groupedListOuterRadius ?? 16
             readonly property real baseInnerRadius: Theme.groupedListInnerRadius ?? 4
-            readonly property real hoverRadius: baseOuterRadius + 3 * (SettingsData.radiusStrength !== undefined ? SettingsData.radiusStrength / 50.0 : 1.0)
-            readonly property real topRadius: (active || itemMouse.containsMouse) ? hoverRadius : (itemMouse.pressed ? (Theme.cornerRadiusS ?? 8) : (isFirstInGroup ? baseOuterRadius : baseInnerRadius))
-            readonly property real bottomRadius: (active || itemMouse.containsMouse) ? hoverRadius : (itemMouse.pressed ? (Theme.cornerRadiusS ?? 8) : (isLastInGroup ? baseOuterRadius : baseInnerRadius))
+            readonly property real topRadius: (active || itemMouse.containsMouse || isFirstInGroup) ? baseOuterRadius : baseInnerRadius
+            readonly property real bottomRadius: (active || itemMouse.containsMouse || isLastInGroup) ? baseOuterRadius : baseInnerRadius
+
+            activeFocusOnTab: enabled
+            Accessible.role: Accessible.Button
+            Accessible.name: itemText
+            Accessible.description: itemHint
+            Accessible.onPressAction: root.activated(index)
+
+            Keys.onPressed: event => {
+                switch (event.key) {
+                case Qt.Key_Space:
+                case Qt.Key_Return:
+                case Qt.Key_Enter:
+                    root.activated(index);
+                    event.accepted = true;
+                    break;
+                }
+            }
 
             Layout.fillWidth: true
-            Layout.preferredHeight: root.effectiveStyle === "below"
-                ? (root.isSpacious ? 68 : (root.isCompact ? 50 : 58))
-                : (root.isSpacious ? 52 : (root.isCompact ? 38 : 44))
+            Layout.preferredHeight: {
+                if (root.effectiveStyle === "icons_only")
+                    return root.isSpacious ? 56 : (root.isCompact ? 44 : 48);
+                if (root.effectiveStyle === "below")
+                    return root.isSpacious ? 74 : (root.isCompact ? 56 : 64);
+                return Math.max(
+                    root.isCompact ? 44 : (root.isSpacious ? 60 : (SettingsMetrics.navItemMinHeight ?? 54)),
+                    besideTextCol.implicitHeight + Theme.spacingS * 2
+                );
+            }
 
             topLeftRadius: topRadius
             topRightRadius: topRadius
             bottomLeftRadius: bottomRadius
             bottomRightRadius: bottomRadius
 
-            border.width: 1
-            border.color: (active || itemMouse.containsMouse) ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
+            border.width: showKeyboardFocus ? Math.max(2, Theme.focusRingWidth) : 1
+            border.color: showKeyboardFocus ? Theme.focusRingColor : (Theme.outlineMedium ?? Theme.outlineVariant)
 
-            color: active ? SettingsMetrics.selectedRowColor : SettingsMetrics.sidebarRowColor
+            color: active
+                ? (Theme.selectedContainer ?? SettingsMetrics.selectedRowColor)
+                : SettingsMetrics.sidebarRowColor
 
             Behavior on topLeftRadius { enabled: Theme.animationsEnabled; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
             Behavior on topRightRadius { enabled: Theme.animationsEnabled; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
             Behavior on bottomLeftRadius { enabled: Theme.animationsEnabled; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
             Behavior on bottomRightRadius { enabled: Theme.animationsEnabled; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
             Behavior on border.color { enabled: Theme.animationsEnabled; ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
-            Behavior on color { enabled: Theme.animationsEnabled; ColorAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            Behavior on color {
+                enabled: Theme.animationsEnabled
+                ColorAnimation {
+                    duration: SettingsMetrics.fadeDuration
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Theme.expressiveCurves.expressiveEffects
+                }
+            }
 
             // State layer
             Rectangle {
@@ -74,7 +119,37 @@ ColumnLayout {
                 bottomRightRadius: navItem.bottomRadius
                 color: Theme.surfaceText
                 opacity: itemMouse.pressed ? Theme.stateLayerPressed : (itemMouse.containsMouse ? Theme.stateLayerHover : 0)
-                Behavior on opacity { enabled: Theme.animationsEnabled; NumberAnimation { duration: 120 } }
+                Behavior on opacity {
+                    enabled: Theme.animationsEnabled
+                    NumberAnimation {
+                        duration: SettingsMetrics.fadeDuration
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Theme.expressiveCurves.expressiveEffects
+                    }
+                }
+            }
+
+            DRipple {
+                id: ripple
+                rippleColor: Theme.surfaceText
+                topLeftRadius: navItem.topRadius
+                topRightRadius: navItem.topRadius
+                bottomLeftRadius: navItem.bottomRadius
+                bottomRightRadius: navItem.bottomRadius
+            }
+
+            // Keyboard focus ring (inner crisp ring matching SettingsSidebarItem)
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: Theme.focusRingWidth / 2
+                topLeftRadius: Math.max(0, navItem.topRadius - Theme.focusRingWidth / 2)
+                topRightRadius: topLeftRadius
+                bottomLeftRadius: Math.max(0, navItem.bottomRadius - Theme.focusRingWidth / 2)
+                bottomRightRadius: bottomLeftRadius
+                color: "transparent"
+                border.width: Theme.focusRingWidth
+                border.color: Theme.focusRingColor
+                visible: navItem.showKeyboardFocus
             }
 
             // Icons Only layout
@@ -82,11 +157,29 @@ ColumnLayout {
                 anchors.fill: parent
                 visible: root.effectiveStyle === "icons_only"
 
-                DIcon {
+                Rectangle {
                     anchors.centerIn: parent
-                    name: navItem.itemIcon
-                    size: Theme.iconSizeMedium
-                    color: navItem.active ? Theme.primary : Theme.surfaceText
+                    width: SettingsMetrics.navIconSize ?? 36
+                    height: SettingsMetrics.navIconSize ?? 36
+                    radius: Theme.fullRadius(width, height)
+                    color: navItem.badgeColor
+
+                    Behavior on color {
+                        enabled: Theme.animationsEnabled
+                        ColorAnimation {
+                            duration: SettingsMetrics.fadeDuration
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: Theme.expressiveCurves.expressiveEffects
+                        }
+                    }
+
+                    DIcon {
+                        anchors.centerIn: parent
+                        name: navItem.itemIcon
+                        size: Theme.iconSizeMedium
+                        color: navItem.glyphColor
+                        filled: navItem.active
+                    }
                 }
 
                 Rectangle {
@@ -114,19 +207,26 @@ ColumnLayout {
             ColumnLayout {
                 anchors.centerIn: parent
                 width: parent.width - 8
-                spacing: 2
+                spacing: Theme.spacingXXS
                 visible: root.effectiveStyle === "below"
 
                 Item {
                     Layout.alignment: Qt.AlignHCenter
-                    implicitWidth: 24
-                    implicitHeight: 24
+                    implicitWidth: 32
+                    implicitHeight: 32
 
-                    DIcon {
-                        anchors.centerIn: parent
-                        name: navItem.itemIcon
-                        size: Theme.iconSizeSmall + 2
-                        color: navItem.active ? Theme.primary : Theme.surfaceText
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: Theme.fullRadius(width, height)
+                        color: navItem.badgeColor
+
+                        DIcon {
+                            anchors.centerIn: parent
+                            name: navItem.itemIcon
+                            size: Theme.iconSizeSmall + 2
+                            color: navItem.glyphColor
+                            filled: navItem.active
+                        }
                     }
 
                     Rectangle {
@@ -134,7 +234,7 @@ ColumnLayout {
                         anchors.top: parent.top
                         anchors.right: parent.right
                         anchors.topMargin: -4
-                        anchors.rightMargin: -8
+                        anchors.rightMargin: -6
                         width: Math.max(15, badgeTextBelow.implicitWidth + 5)
                         height: 15
                         radius: 7.5
@@ -155,48 +255,54 @@ ColumnLayout {
                     Layout.fillWidth: true
                     text: navItem.itemText
                     font.pixelSize: Theme.fontSizeSmall - 1
-                    font.weight: navItem.active ? Font.DemiBold : Font.Medium
-                    color: navItem.active ? Theme.primary : Theme.surfaceText
+                    font.weight: Theme.fontWeightMedium
+                    color: navItem.active ? (Theme.onSelectedContainer ?? Theme.primary) : Theme.surfaceText
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideRight
                 }
             }
 
-            // Next to Icons layout (default, matches SettingsSidebarItem)
-            RowLayout {
+            // Next to Icons layout (default — matches SettingsSidebarItem)
+            Item {
                 anchors.fill: parent
-                anchors.leftMargin: Theme.spacingS
-                anchors.rightMargin: Theme.spacingS
-                spacing: Theme.spacingS
                 visible: root.effectiveStyle === "beside"
 
                 Rectangle {
-                    Layout.preferredWidth: root.isSpacious ? 32 : (root.isCompact ? 24 : 28)
-                    Layout.preferredHeight: root.isSpacious ? 32 : (root.isCompact ? 24 : 28)
-                    radius: Theme.cornerRadiusS
-                    color: navItem.active ? Theme.withAlpha(Theme.primary, Theme.tonalTintAlpha) : "transparent"
+                    id: besideIconCircle
+                    width: root.isCompact ? 30 : (SettingsMetrics.navIconSize ?? 36)
+                    height: width
+                    radius: Theme.fullRadius(width, height)
+                    anchors.left: parent.left
+                    anchors.leftMargin: Theme.spacingM
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: navItem.badgeColor
+
+                    Behavior on color {
+                        enabled: Theme.animationsEnabled
+                        ColorAnimation {
+                            duration: SettingsMetrics.fadeDuration
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: Theme.expressiveCurves.expressiveEffects
+                        }
+                    }
 
                     DIcon {
                         anchors.centerIn: parent
                         name: navItem.itemIcon
-                        size: Theme.iconSizeSmall + 2
-                        color: navItem.active ? Theme.primary : Theme.surfaceText
+                        size: root.isCompact ? Theme.iconSizeSmall + 2 : Theme.iconSizeMedium
+                        color: navItem.glyphColor
+                        filled: navItem.active
                     }
                 }
 
-                StyledText {
-                    Layout.fillWidth: true
-                    text: navItem.itemText
-                    font.pixelSize: Theme.fontSizeMedium
-                    font.weight: navItem.active ? Font.DemiBold : Font.Medium
-                    color: navItem.active ? Theme.primary : Theme.surfaceText
-                    elide: Text.ElideRight
-                }
-
                 Rectangle {
+                    id: besideBadge
                     visible: navItem.badgeCount > 0
-                    Layout.preferredWidth: Math.max(20, badgeTextBeside.implicitWidth + 10)
-                    Layout.preferredHeight: 20
+                    anchors.right: parent.right
+                    anchors.rightMargin: Theme.spacingM
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.max(20, badgeTextBeside.implicitWidth + 10)
+                    height: 20
                     radius: 10
                     color: Theme.withAlpha(Theme.primary, Theme.tonalTintAlpha)
 
@@ -207,6 +313,36 @@ ColumnLayout {
                         font.pixelSize: Theme.fontSizeSmall - 1
                         font.weight: Font.Bold
                         color: Theme.primary
+                    }
+                }
+
+                Column {
+                    id: besideTextCol
+                    anchors.left: besideIconCircle.right
+                    anchors.leftMargin: Theme.spacingM
+                    anchors.right: besideBadge.visible ? besideBadge.left : parent.right
+                    anchors.rightMargin: besideBadge.visible ? Theme.spacingS : Theme.spacingM
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Theme.spacingXXS
+
+                    StyledText {
+                        width: parent.width
+                        text: navItem.itemText
+                        font.pixelSize: Theme.fontSizeMedium
+                        font.weight: Theme.fontWeightMedium
+                        color: navItem.active ? (Theme.onSelectedContainer ?? Theme.primary) : Theme.surfaceText
+                        elide: Text.ElideRight
+                        horizontalAlignment: Text.AlignLeft
+                    }
+
+                    StyledText {
+                        width: parent.width
+                        text: navItem.itemHint
+                        font.pixelSize: Theme.fontSizeSmall
+                        color: navItem.active ? (Theme.onSelectedContainer ?? Theme.primary) : Theme.surfaceVariantText
+                        elide: Text.ElideRight
+                        visible: navItem.itemHint !== "" && !root.isCompact
+                        horizontalAlignment: Text.AlignLeft
                     }
                 }
             }
@@ -222,6 +358,10 @@ ColumnLayout {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
+                onPressed: mouse => {
+                    navItem.pointerFocused = true;
+                    ripple.trigger(mouse.x, mouse.y);
+                }
                 onClicked: root.activated(navItem.index)
             }
         }

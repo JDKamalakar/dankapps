@@ -61,6 +61,7 @@ Controls.Control {
     property color trackColor: Style.secondaryContainer
     property Gradient trackGradient: null
     property color trackTextColor: Style.onSecondaryContainer
+    property color focusRingColor: Style.focusRingColor
     property bool usePopupTransparency: !Style.isFloatingWindow(slider)
     readonly property real trackAlpha: Math.max(Style.sliderTrackMinAlpha, usePopupTransparency ? Style.foregroundAlpha : Style.floatingWindowForegroundAlpha)
 
@@ -138,7 +139,8 @@ Controls.Control {
         }
     }
     readonly property real outsideCorner: Style.scaledRadius(trackCornerRadius, trackHeight / 2)
-    readonly property real insideCorner: Style.scaledRadius(Style.sliderTrackInsideCornerRadius, trackHeight / 2)
+    // Fixed corner mode would round the inner ends to the full radius and split the track into two pills.
+    readonly property real insideCorner: Math.min(Style.sliderTrackInsideCornerRadius * Style.shapeScale, trackHeight / 2)
     readonly property real visualRatio: mirrored ? 1 - ratio : ratio
     readonly property int tickCount: {
         if (step <= 1)
@@ -417,15 +419,15 @@ Controls.Control {
                 border.width: 0
 
                 Behavior on width {
-                    enabled: Style.currentAnimationSpeed !== Style.AnimationSpeed.None
                     DAnim {
-                        duration: Style.expressiveDurations.expressiveEffects
-                        easing.bezierCurve: Style.expressiveCurves.standard
+                        duration: Style.expressiveDurations.expressiveFastSpatial
+                        easing.bezierCurve: Style.expressiveCurves.expressiveFastSpatial
                     }
                 }
 
                 FocusRing {
                     visible: slider.visualFocus
+                    border.color: slider.focusRingColor
                 }
             }
 
@@ -437,16 +439,7 @@ Controls.Control {
                 color: slider.enabled ? (slider.insetIconPosition === "start" ? slider.trackTextColor : slider.fillTextColor) : Style.onSurface_38
                 anchors.verticalCenter: parent.verticalCenter
                 x: sliderTrack.insetIconLeftAligned ? sliderHandle.x + sliderHandle.width + Style.spacingS : sliderHandle.x - width - Style.spacingS
-                opacity: sliderTrack.insetIconBehindHandle ? 1 : 0
-                visible: sliderTrack.insetIconVisible
-
-                Behavior on opacity {
-                    enabled: Style.currentAnimationSpeed !== Style.AnimationSpeed.None
-                    DAnim {
-                        duration: Style.shorterDuration
-                        easing.bezierCurve: Style.expressiveCurves.standard
-                    }
-                }
+                visible: sliderTrack.insetIconVisible && sliderTrack.insetIconBehindHandle
             }
 
             DIcon {
@@ -456,16 +449,7 @@ Controls.Control {
                 color: slider.enabled ? (slider.insetIconPosition === "start" ? slider.fillTextColor : slider.trackTextColor) : Style.onSurface_38
                 anchors.verticalCenter: parent.verticalCenter
                 x: sliderTrack.insetIconLeftAligned ? Style.spacingXS : sliderTrack.width - width - Style.spacingXS
-                opacity: sliderTrack.insetIconBehindHandle ? 0 : 1
-                visible: sliderTrack.insetIconVisible
-
-                Behavior on opacity {
-                    enabled: Style.currentAnimationSpeed !== Style.AnimationSpeed.None
-                    DAnim {
-                        duration: Style.shorterDuration
-                        easing.bezierCurve: Style.expressiveCurves.standard
-                    }
-                }
+                visible: sliderTrack.insetIconVisible && !sliderTrack.insetIconBehindHandle
             }
 
             StyledButton {
@@ -506,6 +490,7 @@ Controls.Control {
                 FocusRing {
                     visible: insetAction.visualFocus
                     radius: Style.fullRadius(width, height)
+                    border.color: slider.focusRingColor
                 }
 
                 DTooltipHost {
@@ -604,7 +589,6 @@ Controls.Control {
                 contentItem: NumericText {
                     id: tooltipText
 
-                    isMonospace: false
                     text: slider.formatValue(slider.valueOverride >= 0 ? slider.valueOverride : slider.value)
                     reserveText: {
                         let widest = "";
@@ -621,13 +605,12 @@ Controls.Control {
                     font.pixelSize: Style.fontSizeSmall
                     color: slider.fillTextColor
                     font.weight: Style.fontWeightMedium
-                    horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                     font.hintingPreference: Font.PreferFullHinting
                 }
 
                 enter: Transition {
-                    enabled: !Style.reduceMotion && Style.currentAnimationSpeed !== Style.AnimationSpeed.None
+                    enabled: !Style.reduceMotion
                     DAnim {
                         property: "opacity"
                         from: 0
@@ -645,7 +628,7 @@ Controls.Control {
                 }
 
                 exit: Transition {
-                    enabled: !Style.reduceMotion && Style.currentAnimationSpeed !== Style.AnimationSpeed.None
+                    enabled: !Style.reduceMotion
                     DAnim {
                         property: "opacity"
                         from: 1

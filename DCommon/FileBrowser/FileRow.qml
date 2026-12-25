@@ -40,12 +40,14 @@ FileItemSurface {
             "mode": mode,
             "originalPath": model.originalPath ?? "",
             "deletedMs": model.deletedMs ?? 0,
-            "usedMs": model.usedMs ?? 0
+            "usedMs": model.usedMs ?? 0,
+            "line": model.line ?? 0,
+            "snippet": model.snippet ?? ""
         })
 
-    hitTargets: [visual, nameLabel, chevron].concat(Array.from(columns.children))
+    hitTargets: [visual, nameLabel, chevron]
 
-    width: view?.width ?? 0
+    width: view?.rowWidth ?? view?.width ?? 0
     height: view?.rowHeight ?? FileBrowserMetrics.listRowHeight
     selected: view?.selection?.contains(path) ?? false
     cursor: view?.selection?.showsCursor(path) ?? false
@@ -88,12 +90,14 @@ FileItemSurface {
             StyledText {
                 required property string modelData
 
-                width: row.view.columnWidth(modelData)
+                anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+                width: row.view?.columnWidth(modelData) ?? 0
                 horizontalAlignment: FileColumns.specFor(modelData)?.align ?? Text.AlignLeft
                 text: FileColumns.value(modelData, row.entry, row.childCount)
                 color: row.supportingColor
                 font.pixelSize: Style.fontSizeSmall
                 elide: Text.ElideRight
+                wrapMode: Text.NoWrap
             }
         }
     }
@@ -125,7 +129,7 @@ FileItemSurface {
         text: FileFormat.highlight(FileFormat.shownName(row.displayName, row.name, row.isDir), row.highlight, row.selected ? row.contentColor : Style.primary)
         textFormat: row.highlight === "" ? Text.PlainText : Text.StyledText
         color: row.contentColor
-        font.pixelSize: Style.fontSizeMedium
+        font.pixelSize: FileBrowserSettings.fileNamePixelSize
         wrapMode: Text.NoWrap
         elide: Text.ElideMiddle
     }
@@ -142,6 +146,7 @@ FileItemSurface {
             isDir: row.isDir
             onCommitted: name => row.view.renameSubmitted(row.path, name)
             onCancelled: row.view.renameCancelled()
+            onDismissed: row.view.renameDismissed()
             Component.onCompleted: begin()
         }
     }

@@ -16,9 +16,17 @@ Item {
     property bool readsAllowed: true
     property bool thumbnailsEnabled: true
     property color chipColor: Style.chipSurface
+    property color rowColor: Style.chipSurfaceNested
     property string caption: ""
     property bool closable: false
-    readonly property color surfaceColor: chipColor
+    property bool detailsExpanded: false
+    readonly property color surfaceColor: Style.foregroundColor(chipColor, Style.isFloatingWindow(pane))
+    readonly property string summary: {
+        const notes = [caption, viewerItem?.note ?? ""].filter(part => part !== "");
+        if (notes.length > 0)
+            return notes.join(" · ");
+        return rows.filter(row => row.id === "type" || row.id === "size").map(row => row.value).join(" · ");
+    }
     property var viewerSources: ({
             "image": "FilePreviewImage.qml",
             "svg": "FilePreviewImage.qml",
@@ -30,11 +38,33 @@ Item {
     property var shownEntries: []
 
     readonly property var entry: shownEntries[0] ?? null
+    readonly property bool richAvailable: readsAllowed
+        && FileBrowserMetrics.richPreviewViewer.toString() !== ""
+        && typeof FileBrowserMetrics.richPreviewSupports === "function"
+        && entry !== null
+        && !entry.isDir
+        && !entry.unreadable
+        && !entry.symlinkBroken
+        && FileBrowserMetrics.richPreviewSupports(entry) === true
+    readonly property bool canExpand: readsAllowed
+        && typeof FileBrowserMetrics.previewExpandAction === "function"
+        && entry !== null
+        && !entry.isDir
+        && !entry.unreadable
+        && !entry.symlinkBroken
+        && (typeof FileBrowserMetrics.previewExpandSupports === "function"
+            ? FileBrowserMetrics.previewExpandSupports(entry) === true
+            : richAvailable)
     readonly property string viewer: {
+        if (richAvailable)
+            return "rich";
         const chosen = FilePreview.viewerFor(entry, imageSizeLimit);
         return readsAllowed || chosen === "folder" ? chosen : "";
     }
-    readonly property string identityKey: `${readsAllowed}:${imageSizeLimit}:${includeHidden}:${thumbnailsEnabled}\n` + shownEntries.map(item => `${item.path}:${item.mime}:${item.thumbnailable}`).join("\n")
+    readonly property bool compactInfo: viewer === "rich" && !detailsExpanded
+    readonly property real topControlsReserve: actionRow.visible ? actionRow.width + Style.spacingXS : 0
+    readonly property real topControlsHeight: actionRow.height
+    readonly property string identityKey: `${readsAllowed}:${richAvailable}:${imageSizeLimit}:${includeHidden}:${thumbnailsEnabled}\n` + shownEntries.map(item => `${item.path}:${item.mime}:${item.thumbnailable}`).join("\n")
     readonly property string versionKey: shownEntries.map(item => `${item.mtimeMs}:${item.size}`).join("\n")
     readonly property var viewerItem: current ? viewerLoader.item : null
     readonly property var rows: {
@@ -96,8 +126,10 @@ Item {
         settledEntries = shownEntries;
         settledViewer = viewer;
         current = true;
-        const name = viewerSources[viewer] ?? "";
-        const source = name === "" ? "" : String(Qt.resolvedUrl(name));
+        const name = viewer === "rich" ? "" : (viewerSources[viewer] ?? "");
+        const source = viewer === "rich"
+            ? String(FileBrowserMetrics.richPreviewViewer)
+            : (name === "" ? "" : String(Qt.resolvedUrl(name)));
         if (String(viewerLoader.source) === source) {
             revision++;
             return;
@@ -169,9 +201,9 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: info.top
-        anchors.topMargin: FileBrowserMetrics.previewCardPadding
-        anchors.leftMargin: FileBrowserMetrics.previewCardPadding
-        anchors.rightMargin: FileBrowserMetrics.previewCardPadding
+        anchors.topMargin: pane.viewer === "rich" ? Style.spacingS : FileBrowserMetrics.previewCardPadding
+        anchors.leftMargin: pane.viewer === "rich" ? Style.spacingM : FileBrowserMetrics.previewCardPadding
+        anchors.rightMargin: pane.viewer === "rich" ? Style.spacingM : FileBrowserMetrics.previewCardPadding
         anchors.bottomMargin: Style.spacingM
         visible: pane.shownEntries.length > 0
 
@@ -246,53 +278,110 @@ Item {
             width: parent.width
             spacing: Style.spacingM
 
-            Column {
+            Item {
                 width: parent.width
-                spacing: Style.spacingXS
+                height: Math.max(badge.height, heading.implicitHeight)
 
-                StyledText {
-                    width: parent.width
-                    text: pane.entry ? FileFormat.shownName("", pane.entry.name, pane.entry.isDir ?? false) : ""
-                    color: Style.surfaceText
-                    font.pixelSize: Style.fontSizeLarge
-                    font.weight: Style.fontWeightMedium
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.WrapAnywhere
-                    maximumLineCount: 3
-                    elide: Text.ElideRight
+                Rectangle {
+                    id: badge
+
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: FileBrowserMetrics.controlSize
+                    height: width
+                    radius: Style.fullRadius(width, height)
+                    color: pane.rowColor
+
+                    DIcon {
+                        anchors.centerIn: parent
+                        name: pane.entry?.isDir ? "folder" : "description"
+                        size: Style.iconSizeMedium
+                        filled: true
+                        color: Style.surfaceText
+                    }
                 }
 
-                StyledText {
-                    width: parent.width
-                    visible: text !== ""
-                    text: [pane.caption, pane.viewerItem?.note ?? ""].filter(part => part !== "").join(" · ")
-                    color: Style.surfaceVariantText
-                    font.pixelSize: Style.fontSizeSmall
-                    horizontalAlignment: Text.AlignHCenter
-                    elide: Text.ElideRight
+                Column {
+                    id: heading
+
+                    anchors.left: badge.right
+                    anchors.right: detailsToggle.visible ? detailsToggle.left : parent.right
+                    anchors.leftMargin: Style.spacingM
+                    anchors.rightMargin: detailsToggle.visible ? Style.spacingXS : 0
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Style.spacingXXS
+
+                    StyledText {
+                        width: parent.width
+                        text: pane.entry ? FileFormat.shownName("", pane.entry.name, pane.entry.isDir ?? false) : ""
+                        color: Style.surfaceText
+                        font.pixelSize: Style.fontSizeMedium
+                        font.weight: Style.fontWeightMedium
+                        horizontalAlignment: Text.AlignLeft
+                        wrapMode: Text.WrapAnywhere
+                        maximumLineCount: pane.compactInfo ? 1 : 2
+                        elide: Text.ElideRight
+                    }
+
+                    StyledText {
+                        width: parent.width
+                        visible: text !== ""
+                        text: pane.summary
+                        color: Style.surfaceVariantText
+                        font.pixelSize: Style.fontSizeSmall
+                        horizontalAlignment: Text.AlignLeft
+                        elide: Text.ElideRight
+                    }
+                }
+
+                DActionButton {
+                    id: detailsToggle
+
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: pane.viewer === "rich" && pane.rows.length > 0
+                    iconName: pane.detailsExpanded ? "expand_more" : "info"
+                    iconSize: Style.iconSizeSmall
+                    iconColor: Style.surfaceVariantText
+                    tooltipText: pane.detailsExpanded
+                        ? I18n.tr("Hide details", "tooltip on button collapsing file metadata in the preview pane")
+                        : I18n.tr("Show details", "tooltip on button expanding file metadata in the preview pane")
+                    onClicked: pane.detailsExpanded = !pane.detailsExpanded
                 }
             }
 
             Column {
                 width: parent.width
-                spacing: Style.spacingXS
+                visible: !pane.compactInfo
+                spacing: Style.groupedListGap
 
                 Repeater {
+                    id: details
+
                     model: pane.rows
 
-                    Item {
+                    Rectangle {
                         id: detail
 
                         required property var modelData
+                        required property int index
 
                         width: parent.width
-                        height: Math.max(label.implicitHeight, content.implicitHeight)
+                        height: Math.max(label.implicitHeight, content.implicitHeight) + Style.spacingS * 2
+                        radius: Style.groupedListInnerRadius
+                        topLeftRadius: index === 0 ? Style.groupedListOuterRadius : radius
+                        topRightRadius: topLeftRadius
+                        bottomLeftRadius: index === details.count - 1 ? Style.groupedListOuterRadius : radius
+                        bottomRightRadius: bottomLeftRadius
+                        color: pane.rowColor
 
                         StyledText {
                             id: label
 
                             anchors.left: parent.left
-                            width: Math.min(FileBrowserMetrics.detailLabelWidth, parent.width / 2)
+                            anchors.leftMargin: Style.spacingM
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.min(implicitWidth, parent.width / 2)
                             text: detail.modelData.label
                             color: Style.surfaceVariantText
                             font.pixelSize: Style.fontSizeSmall
@@ -304,12 +393,14 @@ Item {
                             id: content
 
                             anchors.left: label.right
-                            anchors.leftMargin: Style.spacingM
                             anchors.right: parent.right
+                            anchors.leftMargin: Style.spacingM
+                            anchors.rightMargin: Style.spacingM
+                            anchors.verticalCenter: parent.verticalCenter
                             text: detail.modelData.value
                             color: Style.surfaceText
                             font.pixelSize: Style.fontSizeSmall
-                            horizontalAlignment: Text.AlignLeft
+                            horizontalAlignment: Text.AlignRight
                             wrapMode: Text.WrapAnywhere
                         }
                     }
@@ -318,16 +409,36 @@ Item {
         }
     }
 
-    DActionButton {
+    Row {
+        id: actionRow
+
         anchors.top: parent.top
         anchors.right: parent.right
         anchors.margins: Style.spacingS
-        visible: pane.closable
-        iconName: "close"
-        iconSize: Style.iconSizeSmall
-        iconColor: Style.surfaceVariantText
-        backgroundColor: pane.surfaceColor
-        tooltipText: I18n.tr("Hide preview", "tooltip on the button closing the preview drawer")
-        onClicked: pane.closeRequested()
+        spacing: Style.spacingXXS
+        visible: pane.canExpand || pane.closable
+
+        DActionButton {
+            visible: pane.canExpand
+            iconName: "open_in_full"
+            iconSize: Style.iconSizeSmall
+            iconColor: Style.surfaceVariantText
+            backgroundColor: pane.surfaceColor
+            tooltipText: I18n.tr("Open in large view", "tooltip on button opening the preview in an expanded overlay")
+            onClicked: {
+                if (pane.entry && typeof FileBrowserMetrics.previewExpandAction === "function")
+                    FileBrowserMetrics.previewExpandAction(pane.entry, Window.window);
+            }
+        }
+
+        DActionButton {
+            visible: pane.closable
+            iconName: "close"
+            iconSize: Style.iconSizeSmall
+            iconColor: Style.surfaceVariantText
+            backgroundColor: pane.surfaceColor
+            tooltipText: I18n.tr("Hide preview", "tooltip on the button closing the preview drawer")
+            onClicked: pane.closeRequested()
+        }
     }
 }

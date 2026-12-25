@@ -23,6 +23,9 @@ FocusScope {
     property var optionIconMap: ({})
     property var optionImageMap: ({})
     property var optionColorMap: ({})
+    // Option key to font token or family, to preview fonts in the menu.
+    // The menu is sized in the UI font: an icon font would widen it, and opening would load every font.
+    property var optionFontMap: ({})
     // Handlers can fire mid-initialisation before this has a value, so rebuild from it, not from its inputs
     readonly property var optionKeys: {
         if (Array.isArray(optionValues) && optionValues.length > 0)
@@ -102,6 +105,13 @@ FocusScope {
         return fzfFinder.find(searchQuery).map(r => r.item);
     }
 
+    property string typeaheadQuery: ""
+    Timer {
+        id: typeaheadTimer
+        interval: 600
+        onTriggered: root.typeaheadQuery = ""
+    }
+
     onMenuOpenChanged: {
         if (!menuOpen)
             transientSurfaceTracker?.setActive(root, false, null);
@@ -114,12 +124,71 @@ FocusScope {
     readonly property real menuItemRadius: Math.max(0, Style.windowRadius - menuPadding)
     readonly property int menuSpacing: Style.spacingXXS
 
+    property bool clampMenuWidth: false
+
     readonly property int menuWidth: {
         if (root.popupWidth > 0)
             return root.popupWidth;
-        if (!root.showLabel)
-            return root.dropdownWidth;
-        return Math.max(1, dropdown.width + root.popupWidthOffset);
+        const fieldWidth = root.showLabel ? Math.max(1, dropdown.width + root.popupWidthOffset) : root.dropdownWidth;
+        if (root.clampMenuWidth || !(root.menuOpen || root.menuVisible))
+            return fieldWidth;
+        const windowWidth = root.QsWindow.window?.width ?? fieldWidth;
+        return Math.min(Math.max(fieldWidth, widestOptionWidth()), Math.max(fieldWidth, windowWidth));
+    }
+
+    // Widest label of the metrics below, written only by measureOptions() so menuWidth binds to none of them
+    property real optionTextWidth: 0
+
+    function measureOptions() {
+        let widest = 0;
+        for (let i = 0; i < optionMetrics.count; i++)
+            widest = Math.max(widest, optionMetrics.objectAt(i)?.rowWidth ?? 0);
+        optionTextWidth = widest;
+    }
+
+    // One off-scene Text per key, laid out like a UI-font row: render type, ligatures, fallback glyphs, ink overhang
+    Instantiator {
+        id: optionMetrics
+        model: root.optionKeys
+        // Only measure while menuWidth reads them, so closed dropdowns (font pickers) hold no metrics
+        active: !root.clampMenuWidth && (root.menuOpen || root.menuVisible)
+        // Once per rebuild, synchronously, so the first open is positioned with the right width
+        onObjectAdded: index => {
+            if (index === root.optionKeys.length - 1)
+                root.measureOptions();
+        }
+        delegate: StyledText {
+            id: optionMetric
+            required property var modelData
+            // The current row renders Medium, the others Regular: fit the wider so no UI-font row elides and selecting never resizes the menu
+            readonly property real rowWidth: Math.max(implicitWidth, regularMetric.implicitWidth)
+            font.pixelSize: Style.fontSizeMedium
+            font.weight: Style.fontWeightMedium
+            wrapMode: Text.NoWrap
+            text: root.labelOf(modelData)
+            // A relabel while open moves every width in place: measure once after all of them
+            onRowWidthChanged: Qt.callLater(root.measureOptions)
+
+            StyledText {
+                id: regularMetric
+                font.pixelSize: optionMetric.font.pixelSize
+                font.weight: Style.fontWeight
+                wrapMode: Text.NoWrap
+                text: optionMetric.text
+            }
+        }
+    }
+
+    function widestOptionWidth() {
+        // Emptying the model removes the metrics without a rebuild that measures again
+        const textWidth = root.optionKeys.length > 0 ? root.optionTextWidth : 0;
+        let leading = 0;
+        if (Object.keys(root.optionColorMap ?? {}).length > 0)
+            leading += Style.iconSizeSmall + Style.spacingS;
+        if (Object.keys(root.optionIconMap).length > 0 || Object.keys(root.optionImageMap).length > 0)
+            leading += Style.iconSizeMedium + Style.spacingS;
+        // The option text reserves its row's left margin twice, hence three spacingM
+        return Math.ceil(textWidth + leading + Style.spacingM * 3 + root.menuPadding * 2);
     }
 
     readonly property int menuHeight: {
@@ -162,12 +231,37 @@ FocusScope {
         scrollMenuTo(selectedIndex, ListView.Contain);
     }
 
+    function commitOption(option) {
+        root.currentValue = option;
+        root.closeDropdownMenu();
+        root.valueChanged(option);
+    }
+
     function selectCurrent() {
         if (selectedIndex < 0 || selectedIndex >= filteredOptions.length)
             return;
-        root.currentValue = filteredOptions[selectedIndex];
-        root.valueChanged(filteredOptions[selectedIndex]);
-        root.closeDropdownMenu();
+        commitOption(filteredOptions[selectedIndex]);
+    }
+
+    function jumpToTypedItem(text) {
+        if (root.enableFuzzySearch || !text || text.length === 0)
+            return;
+
+        root.typeaheadQuery += text;
+        typeaheadTimer.restart();
+
+        const index = root.optionKeys.findIndex(key => root.labelOf(key).toLocaleLowerCase().startsWith(root.typeaheadQuery));
+
+        if (index < 0)
+            return;
+
+        root.selectedIndex = index;
+        root.scrollMenuTo(index, ListView.Contain);
+    }
+
+    function resetTypeaheadQuery() {
+        root.typeaheadQuery = "";
+        typeaheadTimer.stop();
     }
 
     function positionMenuInHost() {
@@ -192,7 +286,12 @@ FocusScope {
         const menuW = root.menuWidth;
         const menuH = root.menuHeight;
         const gap = Style.spacingXS;
-        let x = root.alignPopupRight ? pos.x + anchorItem.width - menuW : pos.x;
+        let alignRight = root.alignPopupRight;
+        if (!alignRight && pos.x + menuW > qsWin.width)
+            alignRight = true;
+        if (alignRight && pos.x + anchorItem.width - menuW < 0)
+            alignRight = false;
+        let x = alignRight ? pos.x + anchorItem.width - menuW : pos.x;
         let goUp = root.openUpwards;
         if (!goUp && pos.y + anchorItem.height + menuH + gap > qsWin.height)
             goUp = true;
@@ -228,6 +327,8 @@ FocusScope {
             root.menuOpen = false;
             return;
         }
+
+        root.resetTypeaheadQuery();
 
         closeTimer.stop();
         root.menuClosing = false;
@@ -360,7 +461,7 @@ FocusScope {
         border.width: active ? Style.outlineWidthFocused : Style.outlineWidth
 
         Behavior on color {
-            enabled: !Style.reduceMotion && Style.currentAnimationSpeed !== Style.AnimationSpeed.None
+            enabled: !Style.reduceMotion
             DColorAnim {
                 duration: Style.expressiveDurations.expressiveEffects
                 easing.bezierCurve: Style.expressiveCurves.expressiveEffects
@@ -368,7 +469,7 @@ FocusScope {
         }
 
         Behavior on border.color {
-            enabled: !Style.reduceMotion && Style.currentAnimationSpeed !== Style.AnimationSpeed.None
+            enabled: !Style.reduceMotion
             DColorAnim {
                 duration: Style.expressiveDurations.expressiveEffects
                 easing.bezierCurve: Style.expressiveCurves.expressiveEffects
@@ -454,9 +555,9 @@ FocusScope {
             rotation: root.menuVisible ? 180 : 0
 
             Behavior on rotation {
-                enabled: !Style.reduceMotion && Style.currentAnimationSpeed !== Style.AnimationSpeed.None
+                enabled: !Style.reduceMotion
                 DAnim {
-                    duration: Style.expressiveDurations.expressiveFastSpatial
+                    duration: Style.expressiveDurations.expressiveDefaultSpatial
                     easing.bezierCurve: Style.expressiveCurves.expressiveDefaultSpatial
                 }
             }
@@ -478,11 +579,10 @@ FocusScope {
             property bool opensUpwards: false
 
             function scrollTo(index, mode) {
-                if (mode === ListView.Contain) {
-                    listView.revealIndex(index);
-                    return;
-                }
-                listView.positionViewAtIndex(index, mode);
+                if (mode !== ListView.Contain)
+                    listView.positionViewAtIndex(index, mode);
+                listView.revealIndex(index);
+                listView.settlePreviews();
             }
 
             function focusInput() {
@@ -558,6 +658,14 @@ FocusScope {
                         event.accepted = true;
                         return;
                     }
+
+                    const blockedModifiers = Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier;
+                    const isControlCharacter = character => /[\x00-\x1f\x7f]/.test(character);
+                    if (!root.enableFuzzySearch && !(event.modifiers & blockedModifiers) && event.text && event.text.length > 0 && !isControlCharacter(event.text)) {
+                        const lowercaseKey = event.text.toLocaleLowerCase();
+                        root.jumpToTypedItem(lowercaseKey);
+                        event.accepted = true;
+                    }
                 }
             }
 
@@ -586,16 +694,16 @@ FocusScope {
                     transformOrigin: dropdownMenu.opensUpwards ? Item.Bottom : Item.Top
 
                     Behavior on opacity {
-                        enabled: !Style.reduceMotion && Style.currentAnimationSpeed !== Style.AnimationSpeed.None
+                        enabled: !Style.reduceMotion
                         DAnim {
                             duration: Style.expressiveDurations.expressiveEffects
                             easing.bezierCurve: Style.expressiveCurves.expressiveEffects
                         }
                     }
                     Behavior on scale {
-                        enabled: !Style.reduceMotion && Style.currentAnimationSpeed !== Style.AnimationSpeed.None
+                        enabled: !Style.reduceMotion
                         DAnim {
-                            duration: Style.expressiveDurations.expressiveFastSpatial
+                            duration: Style.expressiveDurations.expressiveDefaultSpatial
                             easing.bezierCurve: Style.expressiveCurves.expressiveDefaultSpatial
                         }
                     }
@@ -679,7 +787,7 @@ FocusScope {
 
                                     Timer {
                                         id: searchDebounce
-                                        interval: 50
+                                        interval: Timing.debounceFast
                                         onTriggered: {
                                             if (searchField.text === root.searchQuery)
                                                 return;
@@ -729,6 +837,57 @@ FocusScope {
                             }
                             spacing: root.menuSpacing
 
+                            readonly property bool hasFontPreviews: Object.keys(root.optionFontMap ?? {}).length > 0
+                            property bool previewsSettled: false
+                            property real previewsTop: 0
+                            readonly property bool scrolling: hasFontPreviews && (moving || flicking || isMomentumActive)
+
+                            function settlePreviews() {
+                                if (!hasFontPreviews)
+                                    return;
+                                previewSettle.stop();
+                                previewsTop = contentY;
+                                previewsSettled = true;
+                            }
+
+                            // A new delegate starts at y 0 before ListView positions it.
+                            function previewsCover(index: int): bool {
+                                if (index < 0)
+                                    return false;
+                                const rowTop = originY + index * (root.menuItemHeight + root.menuSpacing);
+                                return rowTop + root.menuItemHeight > previewsTop && rowTop < previewsTop + height;
+                            }
+
+                            onHasFontPreviewsChanged: {
+                                if (!dropdownMenu.visible)
+                                    return;
+                                previewsSettled = false;
+                                previewSettle.stop();
+                                if (hasFontPreviews)
+                                    previewSettle.start();
+                            }
+                            onContentYChanged: {
+                                if (!hasFontPreviews || !root.menuOpen)
+                                    return;
+                                previewsSettled = false;
+                                previewSettle.restart();
+                            }
+                            onScrollingChanged: {
+                                if (!hasFontPreviews || !root.menuOpen)
+                                    return;
+                                if (!scrolling && !previewsSettled)
+                                    previewSettle.start();
+                            }
+
+                            Timer {
+                                id: previewSettle
+                                interval: Timing.debounce
+                                onTriggered: {
+                                    if (root.menuOpen && !listView.scrolling)
+                                        listView.settlePreviews();
+                                }
+                            }
+
                             interactive: true
                             flickDeceleration: Scroll.flickDeceleration
                             maximumFlickVelocity: Scroll.maximumFlickVelocity
@@ -744,11 +903,7 @@ FocusScope {
                                 Accessible.role: Accessible.ListItem
                                 Accessible.name: root.labelOf(modelData)
                                 Accessible.selected: isCurrentValue
-                                onClicked: {
-                                    root.currentValue = modelData;
-                                    root.valueChanged(modelData);
-                                    root.closeDropdownMenu();
-                                }
+                                onClicked: root.commitOption(modelData)
 
                                 required property var modelData
                                 required property int index
@@ -763,6 +918,15 @@ FocusScope {
                                 property string imageValue: root.optionImageMap[modelData] ?? ""
                                 property var swatchColor: root.optionColorMap[modelData]
                                 readonly property color contentColor: isCurrentValue ? Style.onSelectedContainer : Style.surfaceText
+                                readonly property string optionFont: root.optionFontMap[modelData] ?? "ui"
+                                readonly property bool previewsFont: !Style.isUiFontToken(optionFont)
+                                property string shownFont: ""
+
+                                Binding on shownFont {
+                                    when: delegateRoot.previewsFont && listView.previewsSettled && listView.previewsCover(delegateRoot.index)
+                                    value: delegateRoot.optionFont
+                                    restoreMode: Binding.RestoreNone
+                                }
 
                                 width: ListView.view.width
                                 height: root.menuItemHeight
@@ -778,7 +942,7 @@ FocusScope {
                                 }
 
                                 Behavior on color {
-                                    enabled: !Style.reduceMotion && Style.currentAnimationSpeed !== Style.AnimationSpeed.None
+                                    enabled: !Style.reduceMotion
                                     DColorAnim {
                                         duration: Style.expressiveDurations.expressiveEffects
                                         easing.bezierCurve: Style.expressiveCurves.expressiveEffects
@@ -840,6 +1004,8 @@ FocusScope {
                                             id: ddOptTxt
                                             anchors.verticalCenter: parent.verticalCenter
                                             text: root.labelOf(delegateRoot.modelData)
+                                            fontToken: delegateRoot.previewsFont && delegateRoot.shownFont !== delegateRoot.optionFont ? "ui" : delegateRoot.optionFont
+                                            font.hintingPreference: delegateRoot.previewsFont ? Font.PreferNoHinting : Font.PreferDefaultHinting
                                             font.pixelSize: Style.fontSizeMedium
                                             color: delegateRoot.contentColor
                                             font.weight: delegateRoot.isCurrentValue ? Style.fontWeightMedium : Style.fontWeight

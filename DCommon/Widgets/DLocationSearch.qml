@@ -68,7 +68,7 @@ Item {
     Timer {
         id: locationSearchTimer
 
-        interval: 500
+        interval: Timing.debounceSlow
         running: false
         repeat: false
         onTriggered: {
@@ -123,7 +123,7 @@ Item {
     Timer {
         id: dropdownHideTimer
 
-        interval: 200
+        interval: Timing.settle
         running: false
         repeat: false
         onTriggered: {
@@ -186,7 +186,6 @@ Item {
             opacity: (locationInput.getActiveFocus() && root.canSearch(locationInput.text)) ? 1 : 0
 
             Behavior on opacity {
-                enabled: Style.currentAnimationSpeed !== Style.AnimationSpeed.None
                 DAnim {
                     duration: Style.expressiveDurations.expressiveEffects
                     easing.bezierCurve: Style.expressiveCurves.expressiveEffects

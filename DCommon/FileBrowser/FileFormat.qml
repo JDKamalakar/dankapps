@@ -6,6 +6,77 @@ import Quickshell
 import qs.DCommon.Common
 
 Singleton {
+    function glyphFor(name) {
+        switch (true) {
+        case name.startsWith("user-trash"):
+            return "delete";
+        case name === "user-home":
+            return "home";
+        case name === "user-desktop":
+            return "desktop_windows";
+        case name === "folder-download":
+            return "download";
+        case name === "folder-documents":
+            return "description";
+        case name === "folder-pictures":
+            return "image";
+        case name === "folder-videos":
+            return "movie";
+        case name === "folder-music":
+            return "music_note";
+        case name === "folder-templates":
+            return "file_copy";
+        case name === "folder-publicshare":
+        case name === "folder-remote":
+            return "folder_shared";
+        case name.startsWith("folder"):
+        case name.startsWith("user-"):
+        case name === "inode-directory":
+            return "folder";
+        case name === "inode-symlink":
+            return "link";
+        case name === "emblem-unreadable":
+        case name === "lock":
+            return "lock";
+        case name.startsWith("drive-removable"):
+            return "usb";
+        case name.startsWith("drive-"):
+            return "hard_drive";
+        case name.startsWith("media-optical"):
+            return "album";
+        case name.startsWith("media-flash"):
+            return "sd_card";
+        case name.startsWith("network-"):
+            return "lan";
+        case name === "multimedia-player":
+        case name === "phone":
+            return "smartphone";
+        case name === "camera-photo":
+            return "photo_camera";
+        case name === "application-pdf":
+            return "picture_as_pdf";
+        case name.startsWith("image"):
+            return "image";
+        case name.startsWith("video"):
+            return "movie";
+        case name.startsWith("audio"):
+            return "music_note";
+        case name.startsWith("text"):
+            return "description";
+        case name.startsWith("application-x-executable"):
+        case name.startsWith("application-x-shellscript"):
+            return "terminal";
+        case name.startsWith("application-zip"):
+        case name.startsWith("application-gzip"):
+        case name.startsWith("application-zstd"):
+        case name.startsWith("application-x-7z"):
+        case name.startsWith("application-x-tar"):
+            return "folder_zip";
+        default:
+            return "draft";
+        }
+    }
+
     function size(bytes) {
         if (bytes < 0)
             return "";
@@ -28,7 +99,40 @@ Singleton {
     function modified(mtimeMs) {
         if (!mtimeMs)
             return "";
-        return new Date(mtimeMs).toLocaleString(Qt.locale(), Locale.ShortFormat);
+        return timestamp(new Date(mtimeMs), FileBrowserSettings.dateFormat, new Date());
+    }
+
+    function timestamp(date, format, now) {
+        switch (format) {
+        case "relative":
+            return relativeTimestamp(date, now);
+        case "iso":
+            return Qt.formatDateTime(date, "yyyy-MM-dd HH:mm");
+        case "isoSeconds":
+            return Qt.formatDateTime(date, "yyyy-MM-dd HH:mm:ss");
+        default:
+            return date.toLocaleString(Qt.locale(), Locale.ShortFormat);
+        }
+    }
+
+    function daysBefore(date, now) {
+        const dayStart = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+        return Math.round((dayStart(now) - dayStart(date)) / 86400000);
+    }
+
+    function relativeTimestamp(date, now) {
+        const time = date.toLocaleTimeString(Qt.locale(), Locale.ShortFormat);
+        const days = daysBefore(date, now);
+        switch (true) {
+        case days === 0:
+            return I18n.tr("Today, %1", "relative file time, %1 is the time of day").arg(time);
+        case days === 1:
+            return I18n.tr("Yesterday, %1", "relative file time, %1 is the time of day").arg(time);
+        case days > 1 && days < 7:
+            return I18n.tr("%1, %2", "relative file time, %1 is the weekday name and %2 the time of day").arg(date.toLocaleDateString(Qt.locale(), "dddd")).arg(time);
+        default:
+            return date.toLocaleDateString(Qt.locale(), Locale.ShortFormat);
+        }
     }
 
     function typeLabel(entry) {

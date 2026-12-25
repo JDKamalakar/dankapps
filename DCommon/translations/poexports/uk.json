@@ -2,8 +2,17 @@
   "%1 items": {
     "%1 items": "%1 елементів"
   },
+  "%1 of %2": {
+    "%1 of %2": "%1 з %2"
+  },
   "%1 selected": {
     "%1 selected": "%1 вибрано"
+  },
+  "%1 × %2": {
+    "%1 × %2": "%1 × %2"
+  },
+  "%1, %2": {
+    "%1, %2": "%1, %2"
   },
   "1 item": {
     "1 item": "1 елемент"
@@ -41,8 +50,17 @@
   "Broken link": {
     "Broken link": "Пошкоджене посилання"
   },
+  "Buttons share the title row": {
+    "Buttons share the title row": ""
+  },
   "Cancel": {
     "Cancel": "Скасувати"
+  },
+  "Cards": {
+    "Cards": "Картки"
+  },
+  "Chip": {
+    "Chip": "Мітка"
   },
   "Choose icon": {
     "Choose icon": "Вибрати іконку"
@@ -56,6 +74,9 @@
   "Close": {
     "Close": "Закрити"
   },
+  "Close Tab": {
+    "Close Tab": ""
+  },
   "Color": {
     "Color": "Колір"
   },
@@ -64,6 +85,9 @@
   },
   "Confirm": {
     "Confirm": "Підтвердити"
+  },
+  "Copy": {
+    "Copy": "Копіювати"
   },
   "Copy path": {
     "Copy path": "Копіювати шлях"
@@ -74,14 +98,26 @@
   "Created": {
     "Created": "Створено"
   },
+  "Custom": {
+    "Custom": "Власний"
+  },
   "Decrease": {
     "Decrease": "Зменшити"
+  },
+  "Default": {
+    "Default": "Типово"
+  },
+  "Deleted": {
+    "Deleted": "Видалено"
   },
   "Descending": {
     "Descending": "За спаданням"
   },
   "Development": {
     "Development": "Розробка"
+  },
+  "Dimensions": {
+    "Dimensions": "Розміри"
   },
   "Drag to reorder": {
     "Drag to reorder": "Перетягніть для зміни порядку"
@@ -94,6 +130,9 @@
   },
   "Enter filename...": {
     "Enter filename...": "Введіть ім'я файлу..."
+  },
+  "Enter time": {
+    "Enter time": "Введіть час"
   },
   "File": {
     "File": "Файл"
@@ -114,7 +153,7 @@
     "First %1 of %2": "Перші %1 з %2"
   },
   "Folder": {
-    "Folder": "Папка"
+    "Folder": "Тека"
   },
   "Folder name": {
     "Folder name": "Назва теки"
@@ -131,14 +170,26 @@
   "Grid view": {
     "Grid view": "Вигляд сіткою"
   },
+  "Handle": {
+    "Handle": ""
+  },
   "Hibernate": {
     "Hibernate": "Гібернація"
+  },
+  "Hidden": {
+    "Hidden": "Приховано"
+  },
+  "Hide details": {
+    "Hide details": "Приховати деталі"
   },
   "Hide keyboard": {
     "Hide keyboard": "Приховати клавіатуру"
   },
   "Hide password": {
     "Hide password": "Приховати пароль"
+  },
+  "Hide preview": {
+    "Hide preview": "Приховати попередній перегляд"
   },
   "Hold longer to confirm": {
     "Hold longer to confirm": "Утримуйте довше для підтвердження"
@@ -152,11 +203,32 @@
   "Home": {
     "Home": "Головна"
   },
+  "Host": {
+    "Host": "Хост"
+  },
   "Hour": {
     "Hour": "Година"
   },
   "Increase": {
     "Increase": "Збільшити"
+  },
+  "Inline": {
+    "Inline": "Вбудований"
+  },
+  "Integrated": {
+    "Integrated": ""
+  },
+  "Inverse Surface": {
+    "Inverse Surface": "Інверсна поверхня"
+  },
+  "Jump to a folder you visited": {
+    "Jump to a folder you visited": "Перейти до теки, яку ви відвідували"
+  },
+  "Last used": {
+    "Last used": "Останній використаний"
+  },
+  "Layout": {
+    "Layout": "Макет"
   },
   "List view": {
     "List view": "Вигляд списком"
@@ -169,6 +241,9 @@
   },
   "MB": {
     "MB": "МБ"
+  },
+  "Match": {
+    "Match": "Відповідає"
   },
   "Maximize": {
     "Maximize": "Максимізувати"
@@ -194,11 +269,26 @@
   "Navigation": {
     "Navigation": "Навігація"
   },
+  "Nested chip": {
+    "Nested chip": "Вкладена мітка"
+  },
+  "New Tab": {
+    "New Tab": ""
+  },
   "New folder": {
     "New folder": "Нова тека"
   },
   "No locations found": {
     "No locations found": "Локацій не знайдено"
+  },
+  "No matches": {
+    "No matches": "Немає збігів"
+  },
+  "No title area, close with Esc": {
+    "No title area, close with Esc": ""
+  },
+  "Nothing is at this location": {
+    "Nothing is at this location": "За цією адресою нічого немає"
   },
   "Numbers": {
     "Numbers": "Цифри"
@@ -208,6 +298,15 @@
   },
   "Open": {
     "Open": "Відкрити"
+  },
+  "Open in large view": {
+    "Open in large view": "Відкрити у великому вигляді"
+  },
+  "Open settings in": {
+    "Open settings in": ""
+  },
+  "Original location": {
+    "Original location": "Початкове розташування"
   },
   "Overwrite": {
     "Overwrite": "Перезаписати"
@@ -227,6 +326,9 @@
   "Power Options": {
     "Power Options": "Параметри живлення"
   },
+  "Primary Container": {
+    "Primary Container": "Основний контейнер"
+  },
   "Quick Access": {
     "Quick Access": "Швидкий доступ"
   },
@@ -238,6 +340,9 @@
   },
   "Rename": {
     "Rename": "Перейменувати"
+  },
+  "Reset to default": {
+    "Reset to default": "Скинути до типових"
   },
   "Restore": {
     "Restore": "Відновити"
@@ -254,20 +359,35 @@
   "Search for a location...": {
     "Search for a location...": "Пошук місця..."
   },
+  "Search settings": {
+    "Search settings": "Налаштування пошуку"
+  },
   "Search...": {
     "Search...": "Пошук..."
   },
   "Searching...": {
     "Searching...": "Пошук..."
   },
+  "Secondary Container": {
+    "Secondary Container": "Другорядний контейнер"
+  },
   "Select File": {
     "Select File": "Вибрати файл"
+  },
+  "Select all": {
+    "Select all": "Вибрати все"
   },
   "Select time": {
     "Select time": "Вибрати час"
   },
+  "Separate window": {
+    "Separate window": ""
+  },
   "Shift": {
     "Shift": "Shift"
+  },
+  "Show details": {
+    "Show details": "Показати деталі"
   },
   "Show hidden files": {
     "Show hidden files": "Показувати приховані файли"
@@ -287,17 +407,41 @@
   "Status": {
     "Status": "Статус"
   },
+  "Surface": {
+    "Surface": "Поверхня"
+  },
+  "Surface Container": {
+    "Surface Container": "Контейнер поверхні"
+  },
+  "Surface High": {
+    "Surface High": "Поверхня (вища)"
+  },
+  "Surface Highest": {
+    "Surface Highest": "Поверхня (найвища)"
+  },
   "Suspend": {
     "Suspend": "Призупинити"
   },
   "Switch User": {
     "Switch User": "Змінити користувача"
   },
+  "Switch to clock": {
+    "Switch to clock": "Переключитися на годинник"
+  },
+  "Switch to text input": {
+    "Switch to text input": "Переключитися на текстове введення"
+  },
   "System": {
     "System": "Система"
   },
   "TB": {
     "TB": "ТБ"
+  },
+  "Tertiary Container": {
+    "Tertiary Container": "Третинний контейнер"
+  },
+  "Thin drag handle, right-click for actions": {
+    "Thin drag handle, right-click for actions": ""
   },
   "This folder could not be opened": {
     "This folder could not be opened": "Цю теку не вдалося відкрити"
@@ -323,8 +467,20 @@
   "This item no longer exists": {
     "This item no longer exists": "Цього елемента більше не існує"
   },
+  "This kind of location is not supported": {
+    "This kind of location is not supported": "Цей тип розташування не підтримується"
+  },
+  "Today, %1": {
+    "Today, %1": "Сьогодні, %1"
+  },
+  "Tooltip": {
+    "Tooltip": "Підказка"
+  },
   "Type": {
     "Type": "Тип"
+  },
+  "Type a path, ~ or an address such as sftp://host": {
+    "Type a path, ~ or an address such as sftp://host": "Введіть шлях, ~ або адресу, наприклад sftp://host"
   },
   "Unknown": {
     "Unknown": "Невідомо"
@@ -332,14 +488,26 @@
   "Use this folder": {
     "Use this folder": "Використовувати цю теку"
   },
+  "Use ~ for your own home folder or type the full path": {
+    "Use ~ for your own home folder or type the full path": "Використовуйте ~ для своєї домашньої теки або введіть повний шлях"
+  },
+  "Window handle": {
+    "Window handle": ""
+  },
   "Workspace": {
     "Workspace": "Робочий простір"
+  },
+  "Yesterday, %1": {
+    "Yesterday, %1": "Вчора, %1"
   },
   "You do not have permission to do this": {
     "You do not have permission to do this": "У вас немає прав для цього"
   },
   "You do not have permission to view this folder": {
     "You do not have permission to view this folder": "У вас немає прав для перегляду цієї теки"
+  },
+  "inline popout separate window": {
+    "inline popout separate window": ""
   },
   "kB": {
     "kB": "кБ"

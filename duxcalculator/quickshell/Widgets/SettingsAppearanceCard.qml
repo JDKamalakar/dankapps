@@ -3,7 +3,9 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.Common
 import qs.DCommon.Common as DC
+import qs.DCommon.FileBrowser
 import qs.DCommon.Widgets
+import qs.DCommon.Settings as DCommonSettings
 import qs.Widgets
 
 Column {
@@ -32,12 +34,31 @@ Column {
     ]
 
     readonly property var motionDurationOptions: [
-        { label: "Very fast (250ms)", value: 0 },
-        { label: "Fast (375ms)", value: 1 },
-        { label: "Normal (500ms)", value: 2 },
-        { label: "Deliberate (750ms)", value: 3 },
-        { label: "Slow (1000ms)", value: 4 }
+        { label: "Off", value: -1 },
+        { label: "Shorter", value: 0 },
+        { label: "Short", value: 1 },
+        { label: "Medium", value: 2 },
+        { label: "Long", value: 3 },
+        { label: "Longer", value: 4 }
     ]
+
+    Loader {
+        id: customThemeDialogLoader
+        active: false
+        sourceComponent: FileBrowserModal {
+            parentModal: root.Window.window
+            browserTitle: "Select Custom Theme JSON"
+            browserIcon: "palette"
+            bucket: "theme"
+            fileExtensions: ["*.json"]
+            startPath: SettingsData.customThemeFile || ""
+            onFileSelected: path => {
+                if (path && path.trim() !== "")
+                    SettingsData.customThemeFile = path.trim();
+                close();
+            }
+        }
+    }
 
     // 1. Theme Card
     SettingsCard {
@@ -97,14 +118,14 @@ Column {
         }
 
         SettingsRow {
-            visible: SettingsData.colorSource === "auto"
+            shown: SettingsData.colorSource === "auto"
             iconName: Theme.dmsColorsAvailable ? "check_circle" : "info"
             iconColor: Theme.dmsColorsAvailable ? Theme.success : Theme.surfaceVariantText
             title: Theme.dmsColorsAvailable ? "Using Dux Shell dynamic colors." : "Dux Shell not detected, using the " + Theme.presetLabel(SettingsData.presetTheme) + " preset."
         }
 
         SettingsRow {
-            visible: SettingsData.colorSource === "preset"
+            shown: SettingsData.colorSource === "preset"
             iconName: "palette"
             title: "Palette: " + Theme.presetLabel(SettingsData.presetTheme)
             body: Flow {
@@ -144,16 +165,22 @@ Column {
         }
 
         SettingsRow {
-            visible: SettingsData.colorSource === "custom"
+            shown: SettingsData.colorSource === "custom"
             clickable: true
             iconName: "folder_open"
             title: SettingsData.customThemeFile ? SettingsData.customThemeFile.split("/").pop() : "No theme file selected"
-            subtitle: SettingsData.customThemeFile ? SettingsData.customThemeFile : "Choose a JSON color theme file."
+            subtitle: {
+                if (!SettingsData.customThemeFile)
+                    return "Choose a JSON color theme file.";
+                if (Theme.customThemeLoaded)
+                    return SettingsData.customThemeFile;
+                return "Could not read that file, expected a JSON color theme.";
+            }
+            subtitleColor: (SettingsData.customThemeFile && !Theme.customThemeLoaded) ? Theme.error : Theme.surfaceVariantText
             showChevron: true
             onClicked: {
-                if (typeof FilePicker !== "undefined" || typeof openThemeDialog !== "undefined") {
-                    // file picker hook
-                }
+                customThemeDialogLoader.active = true;
+                customThemeDialogLoader.item.open();
             }
         }
     }
@@ -166,7 +193,7 @@ Column {
         SettingsSliderRow {
             iconName: "rounded_corner"
             text: "Radius strength"
-            description: "50 is the Material default (" + SettingsData.radiusStrength + "%)."
+            description: "50 is the Material default."
             minimumLabel: "Square"
             value: SettingsData.radiusStrength
             minimum: 0
@@ -232,10 +259,54 @@ Column {
             }
         }
 
+        SettingsRow {
+            shown: SettingsData.fontSource === "auto" && !Theme.dmsColorsAvailable
+            iconName: "info"
+            iconColor: Theme.surfaceVariantText
+            title: "Dux Shell not detected, using " + Theme.fontFamily + "."
+        }
+
+        SettingsDropdownRow {
+            id: fontFamilyRow
+            shown: SettingsData.fontSource === "custom"
+            iconName: "title"
+            text: "Family"
+            enableFuzzySearch: true
+            options: ["Default"]
+            currentValue: SettingsData.fontFamily || "Default"
+            onValueChanged: val => SettingsData.fontFamily = (val === "Default" ? "" : val)
+            Component.onCompleted: Qt.callLater(() => fontFamilyRow.options = ["Default"].concat(DC.Fonts.selectableFamilies(Theme.defaultFontFamily)))
+        }
+
+        SettingsDropdownRow {
+            id: monoFontFamilyRow
+            shown: SettingsData.fontSource === "custom"
+            iconName: "code"
+            text: "Monospace family"
+            enableFuzzySearch: true
+            options: ["Default"]
+            currentValue: SettingsData.monoFontFamily || "Default"
+            onValueChanged: val => SettingsData.monoFontFamily = (val === "Default" ? "" : val)
+            Component.onCompleted: Qt.callLater(() => monoFontFamilyRow.options = ["Default"].concat(DC.Fonts.selectableFamilies(Theme.defaultMonoFontFamily)))
+        }
+
+        SettingsDropdownRow {
+            id: displayFontFamilyRow
+            shown: SettingsData.fontSource === "custom"
+            iconName: "text_format"
+            text: "Display family"
+            enableFuzzySearch: true
+            options: ["Default"]
+            currentValue: SettingsData.displayFontFamily || "Default"
+            onValueChanged: val => SettingsData.displayFontFamily = (val === "Default" ? "" : val)
+            Component.onCompleted: Qt.callLater(() => displayFontFamilyRow.options = ["Default"].concat(DC.Fonts.selectableFamilies(Theme.defaultDisplayFontFamily)))
+        }
+
         SettingsSliderRow {
+            shown: SettingsData.fontSource !== "auto"
             iconName: "format_bold"
             text: "Font weight"
-            description: "Base text thickness (" + SettingsData.fontWeight + ")."
+            description: "Base text thickness."
             minimum: 100
             maximum: 900
             step: 100
@@ -246,9 +317,10 @@ Column {
         }
 
         SettingsSliderRow {
+            shown: SettingsData.fontSource !== "auto"
             iconName: "format_size"
             text: "Font scale"
-            description: "Scale font sizes (" + Math.round(SettingsData.fontScale * 100) + "%)."
+            description: "Scale font sizes."
             minimum: 75
             maximum: 150
             unit: "%"
@@ -263,10 +335,26 @@ Column {
         title: "Windows"
         iconName: "window"
 
+        SettingsRow {
+            iconName: "web_asset"
+            title: "Window layout"
+            subtitle: SettingsData.windowTitleBars ? "Unavailable while compositor title bars are on" : ""
+            enabled: !SettingsData.windowTitleBars
+            settingKey: "windowLayout"
+
+            body: DCommonSettings.SettingsWindowLayoutPicker {
+                width: parent.width
+                enabled: !SettingsData.windowTitleBars
+                value: SettingsData.windowLayout || "integrated"
+                hiddenDescription: "No title area, close with Ctrl+Q"
+                onChosen: v => SettingsData.windowLayout = v
+            }
+        }
+
         SettingsToggleRow {
             iconName: "view_headline"
-            text: "Title bars"
-            description: "Off leaves decorations to compositor. Applies to new windows."
+            text: "Compositor title bars"
+            description: "Applies once the window is reopened"
             settingKey: "windowTitleBars"
             checked: SettingsData.windowTitleBars
             onToggled: chk => SettingsData.windowTitleBars = chk
@@ -275,7 +363,7 @@ Column {
         SettingsSliderRow {
             iconName: "opacity"
             text: "Window opacity"
-            description: "Lets desktop show through. Text and controls stay solid (" + Math.round(SettingsData.floatingWindowTransparency * 100) + "%)."
+            description: "Lets desktop show through. Text and controls stay solid."
             minimum: 10
             maximum: 100
             unit: "%"
@@ -296,7 +384,7 @@ Column {
         SettingsSliderRow {
             iconName: "view_agenda"
             text: "Layer opacity"
-            description: "Foreground layer transparency (" + Math.round(SettingsData.floatingWindowForegroundTransparency * 100) + "%)."
+            description: "Foreground layer transparency."
             enabled: SettingsData.floatingWindowForegroundLayers
             minimum: 10
             maximum: 100
@@ -366,7 +454,7 @@ Column {
             visible: SettingsData.sidebarFloating
             iconName: "timer"
             text: "Floating sidebar delay"
-            description: "How quickly the floating sidebar auto-hides (" + SettingsData.sidebarAutoHideMs + " ms)"
+            description: "How quickly the floating sidebar auto-hides."
             minimum: 300
             maximum: 4000
             step: 100
@@ -385,15 +473,17 @@ Column {
             iconName: "speed"
             text: "Duration"
             description: "Animation speed."
-            options: ["Very fast (250ms)", "Fast (375ms)", "Normal (500ms)", "Deliberate (750ms)", "Slow (1000ms)"]
-            currentValue: root.motionDurationOptions[Math.max(0, Math.min(4, SettingsData.motionDuration))]?.label ?? "Normal (500ms)"
+            settingKey: "motionDuration"
+            options: root.motionDurationOptions.map(o => o.label)
+            currentValue: (root.motionDurationOptions.find(o => o.value === SettingsData.motionDuration) || root.motionDurationOptions[3]).label
             onValueChanged: val => {
-                const idx = root.motionDurationOptions.findIndex(o => o.label === val);
-                if (idx >= 0) SettingsData.motionDuration = idx;
+                const match = root.motionDurationOptions.find(o => o.label === val);
+                if (match) SettingsData.motionDuration = match.value;
             }
         }
 
         SettingsButtonGroupRow {
+            shown: SettingsData.motionDuration >= 0
             iconName: "sports_volleyball"
             text: "Spring bounce"
             description: "Spring physics behavior on interactive animations."
@@ -405,6 +495,7 @@ Column {
         }
 
         SettingsToggleRow {
+            shown: SettingsData.motionDuration >= 0
             iconName: "water_drop"
             text: "Ripple effects"
             description: "Show Material touch ripple effects when clicking controls."
@@ -414,6 +505,7 @@ Column {
         }
 
         SettingsToggleRow {
+            shown: SettingsData.motionDuration >= 0
             iconName: "motion_photos_off"
             text: "Reduce motion"
             description: "Minimize animations and spatial transitions."
@@ -440,15 +532,19 @@ Column {
         SettingsSliderRow {
             iconName: "line_weight"
             text: "Focus ring thickness"
-            description: "Focus ring outline width (" + SettingsData.focusRingWidth + "px)."
+            description: "Outline thickness for keyboard focus."
             enabled: SettingsData.focusRingEnabled
-            minimum: 1
-            maximum: 5
-            step: 1
+            minimum: 10
+            maximum: 40
+            step: 5
+            decimals: 1
+            showStops: true
+            showValuePill: false
+            editableValue: false
             unit: "px"
-            value: SettingsData.focusRingWidth
+            value: Math.round(SettingsData.focusRingWidth * 10)
             settingKey: "focusRingWidth"
-            onSliderValueChanged: newValue => SettingsData.focusRingWidth = newValue
+            onSliderValueChanged: newValue => SettingsData.focusRingWidth = newValue / 10
         }
     }
 }

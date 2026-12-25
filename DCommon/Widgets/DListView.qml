@@ -14,19 +14,17 @@ ListView {
     property bool showScrollBar: true
     property bool fadeEdges: true
     property real fadeLength: Style.spacingXL
-    property real fadeTopInset: 0
-    property real fadeBottomInset: 0
-    property real fadeSideInset: 0
-    readonly property real revealInsetTop: fadeEdges ? fadeTopInset + fadeLength : 0
-    readonly property real revealInsetBottom: fadeEdges ? fadeBottomInset + fadeLength : 0
+    readonly property real fadeInset: fadeEdges && Style.scrollShadowsEnabled ? fadeLength : 0
+    // Space at the view's top that the fade or something drawn over it covers
+    property real revealInsetTop: fadeInset
 
     function revealRange(top, bottom) {
-        contentY = Reveal.contentYFor(listView, top, bottom, revealInsetTop, revealInsetBottom);
+        contentY = Reveal.contentYFor(listView, top, bottom, revealInsetTop);
     }
 
     function resetScroll() {
         savedY = originY;
-        positionViewAtBeginning();
+        contentY = originY;
     }
 
     function revealIndex(index) {
@@ -34,9 +32,10 @@ ListView {
         const item = itemAtIndex(index);
         if (!item)
             return;
-        contentY = Reveal.contentYFor(listView, item.y, item.y + item.height, revealInsetTop, revealInsetBottom);
+        contentY = Reveal.contentYFor(listView, item.y, item.y + item.height, revealInsetTop);
     }
     property real mouseWheelSpeed: Scroll.mouseWheelSpeed
+    property Flickable sidewaysTarget: null
     property real savedY: 0
     property bool justChanged: false
     property bool isUserScrolling: false
@@ -46,7 +45,7 @@ ListView {
     readonly property real maximumContentY: Math.max(originY, contentHeight - height + originY)
     // Rows the model just inserted fade in; rows the view creates while scrolling do not
     readonly property bool populating: orphanSweep.running
-    property bool rowFadeEnabled: Math.floor(Style.currentAnimationBaseDuration * 0.4) >= 1
+    property bool rowFadeEnabled: true
     property bool fadeInitialRows: true
     property int _insertFirst: 0
     property bool _populateInsert: false
@@ -73,7 +72,7 @@ ListView {
             required property int stagger
 
             PauseAnimation {
-                duration: fade.stagger * Math.round(Style.currentAnimationBaseDuration * 0.03)
+                duration: fade.stagger * Style.motionMs(15)
             }
 
             DAnim {
@@ -81,8 +80,8 @@ ListView {
                 property: "opacity"
                 from: 0
                 to: 1
-                duration: Style.expressiveDurations.fast
-                easing.bezierCurve: Style.expressiveCurves.emphasizedDecel
+                duration: Style.expressiveDurations.expressiveEffects
+                easing.bezierCurve: Style.expressiveCurves.expressiveEffects
             }
 
             onStopped: destroy()
@@ -109,18 +108,47 @@ ListView {
 
     Component {
         id: selectionHighlight
-        DListHighlight {
+        // the frame slides between rows; the highlight inside follows a pressed row's draw-in through its margins
+        Item {
+            id: highlightFrame
             readonly property Item row: listView.currentItem
+            readonly property bool animate: listView.animateSelection && listView._selectionMotionReady && !(row?.down ?? false)
             visible: row !== null
-            animate: listView.animateSelection && listView._selectionMotionReady
             x: row?.x ?? 0
             y: row?.y ?? 0
             width: row?.width ?? 0
             height: row?.height ?? 0
-            topLeftRadius: row?.topLeftRadius ?? radius
-            topRightRadius: row?.topRightRadius ?? radius
-            bottomLeftRadius: row?.bottomLeftRadius ?? radius
-            bottomRightRadius: row?.bottomRightRadius ?? radius
+
+            Behavior on x {
+                enabled: highlightFrame.parent && highlightFrame.parent.visible && highlightFrame.animate && !Style.reduceMotion
+                NumberAnimation {
+                    duration: Style.expressiveDurations.expressiveFastEffects
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Style.expressiveCurves.expressiveFastEffects
+                }
+            }
+            Behavior on y {
+                enabled: highlightFrame.parent && highlightFrame.parent.visible && highlightFrame.animate && !Style.reduceMotion
+                NumberAnimation {
+                    duration: Style.expressiveDurations.expressiveFastEffects
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Style.expressiveCurves.expressiveFastEffects
+                }
+            }
+
+            DListHighlight {
+                readonly property Item row: highlightFrame.row
+                animate: false
+                anchors.fill: parent
+                anchors.leftMargin: row?.leftInset ?? 0
+                anchors.rightMargin: row?.rightInset ?? 0
+                anchors.topMargin: row?.topInset ?? 0
+                anchors.bottomMargin: row?.bottomInset ?? 0
+                topLeftRadius: row?.topLeftRadius ?? radius
+                topRightRadius: row?.topRightRadius ?? radius
+                bottomLeftRadius: row?.bottomLeftRadius ?? radius
+                bottomRightRadius: row?.bottomRightRadius ?? radius
+            }
         }
     }
 
@@ -211,6 +239,14 @@ ListView {
         wheelHandler.handleWheel(event);
     }
 
+    function scrollSideways(event) {
+        const room = sidewaysTarget ? sidewaysTarget.contentWidth - sidewaysTarget.width : 0;
+        if (room <= 0)
+            return false;
+        sidewaysTarget.contentX = Math.max(0, Math.min(room, sidewaysTarget.contentX - WheelInput.sidewaysDelta(event, mouseWheelSpeed)));
+        return true;
+    }
+
     function forwardWheelEnd() {
         wheelHandler.release();
     }
@@ -251,6 +287,10 @@ ListView {
         onWheel: event => handleWheel(event)
 
         function handleWheel(event) {
+            if (WheelInput.isHorizontal(event) && listView.scrollSideways(event)) {
+                event.accepted = true;
+                return;
+            }
             isUserScrolling = true;
             vbar._scrollBarActive = true;
             vbar.hideTimer.restart();
@@ -313,14 +353,7 @@ ListView {
                     "time": currentTime
                 });
                 velocitySamples = velocitySamples.filter(s => currentTime - s.time < Scroll.velocitySampleWindowMs);
-
-                if (velocitySamples.length > 1) {
-                    const totalDelta = velocitySamples.reduce((sum, s) => sum + s.delta, 0);
-                    const timeSpan = currentTime - velocitySamples[0].time;
-                    if (timeSpan > 0) {
-                        momentumVelocity = Math.max(-Scroll.maxMomentumVelocity, Math.min(Scroll.maxMomentumVelocity, totalDelta / timeSpan * 1000));
-                    }
-                }
+                momentumVelocity = WheelInput.flingVelocity(velocitySamples, currentTime, Scroll.velocitySampleWindowMs, Scroll.maxMomentumVelocity);
 
                 if (timeDelta < Scroll.momentumTimeThreshold) {
                     momentum = momentum * Scroll.momentumRetention + delta * Scroll.momentumDeltaFactor;
@@ -349,14 +382,17 @@ ListView {
                 release();
         }
 
-        function release() {
+        function release(allowMomentum = true) {
             isUserScrolling = false;
-            if (!sessionUsedMouseWheel && Math.abs(momentumVelocity) >= Scroll.minMomentumVelocity) {
-                startMomentum();
-            } else {
-                velocitySamples = [];
-                momentumVelocity = 0;
+            if (allowMomentum && !sessionUsedMouseWheel) {
+                momentumVelocity = WheelInput.flingVelocity(velocitySamples, Date.now(), Scroll.velocitySampleWindowMs, Scroll.maxMomentumVelocity);
+                if (Math.abs(momentumVelocity) >= Scroll.minMomentumVelocity) {
+                    startMomentum();
+                    return;
+                }
             }
+            velocitySamples = [];
+            momentumVelocity = 0;
         }
     }
 
@@ -391,19 +427,9 @@ ListView {
         }
     }
 
-    Loader {
-        parent: listView
-        anchors.fill: parent
-        anchors.topMargin: listView.fadeTopInset
-        anchors.bottomMargin: listView.fadeBottomInset
-        anchors.leftMargin: listView.fadeSideInset
-        anchors.rightMargin: listView.fadeSideInset
-        z: 1
-        active: listView.fadeEdges && listView.contentHeight > listView.height + 1
-        sourceComponent: DEdgeFade {
-            target: listView
-            length: listView.fadeLength
-        }
+    DTopFade {
+        view: listView
+        onWheelCanceled: wheelHandler.release(false)
     }
 
     ScrollBar.vertical: DScrollbar {

@@ -14,22 +14,35 @@ Item {
     property real preferredWidth: 0
     property real dragWidth: 0
     property color chipColor: Style.chipSurface
+    property real viewMinimum: FileBrowserMetrics.previewViewMinWidth
+    property color rowColor: Style.chipSurfaceNested
+    property bool closable: true
+    property var mountRoots: []
     property var resolved: []
     property var strip: []
     property string focusPath: ""
     property int focusIndex: -1
     property var stripThumbs: ({})
+    property var folderEntry: null
+    property string folderPath: ""
+    property bool folderStale: true
+    property int folderRequest: 0
 
     readonly property real gap: FileBrowserMetrics.contentSpacing
-    readonly property real targetWidth: FilePreview.drawerWidth(available, grip.pressed ? dragWidth : preferredWidth, FileBrowserMetrics.previewDrawerMinWidth, FileBrowserMetrics.previewViewMinWidth, FileBrowserMetrics.previewDrawerRatio)
+    readonly property real targetWidth: widthFor(available)
     readonly property bool shown: open && targetWidth > 0
-    readonly property string folderName: FilePaths.baseName(body.directory.path) || body.directory.path
+    readonly property string mountName: (Array.isArray(mountRoots) ? mountRoots : []).find(mount => mount?.path?.replace(/\/+$/, "") === body.directory.path)?.name ?? ""
+    readonly property string folderName: mountName || FilePaths.baseName(body.directory.path) || body.directory.path
     readonly property real devicePixelRatio: Window.window?.devicePixelRatio ?? Screen.devicePixelRatio
     readonly property real stripRaster: FileBrowserMetrics.previewStripHeight * devicePixelRatio
     property real reveal: shown ? 1 : 0
 
     signal resized(real width)
     signal focusRequested
+
+    function widthFor(availableWidth) {
+        return FilePreview.drawerWidth(availableWidth, grip.pressed ? dragWidth : preferredWidth, FileBrowserMetrics.previewDrawerMinWidth, drawer.viewMinimum, FileBrowserMetrics.previewDrawerRatio);
+    }
 
     function snapshot(item) {
         return {
@@ -50,6 +63,8 @@ Item {
         case 0:
             strip = [];
             focusPath = "";
+            if (folderStale || folderPath !== body.directory.path)
+                statFolder();
             break;
         case 1:
             strip = [];
@@ -64,9 +79,36 @@ Item {
         stripSettle.restart();
     }
 
+    function statFolder() {
+        const target = body.directory.path;
+        const backend = body.directory.backend;
+        const request = ++folderRequest;
+        if (folderPath !== target)
+            folderEntry = null;
+        folderPath = target;
+        folderStale = false;
+        if (target === "" || typeof backend?.stat !== "function")
+            return;
+        backend.stat(target, result => {
+            if (!drawer || request !== drawer.folderRequest)
+                return;
+            drawer.folderEntry = result.entry ?? null;
+            drawer.showFocus();
+        });
+    }
+
+    function currentFolder() {
+        return folderPath === body.directory.path ? folderEntry : null;
+    }
+
     function showFocus() {
         focusIndex = strip.findIndex(item => item.path === focusPath);
-        const entry = focusPath === "" ? null : body.entryAt(body.directory.indexOfPath(focusPath));
+        let entry = body.selection.count === 0 ? currentFolder() : body.entryAt(body.directory.indexOfPath(focusPath));
+        // A mount root's own entry is named after its mount folder.
+        if (entry && body.selection.count === 0 && mountName !== "")
+            entry = Object.assign({}, entry, {
+                "name": mountName
+            });
         resolved = entry ? [entry] : [];
         if (focusIndex >= 0)
             stripView.positionViewAtIndex(focusIndex, ListView.Contain);
@@ -93,7 +135,7 @@ Item {
         }
         const towardFiles = LayoutMirroring.enabled ? direction > 0 : direction < 0;
         const wanted = targetWidth + (towardFiles ? 1 : -1) * FileBrowserMetrics.previewKeyStep;
-        resized(FilePreview.drawerWidth(available, wanted, FileBrowserMetrics.previewDrawerMinWidth, FileBrowserMetrics.previewViewMinWidth, FileBrowserMetrics.previewDrawerRatio));
+        resized(FilePreview.drawerWidth(available, wanted, FileBrowserMetrics.previewDrawerMinWidth, drawer.viewMinimum, FileBrowserMetrics.previewDrawerRatio));
     }
 
     function handleKey(action, direction) {
@@ -133,12 +175,17 @@ Item {
 
     width: shown || reveal > 0 ? Math.round(targetWidth) : 0
     clip: true
+    onBodyChanged: resolveLater.restart()
+    onMountNameChanged: {
+        if (currentFolder())
+            showFocus();
+    }
 
     Behavior on reveal {
         enabled: FileBrowserMetrics.animationsEnabled && drawer.visible
         DAnim {
-            duration: Style.expressiveDurations.expressiveFastSpatial
-            easing.bezierCurve: Style.expressiveCurves.standard
+            duration: Style.expressiveDurations.expressiveSlowEffects
+            easing.bezierCurve: Style.expressiveCurves.expressiveSlowEffects
         }
     }
 
@@ -172,7 +219,8 @@ Item {
                 readsAllowed: FilePreview.readsAllowed(drawer.body.directory)
                 thumbnailsEnabled: drawer.body.directory.thumbnailsEnabled ?? true
                 chipColor: drawer.chipColor
-                closable: true
+                rowColor: drawer.rowColor
+                closable: drawer.closable
                 onCloseRequested: drawer.body.previewKeyRequested("toggle", 0)
                 caption: drawer.strip.length > 1 && drawer.focusIndex >= 0 ? I18n.tr("%1 of %2", "position of the previewed item among the selected items").arg(drawer.focusIndex + 1).arg(drawer.strip.length) : ""
             }
@@ -181,7 +229,7 @@ Item {
                 anchors.fill: parent
                 visible: content.active && drawer.resolved.length === 0
                 radius: FileBrowserMetrics.previewCardRadius
-                color: drawer.chipColor
+                color: Style.foregroundColor(drawer.chipColor, Style.isFloatingWindow(drawer))
             }
 
             Column {
@@ -219,6 +267,12 @@ Item {
 
             TapHandler {
                 onTapped: {
+                    let focused = Window.activeFocusItem;
+                    const editing = focused instanceof TextInput || focused instanceof TextEdit;
+                    while (editing && focused && focused !== content)
+                        focused = focused.parent;
+                    if (editing && focused === content)
+                        return;
                     drawer.focusRequested();
                     drawer.body.focusBody();
                 }
@@ -338,6 +392,28 @@ Item {
         }
     }
 
+    Connections {
+        target: content.item ? drawer.body.directory : null
+        ignoreUnknownSignals: true
+
+        function onPathReset() {
+            resolveLater.restart();
+        }
+
+        function onListed() {
+            drawer.folderStale = true;
+            resolveLater.restart();
+        }
+
+        function onEntriesAdded() {
+            drawer.folderStale = true;
+        }
+
+        function onEntriesRemoved() {
+            drawer.folderStale = true;
+        }
+    }
+
     Item {
         anchors.top: parent.top
         anchors.bottom: parent.bottom
@@ -381,7 +457,7 @@ Item {
             onReleased: {
                 if (!moved)
                     return;
-                drawer.resized(FilePreview.drawerWidth(drawer.available, drawer.dragWidth, FileBrowserMetrics.previewDrawerMinWidth, FileBrowserMetrics.previewViewMinWidth, FileBrowserMetrics.previewDrawerRatio));
+                drawer.resized(FilePreview.drawerWidth(drawer.available, drawer.dragWidth, FileBrowserMetrics.previewDrawerMinWidth, drawer.viewMinimum, FileBrowserMetrics.previewDrawerRatio));
             }
             onDoubleClicked: drawer.resized(0)
         }

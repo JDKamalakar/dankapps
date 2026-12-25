@@ -17,3 +17,29 @@ function isFloatingWindow(item) {
     }
     return false;
 }
+
+// A surface role setting as DMS stores it; "default" and an empty "custom" keep the fallback
+function roleColor(palette, mode, customColor, fallback) {
+    switch (mode) {
+    case "s":
+        return palette.surface;
+    case "sc":
+        return palette.surfaceContainer;
+    case "sch":
+        return palette.surfaceContainerHigh;
+    case "schh":
+        return palette.surfaceContainerHighest;
+    case "inverseSurface":
+        return palette.inverseSurface;
+    case "primaryContainer":
+        return palette.primaryContainer;
+    case "secondaryContainer":
+        return palette.secondaryContainer;
+    case "tertiaryContainer":
+        return palette.tertiaryContainer;
+    case "custom":
+        return customColor || fallback;
+    default:
+        return fallback;
+    }
+}

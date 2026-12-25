@@ -20,12 +20,12 @@ MouseArea {
     property bool tooltipMultiline: false
     property string tooltipSide: "bottom"
     property bool enableRipple: Style.enableRippleEffects
-    property int transitionDuration: Style.shorterDuration
-    property var transitionCurve: Style.expressiveCurves.standardDecel
+    property int transitionDuration: Style.expressiveDurations.expressiveFastEffects
+    property var transitionCurve: Style.expressiveCurves.expressiveFastEffects
 
-    readonly property bool isPressed: control ? control.down : pressed
+    property bool isPressed: control ? control.down : pressed
     // the held ripple is the pressed layer whenever it can draw
-    readonly property bool rippleDrawsPress: enableRipple && !Style.reduceMotion && Style.currentAnimationSpeed !== Style.AnimationSpeed.None
+    readonly property bool rippleDrawsPress: enableRipple && !Style.reduceMotion
     readonly property real stateOpacity: {
         if (disabled)
             return 0;
@@ -39,8 +39,13 @@ MouseArea {
     }
     readonly property bool controlPressed: control ? control.pressed : false
 
+    property Rectangle _stateRect: null
+    property DRipple _ripple: null
+    property bool _completed: false
+    property int enabledCursorShape: Qt.PointingHandCursor
+
     anchors.fill: parent
-    cursorShape: disabled ? Qt.ArrowCursor : Qt.PointingHandCursor
+    cursorShape: disabled ? Qt.ArrowCursor : enabledCursorShape
     hoverEnabled: true
     acceptedButtons: control ? Qt.NoButton : Qt.LeftButton
 
@@ -60,56 +65,80 @@ MouseArea {
             tooltipLoader.active = false;
     }
 
-    onPressed: mouse => {
-        if (!disabled && enableRipple)
-            rippleLayer.trigger(mouse.x, mouse.y, true);
+    function pressRipple(x, y) {
+        if (disabled || !rippleDrawsPress)
+            return;
+        if (!_ripple)
+            _ripple = rippleComponent.createObject(root);
+        _ripple.trigger(x, y, true);
     }
-    onReleased: rippleLayer.release()
-    onCanceled: rippleLayer.release()
+
+    onDisabledChanged: {
+        if (disabled)
+            _ripple?.stop();
+    }
+
+    onPressed: mouse => pressRipple(mouse.x, mouse.y)
+    onReleased: _ripple?.release()
+    onCanceled: _ripple?.release()
 
     onControlPressedChanged: {
         if (!controlPressed) {
-            rippleLayer.release();
+            _ripple?.release();
             return;
         }
-        if (disabled || !enableRipple)
-            return;
         const point = mapFromItem(control, control.pressX, control.pressY);
-        rippleLayer.trigger(point.x, point.y, true);
+        pressRipple(point.x, point.y);
     }
 
-    Rectangle {
-        id: stateRect
+    onStateOpacityChanged: {
+        if (stateOpacity > 0 && !_stateRect)
+            _stateRect = stateRectComponent.createObject(root);
+    }
 
-        property real stateAlpha: root.stateOpacity
+    Component.onCompleted: _completed = true
 
-        anchors.fill: parent
-        radius: root.cornerRadius
-        topLeftRadius: root.topLeftRadius
-        topRightRadius: root.topRightRadius
-        bottomLeftRadius: root.bottomLeftRadius
-        bottomRightRadius: root.bottomRightRadius
-        color: Style.withAlpha(root.stateColor, stateAlpha)
+    // z -1 keeps both layers under children declared at the use site, whenever they get created
+    Component {
+        id: stateRectComponent
 
-        Behavior on stateAlpha {
-            enabled: !Style.reduceMotion && Style.currentAnimationSpeed !== Style.AnimationSpeed.None
-            DAnim {
-                duration: root.transitionDuration
-                easing.bezierCurve: root.transitionCurve
+        Rectangle {
+            // 0 until _stateRect is assigned, so a first tint after completion fades in like every later one
+            property real stateAlpha: root._stateRect ? root.stateOpacity : 0
+
+            anchors.fill: parent
+            z: -1
+            radius: root.cornerRadius
+            topLeftRadius: root.topLeftRadius
+            topRightRadius: root.topRightRadius
+            bottomLeftRadius: root.bottomLeftRadius
+            bottomRightRadius: root.bottomRightRadius
+            color: Style.withAlpha(root.stateColor, stateAlpha)
+
+            Behavior on stateAlpha {
+                enabled: root._completed && !Style.reduceMotion
+                DAnim {
+                    duration: root.transitionDuration
+                    easing.bezierCurve: root.transitionCurve
+                }
             }
         }
     }
 
-    DRipple {
-        id: rippleLayer
-        anchors.fill: parent
-        rippleColor: root.stateColor
-        cornerRadius: root.cornerRadius
-        topLeftRadius: root.topLeftRadius
-        topRightRadius: root.topRightRadius
-        bottomLeftRadius: root.bottomLeftRadius
-        bottomRightRadius: root.bottomRightRadius
-        enableRipple: root.enableRipple
+    Component {
+        id: rippleComponent
+
+        DRipple {
+            anchors.fill: parent
+            z: -1
+            rippleColor: root.stateColor
+            cornerRadius: root.cornerRadius
+            topLeftRadius: root.topLeftRadius
+            topRightRadius: root.topRightRadius
+            bottomLeftRadius: root.bottomLeftRadius
+            bottomRightRadius: root.bottomRightRadius
+            enableRipple: root.enableRipple
+        }
     }
 
     onEntered: presentTooltip(Style.tooltipDelay)
@@ -137,15 +166,17 @@ MouseArea {
             target: root
             side: root.tooltipSide
             enabled: !root.disabled
-            onShownChanged: {
-                if (shown) {
+
+            readonly property bool idle: !shown && !presenting
+            onIdleChanged: {
+                if (!idle) {
                     releaseTimer.stop();
                     return;
                 }
                 releaseTimer.restart();
             }
 
-            // matches the DTooltipV2 exit fade
+            // idle turns true while the tooltip is still inside its own close() call, so wait before destroying it
             Timer {
                 id: releaseTimer
                 interval: Style.shorterDuration

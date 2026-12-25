@@ -14,8 +14,10 @@ QtObject {
     property string sortKey: "name"
     property bool sortDesc: false
     property bool dirsFirst: true
+    property bool hiddenLast: true
     property string nameFilter: ""
     property bool thumbnailsEnabled: true
+    property string thumbnailSize: "normal"
     property real thumbnailSizeLimit: -1
     property bool networkThumbnails: true
 
@@ -34,8 +36,10 @@ QtObject {
             sortKey: pool.sortKey
             sortDesc: pool.sortDesc
             dirsFirst: pool.dirsFirst
+            hiddenLast: pool.hiddenLast
             nameFilter: path === pool.activePath ? pool.nameFilter : ""
             thumbnailsEnabled: pool.thumbnailsEnabled
+            thumbnailSize: pool.thumbnailSize
             thumbnailSizeLimit: pool.thumbnailSizeLimit
             networkThumbnails: pool.networkThumbnails
             onGone: pool.forget(path)

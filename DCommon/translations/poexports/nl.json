@@ -2,8 +2,17 @@
   "%1 items": {
     "%1 items": "%1 items"
   },
+  "%1 of %2": {
+    "%1 of %2": "%1 van %2"
+  },
   "%1 selected": {
     "%1 selected": "%1 geselecteerd"
+  },
+  "%1 × %2": {
+    "%1 × %2": "%1 × %2"
+  },
+  "%1, %2": {
+    "%1, %2": "%1, %2"
   },
   "1 item": {
     "1 item": "1 item"
@@ -41,8 +50,17 @@
   "Broken link": {
     "Broken link": "Verbroken koppeling"
   },
+  "Buttons share the title row": {
+    "Buttons share the title row": ""
+  },
   "Cancel": {
     "Cancel": "Annuleren"
+  },
+  "Cards": {
+    "Cards": "Kaarten"
+  },
+  "Chip": {
+    "Chip": "Chip"
   },
   "Choose icon": {
     "Choose icon": "Pictogram kiezen"
@@ -56,6 +74,9 @@
   "Close": {
     "Close": "Sluiten"
   },
+  "Close Tab": {
+    "Close Tab": ""
+  },
   "Color": {
     "Color": "Kleur"
   },
@@ -64,6 +85,9 @@
   },
   "Confirm": {
     "Confirm": "Bevestigen"
+  },
+  "Copy": {
+    "Copy": "Kopiëren"
   },
   "Copy path": {
     "Copy path": "Pad kopiëren"
@@ -74,14 +98,26 @@
   "Created": {
     "Created": "Aangemaakt"
   },
+  "Custom": {
+    "Custom": "Aangepast"
+  },
   "Decrease": {
     "Decrease": "Verlagen"
+  },
+  "Default": {
+    "Default": "Standaard"
+  },
+  "Deleted": {
+    "Deleted": "Verwijderd"
   },
   "Descending": {
     "Descending": "Aflopend"
   },
   "Development": {
     "Development": "Ontwikkeling"
+  },
+  "Dimensions": {
+    "Dimensions": "Afmetingen"
   },
   "Drag to reorder": {
     "Drag to reorder": "Sleep om de volgorde te wijzigen"
@@ -94,6 +130,9 @@
   },
   "Enter filename...": {
     "Enter filename...": "Bestandsnaam invoeren..."
+  },
+  "Enter time": {
+    "Enter time": "Voer tijd in"
   },
   "File": {
     "File": "Bestand"
@@ -131,14 +170,26 @@
   "Grid view": {
     "Grid view": "Rasterweergave"
   },
+  "Handle": {
+    "Handle": ""
+  },
   "Hibernate": {
     "Hibernate": "Sluimerstand"
+  },
+  "Hidden": {
+    "Hidden": "Verborgen"
+  },
+  "Hide details": {
+    "Hide details": "Details verbergen"
   },
   "Hide keyboard": {
     "Hide keyboard": "Toetsenbord verbergen"
   },
   "Hide password": {
     "Hide password": "Wachtwoord verbergen"
+  },
+  "Hide preview": {
+    "Hide preview": "Voorbeeld verbergen"
   },
   "Hold longer to confirm": {
     "Hold longer to confirm": "Langer ingedrukt houden om te bevestigen"
@@ -152,11 +203,32 @@
   "Home": {
     "Home": "Persoonlijke map"
   },
+  "Host": {
+    "Host": "Host"
+  },
   "Hour": {
     "Hour": "Uur"
   },
   "Increase": {
     "Increase": "Verhogen"
+  },
+  "Inline": {
+    "Inline": "Inline"
+  },
+  "Integrated": {
+    "Integrated": ""
+  },
+  "Inverse Surface": {
+    "Inverse Surface": "Omgekeerd oppervlak"
+  },
+  "Jump to a folder you visited": {
+    "Jump to a folder you visited": "Ga naar een bezochte map"
+  },
+  "Last used": {
+    "Last used": "Laatst gebruikt"
+  },
+  "Layout": {
+    "Layout": "Indeling"
   },
   "List view": {
     "List view": "Lijstweergave"
@@ -169,6 +241,9 @@
   },
   "MB": {
     "MB": "MB"
+  },
+  "Match": {
+    "Match": "Overeenkomst"
   },
   "Maximize": {
     "Maximize": "Maximaliseren"
@@ -194,11 +269,26 @@
   "Navigation": {
     "Navigation": "Navigatie"
   },
+  "Nested chip": {
+    "Nested chip": "Geneste chip"
+  },
+  "New Tab": {
+    "New Tab": ""
+  },
   "New folder": {
     "New folder": "Nieuwe map"
   },
   "No locations found": {
     "No locations found": "Geen locaties gevonden"
+  },
+  "No matches": {
+    "No matches": "Geen overeenkomsten"
+  },
+  "No title area, close with Esc": {
+    "No title area, close with Esc": ""
+  },
+  "Nothing is at this location": {
+    "Nothing is at this location": "Er is niets op deze locatie"
   },
   "Numbers": {
     "Numbers": "Cijfers"
@@ -208,6 +298,15 @@
   },
   "Open": {
     "Open": "Openen"
+  },
+  "Open in large view": {
+    "Open in large view": "Openen in grote weergave"
+  },
+  "Open settings in": {
+    "Open settings in": ""
+  },
+  "Original location": {
+    "Original location": "Oorspronkelijke locatie"
   },
   "Overwrite": {
     "Overwrite": "Overschrijven"
@@ -227,6 +326,9 @@
   "Power Options": {
     "Power Options": "Energieopties"
   },
+  "Primary Container": {
+    "Primary Container": "Primaire container"
+  },
   "Quick Access": {
     "Quick Access": "Snelle toegang"
   },
@@ -238,6 +340,9 @@
   },
   "Rename": {
     "Rename": "Hernoemen"
+  },
+  "Reset to default": {
+    "Reset to default": "Terugzetten naar standaard"
   },
   "Restore": {
     "Restore": "Herstellen"
@@ -254,20 +359,35 @@
   "Search for a location...": {
     "Search for a location...": "Zoek een locatie..."
   },
+  "Search settings": {
+    "Search settings": "Instellingen doorzoeken"
+  },
   "Search...": {
     "Search...": "Zoeken..."
   },
   "Searching...": {
     "Searching...": "Zoeken..."
   },
+  "Secondary Container": {
+    "Secondary Container": "Secundaire container"
+  },
   "Select File": {
     "Select File": "Bestand selecteren"
+  },
+  "Select all": {
+    "Select all": "Alles selecteren"
   },
   "Select time": {
     "Select time": "Tijd selecteren"
   },
+  "Separate window": {
+    "Separate window": ""
+  },
   "Shift": {
     "Shift": "Shift"
+  },
+  "Show details": {
+    "Show details": "Details tonen"
   },
   "Show hidden files": {
     "Show hidden files": "Verborgen bestanden tonen"
@@ -287,17 +407,41 @@
   "Status": {
     "Status": "Status"
   },
+  "Surface": {
+    "Surface": "Oppervlak"
+  },
+  "Surface Container": {
+    "Surface Container": "Surface-container"
+  },
+  "Surface High": {
+    "Surface High": "Surface High"
+  },
+  "Surface Highest": {
+    "Surface Highest": "Surface Highest"
+  },
   "Suspend": {
     "Suspend": "Slaapstand"
   },
   "Switch User": {
     "Switch User": "Ander account"
   },
+  "Switch to clock": {
+    "Switch to clock": "Overschakelen naar klok"
+  },
+  "Switch to text input": {
+    "Switch to text input": "Overschakelen naar tekstinvoer"
+  },
   "System": {
     "System": "Systeem"
   },
   "TB": {
     "TB": "TB"
+  },
+  "Tertiary Container": {
+    "Tertiary Container": "Tertiaire container"
+  },
+  "Thin drag handle, right-click for actions": {
+    "Thin drag handle, right-click for actions": ""
   },
   "This folder could not be opened": {
     "This folder could not be opened": "Deze map kon niet worden geopend"
@@ -323,8 +467,20 @@
   "This item no longer exists": {
     "This item no longer exists": "Dit item bestaat niet meer"
   },
+  "This kind of location is not supported": {
+    "This kind of location is not supported": "Dit soort locatie wordt niet ondersteund"
+  },
+  "Today, %1": {
+    "Today, %1": "Vandaag, %1"
+  },
+  "Tooltip": {
+    "Tooltip": "Tooltip"
+  },
   "Type": {
     "Type": "Type"
+  },
+  "Type a path, ~ or an address such as sftp://host": {
+    "Type a path, ~ or an address such as sftp://host": "Typ een pad, ~ of een adres zoals sftp://host"
   },
   "Unknown": {
     "Unknown": "Onbekend"
@@ -332,14 +488,26 @@
   "Use this folder": {
     "Use this folder": "Deze map gebruiken"
   },
+  "Use ~ for your own home folder or type the full path": {
+    "Use ~ for your own home folder or type the full path": "Gebruik ~ voor je eigen persoonlijke map of typ het volledige pad"
+  },
+  "Window handle": {
+    "Window handle": ""
+  },
   "Workspace": {
     "Workspace": "Werkblad"
+  },
+  "Yesterday, %1": {
+    "Yesterday, %1": "Gisteren, %1"
   },
   "You do not have permission to do this": {
     "You do not have permission to do this": "Je hebt geen toestemming om dit te doen"
   },
   "You do not have permission to view this folder": {
     "You do not have permission to view this folder": "Je hebt geen toestemming om deze map te bekijken"
+  },
+  "inline popout separate window": {
+    "inline popout separate window": ""
   },
   "kB": {
     "kB": "kB"

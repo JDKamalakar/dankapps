@@ -4,12 +4,16 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtCore
 import Quickshell
+import "IconUrl.js" as IconUrl
 
 Singleton {
     id: root
 
     property var backend: null
 
+    readonly property int iconThemeRevision: Quickshell.iconThemeRevision
+
+    readonly property bool ready: backend?.ready ?? true
     readonly property url xdgCache: backend?.xdgCache ?? StandardPaths.standardLocations(StandardPaths.GenericCacheLocation)[0]
     readonly property url imagecache: backend?.imagecache ?? `${xdgCache}/imagecache`
 
@@ -33,9 +37,31 @@ Singleton {
     function resolveIconPath(iconName) {
         if (backend)
             return backend.resolveIconPath(iconName);
+        return themeIconUrl(iconName);
+    }
+
+    // Reads iconThemeRevision, so a binding that calls it re-runs when the icon theme changes.
+    function themeIconUrl(iconName, fallbackName) {
         if (!iconName)
             return "";
-        return Quickshell.iconPath(iconName, true) || "";
+        const url = (fallbackName ? Quickshell.iconPath(iconName, fallbackName) : Quickshell.iconPath(iconName, true)) || "";
+        return IconUrl.withRevision(url, iconThemeRevision);
+    }
+
+    function iconLoadSize(url, size, pixelRatio) {
+        return Math.ceil(IconUrl.loadSize(String(url || ""), size, pixelRatio));
+    }
+
+    // For an icon a transform draws up to scale times larger; a transform alone never raises the decode size.
+    function iconSourceSize(url, size, pixelRatio, scale) {
+        return IconUrl.stepSize(IconUrl.loadSize(String(url || ""), size * (scale || 1), pixelRatio));
+    }
+
+    function expandTilde(path) {
+        const text = String(path || "");
+        if (!text.startsWith("~"))
+            return text;
+        return strip(StandardPaths.standardLocations(StandardPaths.HomeLocation)[0]) + text.substring(1);
     }
 
     function copyPathToClipboard(path) {

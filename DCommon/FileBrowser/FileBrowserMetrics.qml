@@ -38,6 +38,7 @@ Singleton {
     readonly property real gridTileRadius: Style.cornerRadiusL
     readonly property real gridGap: Style.spacingM
     readonly property real gridNameSpacing: Style.spacingXS
+    readonly property real renameWidth: Style.sidebarWidth
 
     readonly property real columnPaneWidth: Style.sidebarWidth
     readonly property real columnMinPaneWidth: Style.sidebarWidth * 0.7
@@ -94,37 +95,47 @@ Singleton {
     readonly property real ownerColumnWidth: Style.spacingXL * 4
     readonly property real permissionsColumnWidth: Style.spacingXL * 4
     readonly property real locationColumnWidth: Style.spacingXL * 8
+    readonly property real matchColumnWidth: Style.spacingXL * 12
 
     readonly property real selectionFooterHeight: Style.buttonHeightS
     readonly property real emblemMinSize: Style.iconSizeSmall
     readonly property real emblemRatio: 0.3
+    readonly property real emblemMaxRatio: 0.6
+    readonly property real emblemInsetRatio: 0.06
     readonly property real hiddenOpacity: Style.pendingOpacity
     readonly property real skeletonOpacity: Style.pendingOpacity
     readonly property real rubberBandMinimum: Style.spacingS
 
     readonly property real sidebarWidth: Style.sidebarWidth
     readonly property int sidebarBreakpoint: Style.mediumBreakpoint
-    readonly property real sidebarPadding: Style.spacingM
+    readonly property real sidebarPadding: Math.max(Style.spacingXS, Style.windowChromeColumn - sidebarIconSize / 2 - sidebarRowInset)
     readonly property real sidebarIconSize: Style.buttonHeightXS + densityStepS
     readonly property real sidebarRowHeight: Math.max(Style.buttonHeightXS, Style.buttonHeightS + densityStepM)
     readonly property real sidebarRowRadius: Style.cornerRadiusM
+    readonly property real sidebarRowInset: Style.spacingXS
+    readonly property real sidebarRailWidth: sidebarIconSize + (sidebarRowInset + sidebarPadding) * 2
+    readonly property real sidebarIconOnlyBelow: sidebarRowHeight * 2
     readonly property real sidebarRowGap: Math.max(0, Style.groupedListGap + densityLevel * Style.spacingXXS)
     readonly property real sidebarGlyphSize: densityLevel < -1 ? Style.iconSizeSmall : Style.iconSizeMedium
     readonly property real usageWarnRatio: 0.9
+    readonly property int labelRevealDelay: 300
+    readonly property real labelRevealSpeed: 60
     readonly property real paneRadius: Style.windowRadius
     readonly property real paneMargin: Style.spacingM
     readonly property real paneMarginHorizontal: Style.spacingL
-    readonly property real menuWidth: Style.spacingXL * 9
-    readonly property real menuDividerHeight: Style.spacingS * 2
     readonly property real detailLabelWidth: Style.spacingXL * 5
     readonly property real splitterWidth: Style.spacingM
     readonly property real splitterHandleHeight: Style.iconSizeLarge
-    readonly property real menuMargin: Style.spacingL
     readonly property real pickerWidth: Style.launcherWidthLarge
     readonly property real pickerHeight: Style.launcherHeightDefault + Style.spacingXL
     readonly property real pickerMinWidth: Style.launcherWidthMicro
     readonly property real pickerMinHeight: Style.smallBreakpoint
     readonly property real pickerScreenFraction: 0.9
+    readonly property real pickerCardPadding: Style.spacingS
+    readonly property real pickerSearchMinWidth: Style.sidebarWidth * 0.75
+    readonly property real pickerSearchMaxWidth: Style.sidebarWidth * 1.6
+    readonly property real pickerSearchShare: 0.36
+    readonly property real pickerSearchCollapseBelow: Style.sidebarWidth * 1.8
     readonly property int settleInterval: 150
     readonly property int countPrefetchScreens: 3
     readonly property int skeletonDelay: 150
@@ -139,5 +150,11 @@ Singleton {
     readonly property real suggestionMinWidth: Style.launcherWidthMicro * 0.6
     readonly property int completionLimit: 500
 
-    readonly property bool animationsEnabled: !Style.reduceMotion && Style.currentAnimationBaseDuration > 0
+    readonly property bool animationsEnabled: !Style.reduceMotion
+
+    property url richPreviewViewer: ""
+    property var richPreviewSupports: null
+    property var previewExpandSupports: null
+    property var previewExpandAction: null
+    property bool previewOverlayOpen: false
 }

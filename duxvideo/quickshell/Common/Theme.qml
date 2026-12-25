@@ -15,6 +15,7 @@ Singleton {
 
     readonly property string defaultFontFamily: Fonts.sans
     readonly property string defaultMonoFontFamily: Fonts.mono
+    readonly property string defaultDisplayFontFamily: Fonts.display
 
     // "auto" follows DMS dynamic colors mode; no preference falls back to dark
     readonly property bool isLightMode: {
@@ -451,8 +452,27 @@ Singleton {
     readonly property real chipIconSize: 18
     readonly property real buttonGroupExpandRatio: 0.15
 
-    property string fontFamily: systemFontFamily !== "" ? systemFontFamily : ((dmsSettings && dmsSettings.fontFamily) ? dmsSettings.fontFamily : defaultFontFamily)
-    property string monoFontFamily: Quickshell.env("DPLAY_MONO_FONT") || ((dmsSettings && dmsSettings.monoFontFamily) ? dmsSettings.monoFontFamily : defaultMonoFontFamily)
+    property string fontFamily: {
+        if (SettingsData.fontSource === "system")
+            return Fonts.system;
+        if (SettingsData.fontSource === "custom")
+            return SettingsData.fontFamily || defaultFontFamily;
+        return systemFontFamily !== "" ? systemFontFamily : ((dmsSettings && dmsSettings.fontFamily) ? dmsSettings.fontFamily : defaultFontFamily);
+    }
+    property string monoFontFamily: {
+        if (SettingsData.fontSource === "system")
+            return Fonts.systemMono;
+        if (SettingsData.fontSource === "custom")
+            return SettingsData.monoFontFamily || defaultMonoFontFamily;
+        return Quickshell.env("DPLAY_MONO_FONT") || ((dmsSettings && dmsSettings.monoFontFamily) ? dmsSettings.monoFontFamily : defaultMonoFontFamily);
+    }
+    property string displayFontFamily: {
+        if (SettingsData.fontSource === "system")
+            return defaultDisplayFontFamily;
+        if (SettingsData.fontSource === "custom")
+            return SettingsData.displayFontFamily || defaultDisplayFontFamily;
+        return (dmsSettings && dmsSettings.displayFontFamily) ? dmsSettings.displayFontFamily : defaultDisplayFontFamily;
+    }
     readonly property int fontWeight: (SettingsData.fontWeight && SettingsData.fontWeight > 0) ? SettingsData.fontWeight : Font.Normal
     readonly property int fontWeightMedium: shiftedFontWeight(Font.Medium)
     readonly property int fontWeightBold: shiftedFontWeight(Font.Bold)
@@ -505,7 +525,10 @@ Singleton {
         return withAlpha(blended, Math.max(0.3, blended.a));
     }
 
-    readonly property int currentAnimationBaseDuration: SettingsData.animationDuration
+    readonly property var motionDurationScales: [0.5, 0.75, 1, 1.5, 2]
+    readonly property bool motionOff: SettingsData.motionDuration < 0
+    readonly property real motionScale: motionOff ? 0 : (motionDurationScales[SettingsData.motionDuration] ?? 1)
+    readonly property int currentAnimationBaseDuration: motionOff ? 0 : Math.round((SettingsData.animationDuration || 250) * motionScale)
     readonly property int currentAnimationSpeed: currentAnimationBaseDuration > 0 ? Style.AnimationSpeed.Custom : Style.AnimationSpeed.None
     readonly property int shorterDuration: Math.round(currentAnimationBaseDuration * 0.2)
     readonly property int shortDuration: Math.round(currentAnimationBaseDuration * 0.3)

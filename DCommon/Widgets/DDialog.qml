@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Window
 import qs.DCommon.Common
+import "../Common/FocusNavigation.js" as FocusNavigation
 
 FocusScope {
     id: root
@@ -15,9 +16,9 @@ FocusScope {
     property bool popout: false
     property bool opened: true
     readonly property bool nativeWindow: windowControls !== null
-    property real contentSpacing: nativeWindow || popout ? Style.spacingM : Style.spacingL
-    property real actionSpacing: nativeWindow || popout ? contentSpacing : Style.spacingXL
-    property real padding: nativeWindow || popout ? Style.spacingL : Style.spacingXL
+    property real contentSpacing: Style.spacingM
+    property real actionSpacing: contentSpacing
+    property real padding: Style.spacingL
     property real maximumWidth: Style.dialogMaxWidth
     property real maximumHeight: Infinity
     property color surfaceColor: nativeWindow ? Style.cardSurface : Style.hostSurface
@@ -38,7 +39,7 @@ FocusScope {
 
     implicitWidth: maximumWidth
     implicitHeight: bodyTop + scrollBody.implicitHeight + actionFlow.implicitHeight + padding + (actionFlow.implicitHeight > 0 ? actionSpacing : 0)
-    focus: true
+    focus: embedded || opened
     Accessible.role: Accessible.Dialog
     Accessible.name: title
     Accessible.description: supportingText
@@ -83,17 +84,45 @@ FocusScope {
     }
 
     readonly property Item windowActiveFocusItem: root.Window.window?.activeFocusItem ?? null
-    onWindowActiveFocusItemChanged: revealFocus()
+    onWindowActiveFocusItemChanged: {
+        revealFocus();
+        if (!overlayOpen)
+            return;
+        if (FocusNavigation.keepsFocus(root, windowActiveFocusItem))
+            lastFocused = windowActiveFocusItem;
+        else
+            Qt.callLater(reclaimFocus);
+    }
+
+    // An overlay shares its window with the app and a FocusScope doesn't fence Tab, so focus would walk out behind
+    // the scrim, where Escape no longer reaches the dialog. Past either end it wraps instead.
+    readonly property bool overlayOpen: !embedded && opened && visible
+    property real overlayOpenedAt: 0
+    property Item lastFocused: null
+    onOverlayOpenChanged: {
+        overlayOpenedAt = overlayOpen ? Date.now() : 0;
+        lastFocused = null;
+    }
+
+    function reclaimFocus() {
+        const item = windowActiveFocusItem;
+        if (!overlayOpen || !item || FocusNavigation.keepsFocus(root, item))
+            return;
+        const stops = FocusNavigation.tabStops(surface);
+        const target = lastFocused === stops[0] ? stops[stops.length - 1] : stops[0];
+        (target ?? root).forceActiveFocus(Qt.TabFocusReason);
+    }
 
     data: [
         Rectangle {
             anchors.fill: parent
             visible: !root.embedded && (root.opened || opacity > 0)
-            color: Style.scrimColor
+            color: Style.backdropColor
             opacity: root.opened ? Style.scrimAlpha : 0
 
             MouseArea {
                 anchors.fill: parent
+                hoverEnabled: true
                 onClicked: {
                     if (root.closeEnabled)
                         root.rejected();
@@ -101,7 +130,7 @@ FocusScope {
             }
 
             Behavior on opacity {
-                enabled: !Style.reduceMotion && Style.currentAnimationSpeed !== Style.AnimationSpeed.None
+                enabled: !Style.reduceMotion
                 DAnim {
                     duration: Style.expressiveDurations.expressiveEffects
                     easing.bezierCurve: Style.expressiveCurves.expressiveEffects
@@ -121,14 +150,14 @@ FocusScope {
             opacity: root.embedded || root.opened ? 1 : 0
 
             Behavior on entryScale {
-                enabled: !root.embedded && !Style.reduceMotion && Style.currentAnimationSpeed !== Style.AnimationSpeed.None
+                enabled: !root.embedded && !Style.reduceMotion
                 DAnim {
                     duration: Style.expressiveDurations.expressiveDefaultSpatial
                     easing.bezierCurve: Style.expressiveCurves.expressiveDefaultSpatial
                 }
             }
             Behavior on opacity {
-                enabled: !root.embedded && !Style.reduceMotion && Style.currentAnimationSpeed !== Style.AnimationSpeed.None
+                enabled: !root.embedded && !Style.reduceMotion
                 DAnim {
                     duration: Style.expressiveDurations.expressiveEffects
                     easing.bezierCurve: Style.expressiveCurves.expressiveEffects
@@ -149,6 +178,7 @@ FocusScope {
             MouseArea {
                 anchors.fill: parent
                 enabled: !root.embedded
+                hoverEnabled: true
             }
 
             DWindowHeader {
@@ -165,8 +195,9 @@ FocusScope {
                 titleWeight: root.nativeWindow ? Style.fontWeightMedium : Style.fontWeight
                 wrapTitle: !root.nativeWindow
                 horizontalPadding: root.nativeWindow ? -1 : 0
-                verticalPadding: root.nativeWindow ? Style.windowInset : Style.spacingXS
+                verticalPadding: root.nativeWindow ? Style.windowInset : 0
                 closeEnabled: root.closeEnabled
+                closeVisible: root.nativeWindow
                 onCloseRequested: root.rejected()
             }
 

@@ -27,7 +27,7 @@ ShellRoot {
         DC.Style.settings = SettingsData;
         DC.Paths.backend = Paths;
         DC.Host.files = FilesService;
-        DC.Host.ownWindowDecorations = Qt.binding(() => SettingsData.windowTitleBars);
+        DC.Host.ownWindowDecorations = Qt.binding(() => !SettingsData.windowTitleBars);
     }
 
     ImageViewerWindow {

@@ -35,12 +35,6 @@ Text {
         }
     }
 
-    readonly property var standardAnimation: {
-        "duration": Appearance.anim.durations.normal,
-        "easing.type": Easing.BezierSpline,
-        "easing.bezierCurve": Appearance.anim.curves.standard
-    }
-
     color: Style.surfaceText
     font.pixelSize: Appearance.fontSize.normal
     font.family: resolvedFontFamily
@@ -53,10 +47,11 @@ Text {
     renderTypeQuality: resolvedRenderQuality
 
     Behavior on opacity {
+        enabled: !Style.reduceMotion
         NumberAnimation {
-            duration: standardAnimation.duration
-            easing.type: standardAnimation["easing.type"]
-            easing.bezierCurve: standardAnimation["easing.bezierCurve"]
+            duration: Style.expressiveDurations.expressiveSlowEffects
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Style.expressiveCurves.expressiveSlowEffects
         }
     }
 }

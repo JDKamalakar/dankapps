@@ -1,3 +1,21 @@
+## v0.8.0
+
+- `[feat]` Brand-new OTT-style playlist mode with split streaming layout, poster view, episode grid, and linked season grouping
+- `[feat]` Online metadata fetching for OTT playlist mode (LiveChart.me & Jikan/MAL for anime; TMDB & TheTVDB for movies/TV) with seasons, cast, characters, and media tabs
+- `[feat]` Upgraded app sidebar (`AppSidebarRail`) across all DUX apps to match the Settings sidebar style (circular accented icon badges, `Theme.selectedContainer` active state, ripple feedback, keyboard-only focus ring, smooth first/mid/last corner morph, thinner/longer in-sidebar floating reveal pill)
+- `[feat]` Unified Settings slider UI across all apps (top-right value label with click-to-edit on editable sliders; `0.5px` stepped Focus Ring thickness slider with stops)
+- `[feat]` Wired `Window layout` mode (`Integrated` / `Handle` / `Hidden`) with drag handle pill (`OpenHandCursor` / `ClosedHandCursor`), `Ctrl+Q` close shortcut, smooth disabled subtitle animation, and fixed inverted `ownWindowDecorations` binding across all apps
+- `[feat]` Custom theme JSON picker now uses the in-app `DCommon.FileBrowser` `FileBrowserModal` instead of the system portal; animated `colorSource`, `Typography`, and `Motion` row transitions
+- `[feat]` Added Typography **Family**, **Monospace family**, and **Display family** dropdowns (hiding Weight/Scale in Auto mode) and updated Motion duration options (`Off`, `Shorter`, `Short`, `Medium`, `Long`, `Longer`) across all apps
+- `[feat]` Added OTT Media tab right-click menu (**Set as season poster** / **Set as season playlist cover**) with selected frame and `Poster` / `Cover` badge UI
+- `[feat]` Added search bar, fixed scrollable height, and single-line marquee scrolling to **Save to playlist**, **Move to playlist**, and **Link Season** popups (restyled **Link Season** to match **Save to playlist**)
+- `[feat]` Added `Esc` back-navigation from any playlist or album/folder to its parent category page and smoothed floating sidebar transition in OTT mode
+- `[fix]` Reorganized Video Settings **Playback** and **Library & folders** tabs (removed duplicate cards, moved Library/OTT/Metadata cards to proper sections, wired `autoHideControls`, updated `Extended volume` description)
+- `[fix]` Fixed stale Series and Season dropdown button labels in the metadata editor after selection (`DDropdown` binding break)
+- `[fix]` Fixed duplicate `Current` badge on anime Seasons tab, excluded current playlist from **Link Season**, and fixed season linking metadata/cover fetch (`ottAnimeProviderPriority` / `ottNonAnimeProviderPriority` + direct detail flags)
+- `[fix]` Fixed OTT Episodes selection (`selectedPaths`, `toggleSelect`, checkbox z-order, inset selection frame) and added selection UI to Quick Access playlist cards
+- `[fix]` Updated `DCommon` to latest `dux-qml-common` with backward-compat radius/`reserveText` properties and open-dropdown marquee scroll
+
 ## v0.7.0
 
 - `[feat]` Audio & Subtitle `DDropdown` selectors with live `MediaPlayer` track switching and external subtitle file picker

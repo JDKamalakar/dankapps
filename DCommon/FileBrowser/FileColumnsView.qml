@@ -67,6 +67,10 @@ Item {
         return currentList()?.visibleRange() ?? [0, -1];
     }
 
+    function scrollPreview(direction) {
+        trailingPreview.item?.scrollPage(direction);
+    }
+
     function logicalX(depth) {
         return depth * columnWidth;
     }
@@ -315,14 +319,16 @@ Item {
             Behavior on slide {
                 enabled: FileBrowserMetrics.animationsEnabled && !column.leaving
                 DAnim {
-                    duration: Style.expressiveDurations.expressiveFastSpatial
+                    duration: Style.expressiveDurations.expressiveSlowEffects
+                    easing.bezierCurve: Style.expressiveCurves.expressiveSlowEffects
                 }
             }
 
             Behavior on span {
                 enabled: FileBrowserMetrics.animationsEnabled && !column.leaving
                 DAnim {
-                    duration: Style.expressiveDurations.expressiveFastSpatial
+                    duration: Style.expressiveDurations.expressiveSlowEffects
+                    easing.bezierCurve: Style.expressiveCurves.expressiveSlowEffects
                 }
             }
 
@@ -334,7 +340,8 @@ Item {
                         target: column
                         property: "span"
                         to: 0
-                        duration: Style.expressiveDurations.expressiveFastSpatial
+                        duration: Style.expressiveDurations.expressiveSlowEffects
+                        easing.bezierCurve: Style.expressiveCurves.expressiveSlowEffects
                     }
 
                     DAnim {
@@ -366,6 +373,14 @@ Item {
 
                 interval: FileBrowserMetrics.settleInterval
                 onTriggered: column.requestVisible()
+            }
+
+            Connections {
+                target: columns.body
+
+                function onThumbnailSizeChanged() {
+                    settle.restart();
+                }
             }
 
             Connections {
@@ -441,6 +456,7 @@ Item {
                 anchors.bottom: parent.bottom
                 anchors.left: parent.left
                 width: columns.columnWidth - Style.dividerWidth
+                sidewaysTarget: strip
                 selection: column.active ? columns.body.selection : column.ownSelection
                 iconSize: columns.body.iconSize
                 zoom: columns.body.zoom
@@ -451,7 +467,7 @@ Item {
                 singleClickActivates: column.active && columns.body.singleClickActivates
                 nameHighlight: column.active ? columns.body.nameHighlight : ""
                 multiSelect: column.active && columns.body.multiSelect
-                dragEnabled: column.active && columns.body.dragEnabled
+                dragEnabled: columns.body.dragEnabled && !column.leaving
                 dropEnabled: columns.body.dropEnabled && !column.leaving
                 model: column.model.entries
                 onItemClicked: (index, modifiers) => {
@@ -492,8 +508,13 @@ Item {
                     columns.body.forwardItemMenu(list, index, pointX, pointY, modifiers);
                 }
                 onItemDragStarted: index => {
-                    if (column.active)
+                    if (column.active) {
                         columns.body.startDrag(index);
+                        return;
+                    }
+                    const entry = column.entryAt(index);
+                    if (entry)
+                        columns.body.dragRequested([entry.path], entry);
                 }
                 onItemDropped: (index, drop) => {
                     const entry = column.entryAt(index);
@@ -507,6 +528,7 @@ Item {
                 }
                 onRenameSubmitted: (target, name) => columns.body.finishRename(target, name)
                 onRenameCancelled: columns.body.finishRename("", "")
+                onRenameDismissed: columns.body.dismissRename()
                 onContentYChanged: settle.restart()
                 onCountChanged: settle.restart()
 
@@ -604,7 +626,8 @@ Item {
 
             target: strip
             property: "contentX"
-            duration: Style.expressiveDurations.expressiveFastSpatial
+            duration: Style.expressiveDurations.expressiveDefaultSpatial
+            easing.bezierCurve: Style.expressiveCurves.expressiveDefaultSpatial
             onRunningChanged: {
                 if (!running)
                     columns.settleStrip();
@@ -618,6 +641,8 @@ Item {
             height: strip.height
 
             Loader {
+                id: trailingPreview
+
                 x: columns.physicalX(columns.activeEnd + FileBrowserMetrics.contentSpacing, width)
                 width: Math.max(0, columns.trailingWidth - FileBrowserMetrics.contentSpacing)
                 height: lane.height

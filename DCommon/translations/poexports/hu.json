@@ -2,8 +2,17 @@
   "%1 items": {
     "%1 items": "%1 elem"
   },
+  "%1 of %2": {
+    "%1 of %2": "%1 / %2"
+  },
   "%1 selected": {
     "%1 selected": "%1 kiválasztva"
+  },
+  "%1 × %2": {
+    "%1 × %2": "%1 × %2"
+  },
+  "%1, %2": {
+    "%1, %2": "%1, %2"
   },
   "1 item": {
     "1 item": "1 elem"
@@ -18,7 +27,7 @@
     "A name cannot be empty or contain a slash": "A név nem lehet üres, és nem tartalmazhat perjelet"
   },
   "AM": {
-    "AM": "DE"
+    "AM": "de."
   },
   "Actions": {
     "Actions": "Műveletek"
@@ -41,8 +50,17 @@
   "Broken link": {
     "Broken link": "Törött hivatkozás"
   },
+  "Buttons share the title row": {
+    "Buttons share the title row": ""
+  },
   "Cancel": {
     "Cancel": "Mégse"
+  },
+  "Cards": {
+    "Cards": "Kártyák"
+  },
+  "Chip": {
+    "Chip": "Chip"
   },
   "Choose icon": {
     "Choose icon": "Ikon kiválasztása"
@@ -56,6 +74,9 @@
   "Close": {
     "Close": "Bezárás"
   },
+  "Close Tab": {
+    "Close Tab": ""
+  },
   "Color": {
     "Color": "Szín"
   },
@@ -64,6 +85,9 @@
   },
   "Confirm": {
     "Confirm": "Megerősítés"
+  },
+  "Copy": {
+    "Copy": "Másolás"
   },
   "Copy path": {
     "Copy path": "Útvonal másolása"
@@ -74,14 +98,26 @@
   "Created": {
     "Created": "Létrehozva"
   },
+  "Custom": {
+    "Custom": "Egyéni"
+  },
   "Decrease": {
     "Decrease": "Csökkentés"
+  },
+  "Default": {
+    "Default": "Alapértelmezett"
+  },
+  "Deleted": {
+    "Deleted": "Törölve"
   },
   "Descending": {
     "Descending": "Csökkenő"
   },
   "Development": {
     "Development": "Fejlesztés"
+  },
+  "Dimensions": {
+    "Dimensions": "Méretek"
   },
   "Drag to reorder": {
     "Drag to reorder": "Húzd az átrendezéshez"
@@ -94,6 +130,9 @@
   },
   "Enter filename...": {
     "Enter filename...": "Írd be a fájlnevet…"
+  },
+  "Enter time": {
+    "Enter time": "Add meg az időt"
   },
   "File": {
     "File": "Fájl"
@@ -131,14 +170,26 @@
   "Grid view": {
     "Grid view": "Rácsnézet"
   },
+  "Handle": {
+    "Handle": ""
+  },
   "Hibernate": {
     "Hibernate": "Hibernálás"
+  },
+  "Hidden": {
+    "Hidden": "Rejtett"
+  },
+  "Hide details": {
+    "Hide details": "Részletek elrejtése"
   },
   "Hide keyboard": {
     "Hide keyboard": "Billentyűzet elrejtése"
   },
   "Hide password": {
     "Hide password": "Jelszó elrejtése"
+  },
+  "Hide preview": {
+    "Hide preview": "Előnézet elrejtése"
   },
   "Hold longer to confirm": {
     "Hold longer to confirm": "Tartsd lenyomva a megerősítéshez"
@@ -152,11 +203,32 @@
   "Home": {
     "Home": "Kezdőlap"
   },
+  "Host": {
+    "Host": "Gép"
+  },
   "Hour": {
     "Hour": "Óra"
   },
   "Increase": {
     "Increase": "Növelés"
+  },
+  "Inline": {
+    "Inline": "Beágyazott"
+  },
+  "Integrated": {
+    "Integrated": ""
+  },
+  "Inverse Surface": {
+    "Inverse Surface": "Inverz felület"
+  },
+  "Jump to a folder you visited": {
+    "Jump to a folder you visited": "Ugrás egy korábban meglátogatott mappába"
+  },
+  "Last used": {
+    "Last used": "Legutóbb használt"
+  },
+  "Layout": {
+    "Layout": "Elrendezés"
   },
   "List view": {
     "List view": "Listanézet"
@@ -169,6 +241,9 @@
   },
   "MB": {
     "MB": "MB"
+  },
+  "Match": {
+    "Match": "Egyezés"
   },
   "Maximize": {
     "Maximize": "Maximalizálás"
@@ -194,11 +269,26 @@
   "Navigation": {
     "Navigation": "Navigáció"
   },
+  "Nested chip": {
+    "Nested chip": "Beágyazott chip"
+  },
+  "New Tab": {
+    "New Tab": ""
+  },
   "New folder": {
     "New folder": "Új mappa"
   },
   "No locations found": {
     "No locations found": "Nem találhatók helyek"
+  },
+  "No matches": {
+    "No matches": "Nincs találat"
+  },
+  "No title area, close with Esc": {
+    "No title area, close with Esc": ""
+  },
+  "Nothing is at this location": {
+    "Nothing is at this location": "Ezen a helyen semmi sincs"
   },
   "Numbers": {
     "Numbers": "Számok"
@@ -209,6 +299,15 @@
   "Open": {
     "Open": "Megnyitás"
   },
+  "Open in large view": {
+    "Open in large view": "Megnyitás nagy nézetben"
+  },
+  "Open settings in": {
+    "Open settings in": ""
+  },
+  "Original location": {
+    "Original location": "Eredeti hely"
+  },
   "Overwrite": {
     "Overwrite": "Felülírás"
   },
@@ -216,7 +315,7 @@
     "Owner": "Tulajdonos"
   },
   "PM": {
-    "PM": "DÉ"
+    "PM": "du."
   },
   "Permissions": {
     "Permissions": "Engedélyek"
@@ -226,6 +325,9 @@
   },
   "Power Options": {
     "Power Options": "Főkapcsoló lehetőségek"
+  },
+  "Primary Container": {
+    "Primary Container": "Elsődleges tároló"
   },
   "Quick Access": {
     "Quick Access": "Gyorselérés"
@@ -238,6 +340,9 @@
   },
   "Rename": {
     "Rename": "Átnevezés"
+  },
+  "Reset to default": {
+    "Reset to default": "Alapértelmezés visszaállítása"
   },
   "Restore": {
     "Restore": "Visszaállítás"
@@ -254,20 +359,35 @@
   "Search for a location...": {
     "Search for a location...": "Hely keresése…"
   },
+  "Search settings": {
+    "Search settings": "Beállítások keresése"
+  },
   "Search...": {
     "Search...": "Keresés…"
   },
   "Searching...": {
     "Searching...": "Keresés…"
   },
+  "Secondary Container": {
+    "Secondary Container": "Másodlagos konténer"
+  },
   "Select File": {
     "Select File": "Fájl kiválasztása"
+  },
+  "Select all": {
+    "Select all": "Összes kijelölése"
   },
   "Select time": {
     "Select time": "Idő kiválasztása"
   },
+  "Separate window": {
+    "Separate window": ""
+  },
   "Shift": {
     "Shift": "Shift"
+  },
+  "Show details": {
+    "Show details": "Részletek megjelenítése"
   },
   "Show hidden files": {
     "Show hidden files": "Rejtett fájlok megjelenítése"
@@ -287,17 +407,41 @@
   "Status": {
     "Status": "Állapot"
   },
+  "Surface": {
+    "Surface": "Felület"
+  },
+  "Surface Container": {
+    "Surface Container": "Felszíni tároló"
+  },
+  "Surface High": {
+    "Surface High": "Magas felszín"
+  },
+  "Surface Highest": {
+    "Surface Highest": "Legmagasabb felszín"
+  },
   "Suspend": {
     "Suspend": "Felfüggesztés"
   },
   "Switch User": {
     "Switch User": "Felhasználóváltás"
   },
+  "Switch to clock": {
+    "Switch to clock": "Váltás órára"
+  },
+  "Switch to text input": {
+    "Switch to text input": "Váltás szövegbevitelre"
+  },
   "System": {
     "System": "Rendszer"
   },
   "TB": {
     "TB": "TB"
+  },
+  "Tertiary Container": {
+    "Tertiary Container": "Harmadlagos tároló"
+  },
+  "Thin drag handle, right-click for actions": {
+    "Thin drag handle, right-click for actions": ""
   },
   "This folder could not be opened": {
     "This folder could not be opened": "A mappa nem nyitható meg"
@@ -323,8 +467,20 @@
   "This item no longer exists": {
     "This item no longer exists": "Ez az elem már nem létezik"
   },
+  "This kind of location is not supported": {
+    "This kind of location is not supported": "Ez a helytípus nem támogatott"
+  },
+  "Today, %1": {
+    "Today, %1": "Ma, %1"
+  },
+  "Tooltip": {
+    "Tooltip": "Buboréksúgó"
+  },
   "Type": {
     "Type": "Típus"
+  },
+  "Type a path, ~ or an address such as sftp://host": {
+    "Type a path, ~ or an address such as sftp://host": "Írj be egy útvonalat, „~” jelet vagy egy címet, például: sftp://kiszolgalo"
   },
   "Unknown": {
     "Unknown": "Ismeretlen"
@@ -332,14 +488,26 @@
   "Use this folder": {
     "Use this folder": "Mappa használata"
   },
+  "Use ~ for your own home folder or type the full path": {
+    "Use ~ for your own home folder or type the full path": "Használd a „~” jelet a saját mappádhoz, vagy írd be a teljes útvonalat"
+  },
+  "Window handle": {
+    "Window handle": ""
+  },
   "Workspace": {
     "Workspace": "Munkaterület"
+  },
+  "Yesterday, %1": {
+    "Yesterday, %1": "Tegnap, %1"
   },
   "You do not have permission to do this": {
     "You do not have permission to do this": "Nincs jogosultságod a művelet végrehajtásához"
   },
   "You do not have permission to view this folder": {
     "You do not have permission to view this folder": "Nincs jogosultságod a mappa megtekintéséhez"
+  },
+  "inline popout separate window": {
+    "inline popout separate window": ""
   },
   "kB": {
     "kB": "kB"

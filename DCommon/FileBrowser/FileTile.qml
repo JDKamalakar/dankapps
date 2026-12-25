@@ -32,6 +32,8 @@ FileItemSurface {
     renaming: (view?.renamingPath ?? "") === path
 
     Column {
+        id: stack
+
         anchors.top: parent.top
         anchors.topMargin: FileBrowserMetrics.gridTileVerticalPadding
         anchors.horizontalCenter: parent.horizontalCenter
@@ -69,7 +71,7 @@ FileItemSurface {
             text: tile.highlight === "" ? (tile.view?.fitName(shown, tile.isDir) ?? shown) : FileFormat.highlight(shown, tile.highlight, tile.selected ? tile.contentColor : Style.primary)
             textFormat: tile.highlight === "" ? Text.PlainText : Text.StyledText
             color: tile.contentColor
-            font.pixelSize: Style.fontSizeSmall
+            font.pixelSize: FileBrowserSettings.fileNamePixelSize
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
             maximumLineCount: 2
@@ -86,6 +88,7 @@ FileItemSurface {
             font.pixelSize: Style.fontSizeSmall
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
+            wrapMode: Text.NoWrap
         }
 
         Loader {
@@ -93,10 +96,13 @@ FileItemSurface {
             active: tile.renaming
             sourceComponent: InlineRename {
                 width: parent.width
+                multiline: true
+                maxHeight: Math.max(Style.buttonHeightXXS, tile.height - stack.anchors.topMargin - visual.height - stack.spacing - FileBrowserMetrics.gridTileVerticalPadding)
                 name: tile.name
                 isDir: tile.isDir
                 onCommitted: name => tile.view.renameSubmitted(tile.path, name)
                 onCancelled: tile.view.renameCancelled()
+                onDismissed: tile.view.renameDismissed()
                 Component.onCompleted: begin()
             }
         }

@@ -30,7 +30,7 @@ ShellRoot {
         DC.Style.theme = Theme;
         DC.Style.settings = SettingsData;
         DC.Paths.backend = Paths;
-        DC.Host.ownWindowDecorations = Qt.binding(() => SettingsData.windowTitleBars);
+        DC.Host.ownWindowDecorations = Qt.binding(() => !SettingsData.windowTitleBars);
     }
 
     function ownToplevel() {

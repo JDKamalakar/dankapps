@@ -2,8 +2,17 @@
   "%1 items": {
     "%1 items": "%1 عناصر"
   },
+  "%1 of %2": {
+    "%1 of %2": "%1 من %2"
+  },
   "%1 selected": {
     "%1 selected": "تم تحديد %1"
+  },
+  "%1 × %2": {
+    "%1 × %2": "%1 × %2"
+  },
+  "%1, %2": {
+    "%1, %2": "%1، %2"
   },
   "1 item": {
     "1 item": "عنصر واحد"
@@ -41,8 +50,17 @@
   "Broken link": {
     "Broken link": "رابط معطل"
   },
+  "Buttons share the title row": {
+    "Buttons share the title row": ""
+  },
   "Cancel": {
     "Cancel": "إلغاء"
+  },
+  "Cards": {
+    "Cards": "البطاقات"
+  },
+  "Chip": {
+    "Chip": "شريحة"
   },
   "Choose icon": {
     "Choose icon": "اختيار أيقونة"
@@ -56,6 +74,9 @@
   "Close": {
     "Close": "اغلاق"
   },
+  "Close Tab": {
+    "Close Tab": ""
+  },
   "Color": {
     "Color": "اللون"
   },
@@ -64,6 +85,9 @@
   },
   "Confirm": {
     "Confirm": "تأكيد"
+  },
+  "Copy": {
+    "Copy": "نسخ"
   },
   "Copy path": {
     "Copy path": "نسخ المسار"
@@ -74,14 +98,26 @@
   "Created": {
     "Created": "تم الإنشاء"
   },
+  "Custom": {
+    "Custom": "خيار مخصص"
+  },
   "Decrease": {
     "Decrease": "إنقاص"
+  },
+  "Default": {
+    "Default": "الخيار الافتراضي"
+  },
+  "Deleted": {
+    "Deleted": "محذوف"
   },
   "Descending": {
     "Descending": "تنازلي"
   },
   "Development": {
     "Development": "البرمجة"
+  },
+  "Dimensions": {
+    "Dimensions": "الأبعاد"
   },
   "Drag to reorder": {
     "Drag to reorder": "اسحب لإعادة الترتيب"
@@ -94,6 +130,9 @@
   },
   "Enter filename...": {
     "Enter filename...": "أدخل اسم الملف..."
+  },
+  "Enter time": {
+    "Enter time": "أدخل الوقت"
   },
   "File": {
     "File": "ملف"
@@ -131,14 +170,26 @@
   "Grid view": {
     "Grid view": "عرض الشبكة"
   },
+  "Handle": {
+    "Handle": ""
+  },
   "Hibernate": {
     "Hibernate": "إسبات"
+  },
+  "Hidden": {
+    "Hidden": "مخفي"
+  },
+  "Hide details": {
+    "Hide details": "إخفاء التفاصيل"
   },
   "Hide keyboard": {
     "Hide keyboard": "إخفاء لوحة المفاتيح"
   },
   "Hide password": {
     "Hide password": "إخفاء كلمة المرور"
+  },
+  "Hide preview": {
+    "Hide preview": "إخفاء المعاينة"
   },
   "Hold longer to confirm": {
     "Hold longer to confirm": "اضغط لفترة أطول للتأكيد"
@@ -152,11 +203,32 @@
   "Home": {
     "Home": "الرئيسية"
   },
+  "Host": {
+    "Host": "المضيف"
+  },
   "Hour": {
     "Hour": "ساعة"
   },
   "Increase": {
     "Increase": "زيادة"
+  },
+  "Inline": {
+    "Inline": "ضمن السطر"
+  },
+  "Integrated": {
+    "Integrated": ""
+  },
+  "Inverse Surface": {
+    "Inverse Surface": "سطح معكوس"
+  },
+  "Jump to a folder you visited": {
+    "Jump to a folder you visited": "الانتقال إلى مجلد قمت بزيارته"
+  },
+  "Last used": {
+    "Last used": "آخر استخدام"
+  },
+  "Layout": {
+    "Layout": "التخطيط"
   },
   "List view": {
     "List view": "عرض القائمة"
@@ -169,6 +241,9 @@
   },
   "MB": {
     "MB": "ميجابايت"
+  },
+  "Match": {
+    "Match": "مطابقة"
   },
   "Maximize": {
     "Maximize": "تكبير"
@@ -194,11 +269,26 @@
   "Navigation": {
     "Navigation": "التنقل"
   },
+  "Nested chip": {
+    "Nested chip": "شريحة متداخلة"
+  },
+  "New Tab": {
+    "New Tab": ""
+  },
   "New folder": {
     "New folder": "مجلد جديد"
   },
   "No locations found": {
     "No locations found": "لم يتم العثور على مواقع"
+  },
+  "No matches": {
+    "No matches": "لا توجد نتائج"
+  },
+  "No title area, close with Esc": {
+    "No title area, close with Esc": ""
+  },
+  "Nothing is at this location": {
+    "Nothing is at this location": "لا يوجد شيء في هذا الموقع"
   },
   "Numbers": {
     "Numbers": "أرقام"
@@ -208,6 +298,15 @@
   },
   "Open": {
     "Open": "فتح"
+  },
+  "Open in large view": {
+    "Open in large view": "فتح في عرض كبير"
+  },
+  "Open settings in": {
+    "Open settings in": ""
+  },
+  "Original location": {
+    "Original location": "الموقع الأصلي"
   },
   "Overwrite": {
     "Overwrite": "استبدال"
@@ -227,6 +326,9 @@
   "Power Options": {
     "Power Options": "خيارات الطاقة"
   },
+  "Primary Container": {
+    "Primary Container": "حاوية أساسية"
+  },
   "Quick Access": {
     "Quick Access": "وصول سريع"
   },
@@ -238,6 +340,9 @@
   },
   "Rename": {
     "Rename": "إعادة تسمية"
+  },
+  "Reset to default": {
+    "Reset to default": "إعادة التعيين إلى الافتراضي"
   },
   "Restore": {
     "Restore": "استعادة"
@@ -254,20 +359,35 @@
   "Search for a location...": {
     "Search for a location...": "البحث عن موقع..."
   },
+  "Search settings": {
+    "Search settings": "إعدادات البحث"
+  },
   "Search...": {
     "Search...": "ابحث هنا..."
   },
   "Searching...": {
     "Searching...": "جارٍ البحث..."
   },
+  "Secondary Container": {
+    "Secondary Container": "حاوية ثانوية"
+  },
   "Select File": {
     "Select File": "اختيار ملف"
+  },
+  "Select all": {
+    "Select all": "تحديد الكل"
   },
   "Select time": {
     "Select time": "اختر الوقت"
   },
+  "Separate window": {
+    "Separate window": ""
+  },
   "Shift": {
     "Shift": "Shift"
+  },
+  "Show details": {
+    "Show details": "عرض التفاصيل"
   },
   "Show hidden files": {
     "Show hidden files": "إظهار الملفات المخفية"
@@ -287,17 +407,41 @@
   "Status": {
     "Status": "الحالة"
   },
+  "Surface": {
+    "Surface": "السطح"
+  },
+  "Surface Container": {
+    "Surface Container": "حاوية السطح"
+  },
+  "Surface High": {
+    "Surface High": "سطح مرتفع"
+  },
+  "Surface Highest": {
+    "Surface Highest": "السطح الأعلى"
+  },
   "Suspend": {
     "Suspend": "سكون"
   },
   "Switch User": {
     "Switch User": "تبديل الحساب"
   },
+  "Switch to clock": {
+    "Switch to clock": "التبديل إلى الساعة"
+  },
+  "Switch to text input": {
+    "Switch to text input": "التبديل إلى إدخال النص"
+  },
   "System": {
     "System": "النظام"
   },
   "TB": {
     "TB": "تيرابايت"
+  },
+  "Tertiary Container": {
+    "Tertiary Container": "حاوية ثالثية"
+  },
+  "Thin drag handle, right-click for actions": {
+    "Thin drag handle, right-click for actions": ""
   },
   "This folder could not be opened": {
     "This folder could not be opened": "تعذر فتح هذا المجلد"
@@ -323,8 +467,20 @@
   "This item no longer exists": {
     "This item no longer exists": "هذا العنصر لم يعد موجوداً"
   },
+  "This kind of location is not supported": {
+    "This kind of location is not supported": "هذا النوع من المواقع غير مدعوم"
+  },
+  "Today, %1": {
+    "Today, %1": "اليوم، %1"
+  },
+  "Tooltip": {
+    "Tooltip": "تلميح الأداة"
+  },
   "Type": {
     "Type": "نوع"
+  },
+  "Type a path, ~ or an address such as sftp://host": {
+    "Type a path, ~ or an address such as sftp://host": "اكتب مساراً أو ~ أو عنواناً مثل sftp://host"
   },
   "Unknown": {
     "Unknown": "غير معروف"
@@ -332,14 +488,26 @@
   "Use this folder": {
     "Use this folder": "استخدام هذا المجلد"
   },
+  "Use ~ for your own home folder or type the full path": {
+    "Use ~ for your own home folder or type the full path": "استخدم ~ لمجلدك الرئيسي أو اكتب المسار الكامل"
+  },
+  "Window handle": {
+    "Window handle": ""
+  },
   "Workspace": {
     "Workspace": "سطح المكتب"
+  },
+  "Yesterday, %1": {
+    "Yesterday, %1": "أمس، %1"
   },
   "You do not have permission to do this": {
     "You do not have permission to do this": "ليس لديك إذن للقيام بذلك"
   },
   "You do not have permission to view this folder": {
     "You do not have permission to view this folder": "ليس لديك إذن لعرض هذا المجلد"
+  },
+  "inline popout separate window": {
+    "inline popout separate window": ""
   },
   "kB": {
     "kB": "كيلوبايت"

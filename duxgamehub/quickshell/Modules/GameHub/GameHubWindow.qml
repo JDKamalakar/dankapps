@@ -434,15 +434,17 @@ DuxFloatingWindow {
 
             Rectangle {
                 anchors.right: parent.right
-                anchors.rightMargin: 4
+                anchors.rightMargin: parent._isHidden ? 6 : (Theme.spacingS + 5)
                 anchors.verticalCenter: parent.verticalCenter
-                width: 5
-                height: 48
-                radius: 2.5
+                width: 3
+                height: 76
+                radius: 1.5
                 color: Theme.primary
-                opacity: 0.75
-                visible: SettingsData.sidebarFloating
-                z: 5
+                opacity: SettingsData.sidebarFloating ? (parent._isHidden ? 0.78 : 0.42) : 0.0
+                visible: opacity > 0.01
+                z: 6
+                Behavior on anchors.rightMargin { enabled: Theme.animationsEnabled; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                Behavior on opacity { enabled: Theme.animationsEnabled; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
             }
 
             Rectangle {
@@ -487,15 +489,15 @@ DuxFloatingWindow {
                     Layout.preferredHeight: implicitHeight
                     readonly property var categories: ["All", "Favorites", "Installed", "Steam", "Epic", "Ubisoft", "EA", "Prime", "Bottles"]
                     model: [
-                        { icon: "sports_esports", text: "All Games" },
-                        { icon: "favorite", text: "Favorites" },
-                        { icon: "download_done", text: "Installed" },
-                        { icon: "videogame_asset", text: "Steam" },
-                        { icon: "bolt", text: "Epic" },
-                        { icon: "shield", text: "Ubisoft" },
-                        { icon: "sports", text: "EA" },
-                        { icon: "workspace_premium", text: "Prime" },
-                        { icon: "wine_bar", text: "Bottles" }
+                        { icon: "sports_esports", text: "All Games", accent: "blue" },
+                        { icon: "favorite", text: "Favorites", accent: "pink" },
+                        { icon: "download_done", text: "Installed", accent: "green" },
+                        { icon: "videogame_asset", text: "Steam", accent: "blue" },
+                        { icon: "bolt", text: "Epic", accent: "amber" },
+                        { icon: "shield", text: "Ubisoft", accent: "purple" },
+                        { icon: "sports", text: "EA", accent: "red" },
+                        { icon: "workspace_premium", text: "Prime", accent: "teal" },
+                        { icon: "wine_bar", text: "Bottles", accent: "purple" }
                     ]
                     currentIndex: categories.indexOf(win.activeNavCategory)
                     onActivated: index => {
@@ -515,7 +517,7 @@ DuxFloatingWindow {
                     id: gameHubBottomNav
                     Layout.fillWidth: true
                     Layout.preferredHeight: implicitHeight
-                    model: [{ icon: "settings", text: "Settings" }]
+                    model: [{ icon: "settings", text: "Settings", accent: "blue" }]
                     currentIndex: PluginService.settingsOpen ? 0 : -1
                     onActivated: PluginService.settingsOpen = true
                 }

@@ -318,15 +318,17 @@ FloatingWindow {
 
                         Rectangle {
                             anchors.right: parent.right
-                            anchors.rightMargin: 4
+                            anchors.rightMargin: parent._isHidden ? 6 : (Theme.spacingS + 5)
                             anchors.verticalCenter: parent.verticalCenter
-                            width: 5
-                            height: 48
-                            radius: 2.5
+                            width: 3
+                            height: 76
+                            radius: 1.5
                             color: Theme.primary
-                            opacity: 0.75
-                            visible: SettingsData.sidebarFloating
-                            z: 5
+                            opacity: SettingsData.sidebarFloating ? (parent._isHidden ? 0.78 : 0.42) : 0.0
+                            visible: opacity > 0.01
+                            z: 6
+                            Behavior on anchors.rightMargin { enabled: Theme.animationsEnabled; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                            Behavior on opacity { enabled: Theme.animationsEnabled; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                         }
 
                         Rectangle {
@@ -371,9 +373,9 @@ FloatingWindow {
                                 Layout.preferredHeight: implicitHeight
                                 Layout.alignment: Qt.AlignTop
                                 model: [
-                                    { icon: "calculate", text: "Calculator" },
-                                    { icon: "swap_horiz", text: "Converter" },
-                                    { icon: "currency_exchange", text: "Currency" }
+                                    { icon: "calculate", text: "Calculator", accent: "blue" },
+                                    { icon: "swap_horiz", text: "Converter", accent: "teal" },
+                                    { icon: "currency_exchange", text: "Currency", accent: "green" }
                                 ]
                                 currentIndex: CalculatorService.currentMode === "calculator" ? 0 : (CalculatorService.converterCategory === "currency" ? 2 : 1)
                                 onActivated: index => {
@@ -397,7 +399,7 @@ FloatingWindow {
                                 id: calcBottomNav
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: implicitHeight
-                                model: [{ icon: "settings", text: "Settings" }]
+                                model: [{ icon: "settings", text: "Settings", accent: "blue" }]
                                 currentIndex: CalculatorService.settingsOpen ? 0 : -1
                                 onActivated: {
                                     CalculatorService.settingsOpen = true;

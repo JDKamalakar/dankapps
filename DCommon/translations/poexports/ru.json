@@ -1,69 +1,93 @@
 {
   "%1 items": {
-    "%1 items": ""
+    "%1 items": "Элементов: %1"
+  },
+  "%1 of %2": {
+    "%1 of %2": ""
   },
   "%1 selected": {
-    "%1 selected": ""
+    "%1 selected": "Выбрано: %1"
+  },
+  "%1 × %2": {
+    "%1 × %2": ""
+  },
+  "%1, %2": {
+    "%1, %2": ""
   },
   "1 item": {
-    "1 item": ""
+    "1 item": "1 элемент"
   },
   "1 selected": {
-    "1 selected": ""
+    "1 selected": "Выбрано: 1"
   },
   "A file with this name already exists. Do you want to overwrite it?": {
-    "A file with this name already exists. Do you want to overwrite it?": ""
+    "A file with this name already exists. Do you want to overwrite it?": "Файл с таким именем уже существует. Перезаписать его?"
   },
   "A name cannot be empty or contain a slash": {
-    "A name cannot be empty or contain a slash": ""
+    "A name cannot be empty or contain a slash": "Имя не может быть пустым или содержать косую черту"
   },
   "AM": {
-    "AM": ""
+    "AM": "AM"
   },
   "Actions": {
     "Actions": "Действия"
   },
   "Ascending": {
-    "Ascending": ""
+    "Ascending": "По возрастанию"
   },
   "B": {
-    "B": ""
+    "B": "Б"
   },
   "Back": {
     "Back": "Назад"
   },
   "Backspace": {
-    "Backspace": ""
+    "Backspace": "Backspace"
   },
   "Binary file": {
-    "Binary file": ""
+    "Binary file": "Двоичный файл"
   },
   "Broken link": {
-    "Broken link": ""
+    "Broken link": "Повреждённая ссылка"
+  },
+  "Buttons share the title row": {
+    "Buttons share the title row": ""
   },
   "Cancel": {
     "Cancel": "Отмена"
   },
+  "Cards": {
+    "Cards": "Карточки"
+  },
+  "Chip": {
+    "Chip": "Плашка"
+  },
   "Choose icon": {
-    "Choose icon": ""
+    "Choose icon": "Выбрать значок"
   },
   "Clear": {
     "Clear": "Очистить"
   },
   "Clear the selection": {
-    "Clear the selection": ""
+    "Clear the selection": "Снять выделение"
   },
   "Close": {
     "Close": "Закрыть"
+  },
+  "Close Tab": {
+    "Close Tab": ""
   },
   "Color": {
     "Color": "Цвет"
   },
   "Communication": {
-    "Communication": ""
+    "Communication": "Общение"
   },
   "Confirm": {
     "Confirm": "Подтвердить"
+  },
+  "Copy": {
+    "Copy": "Копировать"
   },
   "Copy path": {
     "Copy path": "Копировать путь"
@@ -72,73 +96,100 @@
     "Create": "Создать"
   },
   "Created": {
-    "Created": ""
+    "Created": "Создан"
+  },
+  "Custom": {
+    "Custom": "Свой"
   },
   "Decrease": {
-    "Decrease": ""
+    "Decrease": "Уменьшить"
+  },
+  "Default": {
+    "Default": "По умолчанию"
+  },
+  "Deleted": {
+    "Deleted": ""
   },
   "Descending": {
-    "Descending": ""
+    "Descending": "По убыванию"
   },
   "Development": {
     "Development": "Разработка"
   },
+  "Dimensions": {
+    "Dimensions": ""
+  },
   "Drag to reorder": {
-    "Drag to reorder": ""
+    "Drag to reorder": "Менять порядок перетаскиванием"
   },
   "Edit": {
     "Edit": "Редактировать"
   },
   "Enter": {
-    "Enter": ""
+    "Enter": "Enter"
   },
   "Enter filename...": {
-    "Enter filename...": ""
+    "Enter filename...": "Введите имя файла…"
+  },
+  "Enter time": {
+    "Enter time": ""
   },
   "File": {
     "File": "Файл"
   },
   "File Already Exists": {
-    "File Already Exists": ""
+    "File Already Exists": "Файл уже существует"
   },
   "File System": {
-    "File System": ""
+    "File System": "Файловая система"
   },
   "Files - %1": {
-    "Files - %1": ""
+    "Files - %1": "Файлы — %1"
   },
   "Files are unavailable because the file service is not running": {
-    "Files are unavailable because the file service is not running": ""
+    "Files are unavailable because the file service is not running": "Файлы недоступны: служба файлов не запущена"
   },
   "First %1 of %2": {
-    "First %1 of %2": ""
+    "First %1 of %2": "Первые %1 из %2"
   },
   "Folder": {
     "Folder": "Папка"
   },
   "Folder name": {
-    "Folder name": ""
+    "Folder name": "Имя папки"
   },
   "Forward": {
-    "Forward": ""
+    "Forward": "Вперёд"
   },
   "Fun": {
-    "Fun": ""
+    "Fun": "Развлечения"
   },
   "GB": {
-    "GB": ""
+    "GB": "ГБ"
   },
   "Grid view": {
-    "Grid view": ""
+    "Grid view": "Значки"
+  },
+  "Handle": {
+    "Handle": ""
   },
   "Hibernate": {
     "Hibernate": "Гибернация"
   },
+  "Hidden": {
+    "Hidden": "Скрытый"
+  },
+  "Hide details": {
+    "Hide details": ""
+  },
   "Hide keyboard": {
-    "Hide keyboard": ""
+    "Hide keyboard": "Скрыть клавиатуру"
   },
   "Hide password": {
-    "Hide password": ""
+    "Hide password": "Скрыть пароль"
+  },
+  "Hide preview": {
+    "Hide preview": ""
   },
   "Hold longer to confirm": {
     "Hold longer to confirm": "Удерживайте дольше для подтверждения"
@@ -150,16 +201,37 @@
     "Hold to confirm (%1s)": "Удерживать для подтверждения (%1 с)"
   },
   "Home": {
-    "Home": ""
+    "Home": "Домашняя папка"
+  },
+  "Host": {
+    "Host": "Хост"
   },
   "Hour": {
-    "Hour": ""
+    "Hour": "Часы"
   },
   "Increase": {
-    "Increase": ""
+    "Increase": "Увеличить"
+  },
+  "Inline": {
+    "Inline": "Внутри дока"
+  },
+  "Integrated": {
+    "Integrated": ""
+  },
+  "Inverse Surface": {
+    "Inverse Surface": ""
+  },
+  "Jump to a folder you visited": {
+    "Jump to a folder you visited": ""
+  },
+  "Last used": {
+    "Last used": ""
+  },
+  "Layout": {
+    "Layout": "Макет"
   },
   "List view": {
-    "List view": ""
+    "List view": "Список"
   },
   "Location": {
     "Location": "Местоположение"
@@ -168,7 +240,10 @@
     "Log Out": "Выйти"
   },
   "MB": {
-    "MB": ""
+    "MB": "МБ"
+  },
+  "Match": {
+    "Match": ""
   },
   "Maximize": {
     "Maximize": "Развернуть"
@@ -180,28 +255,43 @@
     "Minimize": "Свернуть"
   },
   "Minute": {
-    "Minute": ""
+    "Minute": "Минуты"
   },
   "Modified": {
     "Modified": "Изменено"
   },
   "Move to Trash": {
-    "Move to Trash": ""
+    "Move to Trash": "Переместить в корзину"
   },
   "Name": {
     "Name": "Имя"
   },
   "Navigation": {
-    "Navigation": ""
+    "Navigation": "Навигация"
+  },
+  "Nested chip": {
+    "Nested chip": "Вложенная плашка"
+  },
+  "New Tab": {
+    "New Tab": ""
   },
   "New folder": {
-    "New folder": ""
+    "New folder": "Новая папка"
   },
   "No locations found": {
-    "No locations found": ""
+    "No locations found": "Местоположения не найдены"
+  },
+  "No matches": {
+    "No matches": "Нет совпадений"
+  },
+  "No title area, close with Esc": {
+    "No title area, close with Esc": ""
+  },
+  "Nothing is at this location": {
+    "Nothing is at this location": ""
   },
   "Numbers": {
-    "Numbers": ""
+    "Numbers": "Числа"
   },
   "OK": {
     "OK": "ОК"
@@ -209,29 +299,41 @@
   "Open": {
     "Open": "Открыть"
   },
+  "Open in large view": {
+    "Open in large view": ""
+  },
+  "Open settings in": {
+    "Open settings in": ""
+  },
+  "Original location": {
+    "Original location": ""
+  },
   "Overwrite": {
-    "Overwrite": ""
+    "Overwrite": "Перезаписать"
   },
   "Owner": {
-    "Owner": ""
+    "Owner": "Владелец"
   },
   "PM": {
-    "PM": ""
+    "PM": "PM"
   },
   "Permissions": {
-    "Permissions": ""
+    "Permissions": "Права доступа"
   },
   "Power Off": {
-    "Power Off": "Завершить Работу"
+    "Power Off": "Выключить"
   },
   "Power Options": {
-    "Power Options": ""
+    "Power Options": "Действия с питанием"
+  },
+  "Primary Container": {
+    "Primary Container": "Основной контейнер"
   },
   "Quick Access": {
-    "Quick Access": ""
+    "Quick Access": "Быстрый доступ"
   },
   "Reboot": {
-    "Reboot": "Перезагрузка"
+    "Reboot": "Перезагрузить"
   },
   "Refresh": {
     "Refresh": "Обновить"
@@ -239,109 +341,175 @@
   "Rename": {
     "Rename": "Переименовать"
   },
+  "Reset to default": {
+    "Reset to default": "Восстановить значения по умолчанию"
+  },
   "Restore": {
     "Restore": "Восстановить"
   },
   "Review changes": {
-    "Review changes": ""
+    "Review changes": "Просмотреть изменения"
   },
   "Saturation %1%, brightness %2%": {
-    "Saturation %1%, brightness %2%": ""
+    "Saturation %1%, brightness %2%": "Насыщенность %1%, яркость %2%"
   },
   "Save": {
     "Save": "Сохранить"
   },
   "Search for a location...": {
-    "Search for a location...": ""
+    "Search for a location...": "Поиск местоположения…"
+  },
+  "Search settings": {
+    "Search settings": "Поиск настроек"
   },
   "Search...": {
     "Search...": "Поиск..."
   },
   "Searching...": {
-    "Searching...": ""
+    "Searching...": "Поиск…"
+  },
+  "Secondary Container": {
+    "Secondary Container": "Контейнер вторичного цвета"
   },
   "Select File": {
     "Select File": "Выберите файл"
   },
+  "Select all": {
+    "Select all": ""
+  },
   "Select time": {
-    "Select time": ""
+    "Select time": "Выбор времени"
+  },
+  "Separate window": {
+    "Separate window": ""
   },
   "Shift": {
-    "Shift": ""
+    "Shift": "Shift"
+  },
+  "Show details": {
+    "Show details": ""
   },
   "Show hidden files": {
-    "Show hidden files": ""
+    "Show hidden files": "Показывать скрытые файлы"
   },
   "Show password": {
-    "Show password": ""
+    "Show password": "Показать пароль"
   },
   "Size": {
     "Size": "Размер"
   },
   "Sort By": {
-    "Sort By": "Сортировать по"
+    "Sort By": "Сортировка"
   },
   "Space": {
-    "Space": ""
+    "Space": "Пробел"
   },
   "Status": {
     "Status": "Статус"
   },
+  "Surface": {
+    "Surface": "Поверхность"
+  },
+  "Surface Container": {
+    "Surface Container": "Контейнер поверхности"
+  },
+  "Surface High": {
+    "Surface High": "Поверхность (высокий уровень)"
+  },
+  "Surface Highest": {
+    "Surface Highest": "Поверхность (максимальный уровень)"
+  },
   "Suspend": {
-    "Suspend": "Приостановить"
+    "Suspend": "Спящий режим"
   },
   "Switch User": {
     "Switch User": "Переключить пользователя"
+  },
+  "Switch to clock": {
+    "Switch to clock": ""
+  },
+  "Switch to text input": {
+    "Switch to text input": ""
   },
   "System": {
     "System": "Система"
   },
   "TB": {
-    "TB": ""
+    "TB": "ТБ"
+  },
+  "Tertiary Container": {
+    "Tertiary Container": "Контейнер третичного цвета"
+  },
+  "Thin drag handle, right-click for actions": {
+    "Thin drag handle, right-click for actions": ""
   },
   "This folder could not be opened": {
-    "This folder could not be opened": ""
+    "This folder could not be opened": "Не удалось открыть папку"
   },
   "This folder is empty": {
-    "This folder is empty": ""
+    "This folder is empty": "Папка пуста"
   },
   "This folder no longer exists": {
-    "This folder no longer exists": ""
+    "This folder no longer exists": "Эта папка больше не существует"
   },
   "This item already exists": {
-    "This item already exists": ""
+    "This item already exists": "Элемент с таким именем уже существует"
   },
   "This item cannot be moved here directly": {
-    "This item cannot be moved here directly": ""
+    "This item cannot be moved here directly": "Этот элемент нельзя переместить сюда напрямую"
   },
   "This item could not be handled": {
-    "This item could not be handled": ""
+    "This item could not be handled": "Не удалось выполнить операцию с элементом"
   },
   "This item is in use": {
-    "This item is in use": ""
+    "This item is in use": "Этот элемент используется"
   },
   "This item no longer exists": {
-    "This item no longer exists": ""
+    "This item no longer exists": "Этот элемент больше не существует"
+  },
+  "This kind of location is not supported": {
+    "This kind of location is not supported": ""
+  },
+  "Today, %1": {
+    "Today, %1": ""
+  },
+  "Tooltip": {
+    "Tooltip": ""
   },
   "Type": {
     "Type": "Тип"
   },
+  "Type a path, ~ or an address such as sftp://host": {
+    "Type a path, ~ or an address such as sftp://host": ""
+  },
   "Unknown": {
-    "Unknown": "Неизвестный"
+    "Unknown": "Неизвестно"
   },
   "Use this folder": {
-    "Use this folder": ""
+    "Use this folder": "Выбрать эту папку"
+  },
+  "Use ~ for your own home folder or type the full path": {
+    "Use ~ for your own home folder or type the full path": ""
+  },
+  "Window handle": {
+    "Window handle": ""
   },
   "Workspace": {
     "Workspace": "Рабочее пространство"
   },
+  "Yesterday, %1": {
+    "Yesterday, %1": ""
+  },
   "You do not have permission to do this": {
-    "You do not have permission to do this": ""
+    "You do not have permission to do this": "Недостаточно прав для этого действия"
   },
   "You do not have permission to view this folder": {
-    "You do not have permission to view this folder": ""
+    "You do not have permission to view this folder": "Недостаточно прав для просмотра папки"
+  },
+  "inline popout separate window": {
+    "inline popout separate window": ""
   },
   "kB": {
-    "kB": ""
+    "kB": "кБ"
   }
 }

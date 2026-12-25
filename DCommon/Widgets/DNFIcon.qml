@@ -7,6 +7,7 @@ Item {
     property string name: ""
     property int size: Style.fontSizeMedium
     property alias color: icon.color
+    property bool smoothTransform: false
 
     width: size
     height: size
@@ -23,6 +24,7 @@ Item {
             "freebsd": "\u{f08e0}",
             "nixos": "\u{f1105}",
             "ubuntu": "\u{f0548}",
+            "linuxmint": "\u{f30e}",
             "gentoo": "\u{f08e8}",
             "endeavouros": "\u{f322}",
             "manjaro": "\u{f160a}",
@@ -156,5 +158,6 @@ Item {
         color: Style.surfaceText
         text: root.text
         antialiasing: true
+        renderType: root.smoothTransform ? Text.QtRendering : resolvedRenderType
     }
 }

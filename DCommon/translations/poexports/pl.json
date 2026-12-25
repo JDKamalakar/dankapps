@@ -2,8 +2,17 @@
   "%1 items": {
     "%1 items": ""
   },
+  "%1 of %2": {
+    "%1 of %2": ""
+  },
   "%1 selected": {
     "%1 selected": ""
+  },
+  "%1 × %2": {
+    "%1 × %2": ""
+  },
+  "%1, %2": {
+    "%1, %2": ""
   },
   "1 item": {
     "1 item": ""
@@ -41,8 +50,17 @@
   "Broken link": {
     "Broken link": ""
   },
+  "Buttons share the title row": {
+    "Buttons share the title row": ""
+  },
   "Cancel": {
     "Cancel": "Anuluj"
+  },
+  "Cards": {
+    "Cards": ""
+  },
+  "Chip": {
+    "Chip": ""
   },
   "Choose icon": {
     "Choose icon": ""
@@ -56,6 +74,9 @@
   "Close": {
     "Close": "Zamknij"
   },
+  "Close Tab": {
+    "Close Tab": ""
+  },
   "Color": {
     "Color": "Kolor"
   },
@@ -64,6 +85,9 @@
   },
   "Confirm": {
     "Confirm": "Potwierdź"
+  },
+  "Copy": {
+    "Copy": "Kopiuj"
   },
   "Copy path": {
     "Copy path": "Skopiuj ścieżkę"
@@ -74,14 +98,26 @@
   "Created": {
     "Created": ""
   },
+  "Custom": {
+    "Custom": "Niestandardowy"
+  },
   "Decrease": {
     "Decrease": ""
+  },
+  "Default": {
+    "Default": "Domyślne"
+  },
+  "Deleted": {
+    "Deleted": ""
   },
   "Descending": {
     "Descending": ""
   },
   "Development": {
     "Development": "Programowanie"
+  },
+  "Dimensions": {
+    "Dimensions": ""
   },
   "Drag to reorder": {
     "Drag to reorder": ""
@@ -94,6 +130,9 @@
   },
   "Enter filename...": {
     "Enter filename...": ""
+  },
+  "Enter time": {
+    "Enter time": ""
   },
   "File": {
     "File": "Plik"
@@ -131,14 +170,26 @@
   "Grid view": {
     "Grid view": ""
   },
+  "Handle": {
+    "Handle": ""
+  },
   "Hibernate": {
     "Hibernate": "Hibernacja"
+  },
+  "Hidden": {
+    "Hidden": "Ukryte"
+  },
+  "Hide details": {
+    "Hide details": ""
   },
   "Hide keyboard": {
     "Hide keyboard": ""
   },
   "Hide password": {
     "Hide password": ""
+  },
+  "Hide preview": {
+    "Hide preview": ""
   },
   "Hold longer to confirm": {
     "Hold longer to confirm": "Przytrzymaj dłużej, aby potwierdzić"
@@ -152,11 +203,32 @@
   "Home": {
     "Home": ""
   },
+  "Host": {
+    "Host": "Host"
+  },
   "Hour": {
     "Hour": ""
   },
   "Increase": {
     "Increase": ""
+  },
+  "Inline": {
+    "Inline": ""
+  },
+  "Integrated": {
+    "Integrated": ""
+  },
+  "Inverse Surface": {
+    "Inverse Surface": ""
+  },
+  "Jump to a folder you visited": {
+    "Jump to a folder you visited": ""
+  },
+  "Last used": {
+    "Last used": ""
+  },
+  "Layout": {
+    "Layout": "Układ"
   },
   "List view": {
     "List view": ""
@@ -169,6 +241,9 @@
   },
   "MB": {
     "MB": ""
+  },
+  "Match": {
+    "Match": ""
   },
   "Maximize": {
     "Maximize": "Maksymalizuj"
@@ -194,11 +269,26 @@
   "Navigation": {
     "Navigation": ""
   },
+  "Nested chip": {
+    "Nested chip": ""
+  },
+  "New Tab": {
+    "New Tab": ""
+  },
   "New folder": {
     "New folder": ""
   },
   "No locations found": {
     "No locations found": ""
+  },
+  "No matches": {
+    "No matches": "Brak wyników"
+  },
+  "No title area, close with Esc": {
+    "No title area, close with Esc": ""
+  },
+  "Nothing is at this location": {
+    "Nothing is at this location": ""
   },
   "Numbers": {
     "Numbers": ""
@@ -208,6 +298,15 @@
   },
   "Open": {
     "Open": "Otwórz"
+  },
+  "Open in large view": {
+    "Open in large view": ""
+  },
+  "Open settings in": {
+    "Open settings in": ""
+  },
+  "Original location": {
+    "Original location": ""
   },
   "Overwrite": {
     "Overwrite": ""
@@ -227,6 +326,9 @@
   "Power Options": {
     "Power Options": ""
   },
+  "Primary Container": {
+    "Primary Container": ""
+  },
   "Quick Access": {
     "Quick Access": ""
   },
@@ -238,6 +340,9 @@
   },
   "Rename": {
     "Rename": "Zmień nazwę"
+  },
+  "Reset to default": {
+    "Reset to default": "Przywróć domyślne"
   },
   "Restore": {
     "Restore": ""
@@ -254,20 +359,35 @@
   "Search for a location...": {
     "Search for a location...": ""
   },
+  "Search settings": {
+    "Search settings": ""
+  },
   "Search...": {
     "Search...": "Szukaj..."
   },
   "Searching...": {
     "Searching...": ""
   },
+  "Secondary Container": {
+    "Secondary Container": ""
+  },
   "Select File": {
     "Select File": "Wybierz plik"
+  },
+  "Select all": {
+    "Select all": ""
   },
   "Select time": {
     "Select time": ""
   },
+  "Separate window": {
+    "Separate window": ""
+  },
   "Shift": {
     "Shift": ""
+  },
+  "Show details": {
+    "Show details": ""
   },
   "Show hidden files": {
     "Show hidden files": ""
@@ -287,17 +407,41 @@
   "Status": {
     "Status": "Status"
   },
+  "Surface": {
+    "Surface": "Powierzchnia"
+  },
+  "Surface Container": {
+    "Surface Container": ""
+  },
+  "Surface High": {
+    "Surface High": ""
+  },
+  "Surface Highest": {
+    "Surface Highest": ""
+  },
   "Suspend": {
     "Suspend": "Wstrzymaj"
   },
   "Switch User": {
     "Switch User": "Przełącz użytkownika"
   },
+  "Switch to clock": {
+    "Switch to clock": ""
+  },
+  "Switch to text input": {
+    "Switch to text input": ""
+  },
   "System": {
     "System": "System"
   },
   "TB": {
     "TB": ""
+  },
+  "Tertiary Container": {
+    "Tertiary Container": ""
+  },
+  "Thin drag handle, right-click for actions": {
+    "Thin drag handle, right-click for actions": ""
   },
   "This folder could not be opened": {
     "This folder could not be opened": ""
@@ -323,8 +467,20 @@
   "This item no longer exists": {
     "This item no longer exists": ""
   },
+  "This kind of location is not supported": {
+    "This kind of location is not supported": ""
+  },
+  "Today, %1": {
+    "Today, %1": ""
+  },
+  "Tooltip": {
+    "Tooltip": ""
+  },
   "Type": {
     "Type": "Typ"
+  },
+  "Type a path, ~ or an address such as sftp://host": {
+    "Type a path, ~ or an address such as sftp://host": ""
   },
   "Unknown": {
     "Unknown": "Nieznany"
@@ -332,14 +488,26 @@
   "Use this folder": {
     "Use this folder": ""
   },
+  "Use ~ for your own home folder or type the full path": {
+    "Use ~ for your own home folder or type the full path": ""
+  },
+  "Window handle": {
+    "Window handle": ""
+  },
   "Workspace": {
     "Workspace": "Obszar roboczy"
+  },
+  "Yesterday, %1": {
+    "Yesterday, %1": ""
   },
   "You do not have permission to do this": {
     "You do not have permission to do this": ""
   },
   "You do not have permission to view this folder": {
     "You do not have permission to view this folder": ""
+  },
+  "inline popout separate window": {
+    "inline popout separate window": ""
   },
   "kB": {
     "kB": ""

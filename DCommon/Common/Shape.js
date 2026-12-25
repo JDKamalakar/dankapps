@@ -21,7 +21,7 @@ function normalizeStrength(value) {
 
 function normalizeFixedRadius(value) {
     if (typeof value !== "number" || !isFinite(value))
-        return corners.m;
+        return corners.l;
     return Math.round(Math.max(0, Math.min(maxFixedRadius, value)));
 }
 
@@ -41,6 +41,13 @@ function radius(token, scale, fixed) {
     return Math.round(corners[token] * scale);
 }
 
+// A corner joined to a larger one keeps its proportion to m under a fixed radius, so grouped rows and segmented buttons stay one surface.
+function innerRadius(token, scale, fixed) {
+    if (fixed >= 0)
+        return Math.round(Math.min(fixed, corners[token] * fixed / corners.m));
+    return radius(token, scale, fixed);
+}
+
 function scaledRadius(radius, limit, scale, fixed) {
     if (fixed >= 0)
         return Math.max(0, Math.min(limit, fixed));
@@ -54,10 +61,13 @@ function fullRadius(width, height, scale, fixed) {
     return half * Math.min(1, scale);
 }
 
-function buttonRadius(width, height, sizeHeight, pressed, round, scale, fixed) {
-    if (!pressed && round)
+function buttonRadius(width, height, sizeHeight, pressed, round, scale, fixed, morph = true, pill = true) {
+    if (!pill)
+        return radius("l", scale, fixed);
+    const morphed = pressed && morph;
+    if (!morphed && round)
         return fullRadius(width, height, scale, fixed);
-    return radius(buttonCorner(sizeHeight, pressed), scale, fixed);
+    return radius(buttonCorner(sizeHeight, morphed), scale, fixed);
 }
 
 function buttonCorner(sizeHeight, pressed) {

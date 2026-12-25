@@ -55,6 +55,7 @@ Singleton {
     property alias fontWeight: adapter.fontWeight
     property alias fontScale: adapter.fontScale
     property alias focusRingEnabled: adapter.focusRingEnabled
+    property alias windowLayout: adapter.windowLayout
     property alias focusRingWidth: adapter.focusRingWidth
     property alias focusRingColor: adapter.focusRingColor
 
@@ -109,6 +110,7 @@ Singleton {
             property int fontWeight: 400
             property real fontScale: 1.0
             property bool focusRingEnabled: true
+            property string windowLayout: "integrated"
             property real focusRingWidth: 1.5
             property string focusRingColor: "primary"
             property string activeGame: "minesweeper"

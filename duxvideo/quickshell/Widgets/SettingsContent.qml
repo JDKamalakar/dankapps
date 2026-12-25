@@ -83,169 +83,6 @@ Item {
 
         SettingsPage {
             SettingsCard {
-                title: "Audio"
-                iconName: "volume_up"
-
-                SettingsToggleRow {
-                    iconName: "volume_up"
-                    text: "Extended volume"
-                    description: "Allow syncing volume above 100% with system sound"
-                    checked: SettingsData.allowExtendedVolume
-                    onToggled: val => SettingsData.allowExtendedVolume = val
-                }
-            }
-
-            SettingsCard {
-                title: "Session Restoration"
-                iconName: "history"
-
-                SettingsRow {
-                    iconName: "restore"
-                    title: "On app relaunch"
-                    subtitle: "How to restore your last played video, queue, or playlist"
-                    trailing: DDropdown {
-                        id: sessionRestoreDD
-                        implicitWidth: 200
-                        readonly property var modeKeys: ["paused_mini", "previous", "playing_fullscreen", "ask", "never"]
-                        readonly property var modeLabels: ["Restore in Miniplayer", "Previous State", "Playing in Fullscreen", "Always Ask", "Never Restore"]
-                        options: modeLabels
-                        currentValue: {
-                            const idx = modeKeys.indexOf(SettingsData.sessionRestoreMode);
-                            return idx >= 0 ? modeLabels[idx] : modeLabels[0];
-                        }
-                        onValueChanged: val => {
-                            const idx = modeLabels.indexOf(val);
-                            if (idx >= 0) SettingsData.sessionRestoreMode = modeKeys[idx];
-                        }
-                    }
-                }
-
-                SettingsToggleRow {
-                    iconName: "view_quilt"
-                    text: "OTT Style Playlist UI"
-                    description: "Display playlist details in a split streaming-style layout with poster and episode grid"
-                    checked: SettingsData.ottPlaylistUi
-                    onToggled: val => SettingsData.ottPlaylistUi = val
-                }
-
-                SettingsToggleRow {
-                    iconName: "edit"
-                    text: "Open Metadata Popup on First Open"
-                    description: "Prompt to search or enter series metadata when opening a playlist for the first time"
-                    enabled: SettingsData.ottPlaylistUi
-                    opacity: SettingsData.ottPlaylistUi ? 1.0 : 0.45
-                    checked: SettingsData.ottAutoMetadataPopup
-                    onToggled: val => SettingsData.ottAutoMetadataPopup = val
-                }
-
-                SettingsRow {
-                    iconName: "animation"
-                    title: "Anime Metadata Priority"
-                    subtitle: "Primary source for anime series metadata"
-                    opacity: SettingsData.ottPlaylistUi ? 1.0 : 0.45
-
-                    DDropdown {
-                        enabled: SettingsData.ottPlaylistUi
-                        options: ["Jikan → LiveChart.me", "LiveChart.me → Jikan"]
-                        currentValue: SettingsData.ottAnimeProviderPriority === "livechart" ? "LiveChart.me → Jikan" : "Jikan → LiveChart.me"
-                        onValueChanged: val => {
-                            SettingsData.ottAnimeProviderPriority = (val === "LiveChart.me → Jikan") ? "livechart" : "jikan";
-                        }
-                    }
-                }
-
-                SettingsRow {
-                    iconName: "movie"
-                    title: "Non-Anime Metadata Priority"
-                    subtitle: "Primary source for movies and TV series metadata"
-                    opacity: SettingsData.ottPlaylistUi ? 1.0 : 0.45
-
-                    DDropdown {
-                        enabled: SettingsData.ottPlaylistUi
-                        options: ["TMDB → TheTVDB", "TheTVDB → TMDB"]
-                        currentValue: SettingsData.ottNonAnimeProviderPriority === "thetvdb" ? "TheTVDB → TMDB" : "TMDB → TheTVDB"
-                        onValueChanged: val => {
-                            SettingsData.ottNonAnimeProviderPriority = (val === "TheTVDB → TMDB") ? "thetvdb" : "tmdb";
-                        }
-                    }
-                }
-            }
-
-            SettingsCard {
-                title: "Subtitles"
-                iconName: "subtitles"
-
-                SettingsToggleRow {
-                    iconName: "crop_16_9"
-                    text: "Show subtitle container"
-                    description: "Display a background box behind subtitle text"
-                    checked: SettingsData.subtitleShowContainer
-                    onToggled: val => SettingsData.subtitleShowContainer = val
-                }
-
-                SettingsButtonGroupRow {
-                    visible: SettingsData.subtitleShowContainer
-                    iconName: "palette"
-                    text: "Container color"
-                    model: ["Black", "Dark", "Primary"]
-                    currentIndex: SettingsData.subtitleContainerColor === "#1c1b1f" ? 1 : (SettingsData.subtitleContainerColor === Theme.primary.toString() ? 2 : 0)
-                    onSelectionChanged: (idx, sel) => {
-                        if (!sel) return;
-                        SettingsData.subtitleContainerColor = idx === 1 ? "#1c1b1f" : (idx === 2 ? Theme.primary.toString() : "#000000");
-                    }
-                }
-
-                SettingsSliderRow {
-                    visible: SettingsData.subtitleShowContainer
-                    iconName: "opacity"
-                    text: "Container opacity"
-                    trailingBadge: SettingsData.subtitleContainerOpacity + "%"
-                    showValuePill: false
-                    minimum: 0
-                    maximum: 100
-                    step: 5
-                    value: SettingsData.subtitleContainerOpacity
-                    onSliderValueChanged: v => SettingsData.subtitleContainerOpacity = v
-                }
-
-                SettingsSliderRow {
-                    visible: SettingsData.subtitleShowContainer
-                    iconName: "rounded_corner"
-                    text: "Container corner radius"
-                    trailingBadge: SettingsData.subtitleCornerRadius + " px"
-                    showValuePill: false
-                    minimum: 0
-                    maximum: 24
-                    step: 2
-                    value: SettingsData.subtitleCornerRadius
-                    onSliderValueChanged: v => SettingsData.subtitleCornerRadius = v
-                }
-
-                SettingsSliderRow {
-                    iconName: "format_size"
-                    text: "Font size"
-                    trailingBadge: SettingsData.subtitleFontSize + " px"
-                    showValuePill: false
-                    minimum: 12
-                    maximum: 36
-                    step: 2
-                    value: SettingsData.subtitleFontSize
-                    onSliderValueChanged: v => SettingsData.subtitleFontSize = v
-                }
-
-                SettingsButtonGroupRow {
-                    iconName: "format_color_text"
-                    text: "Text color"
-                    model: ["White", "Yellow", "Primary"]
-                    currentIndex: SettingsData.subtitleTextColor === "#ffeb3b" ? 1 : (SettingsData.subtitleTextColor === Theme.primary.toString() ? 2 : 0)
-                    onSelectionChanged: (idx, sel) => {
-                        if (!sel) return;
-                        SettingsData.subtitleTextColor = idx === 1 ? "#ffeb3b" : (idx === 2 ? Theme.primary.toString() : "#ffffff");
-                    }
-                }
-            }
-
-            SettingsCard {
                 title: "Controls & display"
                 iconName: "play_circle"
 
@@ -277,39 +114,6 @@ Item {
                     }
                 }
 
-                SettingsButtonGroupRow {
-                    iconName: "video_library"
-                    text: "Library play mode"
-                    description: "Playback behavior when clicking a video from the library All tab"
-                    model: ["Single video", "Play all"]
-                    currentIndex: SettingsData.libraryOpenBehavior === "all" ? 1 : 0
-                    onSelectionChanged: (idx, sel) => {
-                        if (sel) {
-                            SettingsData.libraryOpenBehavior = idx === 1 ? "all" : "single";
-                        }
-                    }
-                }
-
-                SettingsButtonGroupRow {
-                    iconName: "tab"
-                    text: "Default player tab"
-                    description: "Default section opened when launching the video library"
-                    model: ["All", "Playlists", "Albums"]
-                    currentIndex: {
-                        switch (SettingsData.libraryDefaultTab) {
-                        case "playlists": return 1;
-                        case "folders": return 2;
-                        default: return 0;
-                        }
-                    }
-                    onSelectionChanged: (idx, sel) => {
-                        if (sel) {
-                            const tabs = ["all", "playlists", "folders"];
-                            SettingsData.libraryDefaultTab = tabs[idx];
-                        }
-                    }
-                }
-
                 SettingsToggleRow {
                     iconName: "rounded_corner"
                     text: "Rounded video corners"
@@ -317,22 +121,8 @@ Item {
                     checked: SettingsData.videoPlayerRoundedCorners
                     onToggled: chk => SettingsData.videoPlayerRoundedCorners = chk
                 }
-
-                SettingsToggleRow {
-                    iconName: "bolt"
-                    text: "Show quick access in sidebar"
-                    description: "Display quick access albums in the video library sidebar"
-                    checked: SettingsData.showFavoriteAlbumsInSidebar
-                    onToggled: chk => SettingsData.showFavoriteAlbumsInSidebar = chk
-                }
             }
-        }
-    }
 
-    Component {
-        id: libraryPage
-
-        SettingsPage {
             SettingsCard {
                 title: "Audio"
                 iconName: "volume_up"
@@ -340,14 +130,88 @@ Item {
                 SettingsToggleRow {
                     iconName: "volume_up"
                     text: "Extended volume"
-                    description: "Allow syncing volume above 100% with system sound"
+                    description: "Allow boosting media volume up to 200%"
                     checked: SettingsData.allowExtendedVolume
                     onToggled: val => SettingsData.allowExtendedVolume = val
                 }
             }
 
             SettingsCard {
-                title: "Session Restoration"
+                title: "Subtitles"
+                iconName: "subtitles"
+
+                SettingsToggleRow {
+                    iconName: "crop_16_9"
+                    text: "Show subtitle container"
+                    description: "Display a background box behind subtitle text"
+                    checked: SettingsData.subtitleShowContainer
+                    onToggled: val => SettingsData.subtitleShowContainer = val
+                }
+
+                SettingsButtonGroupRow {
+                    shown: SettingsData.subtitleShowContainer
+                    iconName: "palette"
+                    text: "Container color"
+                    model: ["Black", "Dark", "Primary"]
+                    currentIndex: SettingsData.subtitleContainerColor === "#1c1b1f" ? 1 : (SettingsData.subtitleContainerColor === Theme.primary.toString() ? 2 : 0)
+                    onSelectionChanged: (idx, sel) => {
+                        if (!sel) return;
+                        SettingsData.subtitleContainerColor = idx === 1 ? "#1c1b1f" : (idx === 2 ? Theme.primary.toString() : "#000000");
+                    }
+                }
+
+                SettingsSliderRow {
+                    shown: SettingsData.subtitleShowContainer
+                    iconName: "opacity"
+                    text: "Container opacity"
+                    showValuePill: false
+                    unit: "%"
+                    minimum: 0
+                    maximum: 100
+                    step: 5
+                    value: SettingsData.subtitleContainerOpacity
+                    onSliderValueChanged: v => SettingsData.subtitleContainerOpacity = v
+                }
+
+                SettingsSliderRow {
+                    shown: SettingsData.subtitleShowContainer
+                    iconName: "rounded_corner"
+                    text: "Container corner radius"
+                    showValuePill: false
+                    unit: " px"
+                    minimum: 0
+                    maximum: 24
+                    step: 2
+                    value: SettingsData.subtitleCornerRadius
+                    onSliderValueChanged: v => SettingsData.subtitleCornerRadius = v
+                }
+
+                SettingsSliderRow {
+                    iconName: "format_size"
+                    text: "Font size"
+                    showValuePill: false
+                    unit: " px"
+                    minimum: 12
+                    maximum: 36
+                    step: 2
+                    value: SettingsData.subtitleFontSize
+                    onSliderValueChanged: v => SettingsData.subtitleFontSize = v
+                }
+
+                SettingsButtonGroupRow {
+                    iconName: "format_color_text"
+                    text: "Text color"
+                    model: ["White", "Yellow", "Primary"]
+                    currentIndex: SettingsData.subtitleTextColor === "#ffeb3b" ? 1 : (SettingsData.subtitleTextColor === Theme.primary.toString() ? 2 : 0)
+                    onSelectionChanged: (idx, sel) => {
+                        if (!sel) return;
+                        SettingsData.subtitleTextColor = idx === 1 ? "#ffeb3b" : (idx === 2 ? Theme.primary.toString() : "#ffffff");
+                    }
+                }
+            }
+
+            SettingsCard {
+                title: "Session restoration"
                 iconName: "history"
 
                 SettingsRow {
@@ -370,10 +234,67 @@ Item {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    Component {
+        id: libraryPage
+
+        SettingsPage {
+            SettingsCard {
+                title: "Library"
+                iconName: "video_library"
+
+                SettingsButtonGroupRow {
+                    iconName: "tab"
+                    text: "Default player tab"
+                    description: "Default section opened when launching the video library"
+                    model: ["All", "Playlists", "Albums"]
+                    currentIndex: {
+                        switch (SettingsData.libraryDefaultTab) {
+                        case "playlists": return 1;
+                        case "folders": return 2;
+                        default: return 0;
+                        }
+                    }
+                    onSelectionChanged: (idx, sel) => {
+                        if (sel) {
+                            const tabs = ["all", "playlists", "folders"];
+                            SettingsData.libraryDefaultTab = tabs[idx];
+                        }
+                    }
+                }
+
+                SettingsButtonGroupRow {
+                    iconName: "video_library"
+                    text: "Library play mode"
+                    description: "Playback behavior when clicking a video from the library All tab"
+                    model: ["Single video", "Play all"]
+                    currentIndex: SettingsData.libraryOpenBehavior === "all" ? 1 : 0
+                    onSelectionChanged: (idx, sel) => {
+                        if (sel) {
+                            SettingsData.libraryOpenBehavior = idx === 1 ? "all" : "single";
+                        }
+                    }
+                }
+
+                SettingsToggleRow {
+                    iconName: "bolt"
+                    text: "Show quick access in sidebar"
+                    description: "Display quick access albums in the video library sidebar"
+                    checked: SettingsData.showFavoriteAlbumsInSidebar
+                    onToggled: chk => SettingsData.showFavoriteAlbumsInSidebar = chk
+                }
+            }
+
+            SettingsCard {
+                title: "Playlists & metadata"
+                iconName: "view_quilt"
 
                 SettingsToggleRow {
                     iconName: "view_quilt"
-                    text: "OTT Style Playlist UI"
+                    text: "OTT style playlist UI"
                     description: "Display playlist details in a split streaming-style layout with poster and episode grid"
                     checked: SettingsData.ottPlaylistUi
                     onToggled: val => SettingsData.ottPlaylistUi = val
@@ -381,19 +302,18 @@ Item {
 
                 SettingsToggleRow {
                     iconName: "edit"
-                    text: "Open Metadata Popup on First Open"
+                    text: "Open metadata popup on first open"
                     description: "Prompt to search or enter series metadata when opening a playlist for the first time"
                     enabled: SettingsData.ottPlaylistUi
-                    opacity: SettingsData.ottPlaylistUi ? 1.0 : 0.45
                     checked: SettingsData.ottAutoMetadataPopup
                     onToggled: val => SettingsData.ottAutoMetadataPopup = val
                 }
 
                 SettingsRow {
                     iconName: "animation"
-                    title: "Anime Metadata Priority"
+                    title: "Anime metadata priority"
                     subtitle: "Primary source for anime series metadata"
-                    opacity: SettingsData.ottPlaylistUi ? 1.0 : 0.45
+                    enabled: SettingsData.ottPlaylistUi
 
                     DDropdown {
                         enabled: SettingsData.ottPlaylistUi
@@ -407,9 +327,9 @@ Item {
 
                 SettingsRow {
                     iconName: "movie"
-                    title: "Non-Anime Metadata Priority"
+                    title: "Non-Anime metadata priority"
                     subtitle: "Primary source for movies and TV series metadata"
-                    opacity: SettingsData.ottPlaylistUi ? 1.0 : 0.45
+                    enabled: SettingsData.ottPlaylistUi
 
                     DDropdown {
                         enabled: SettingsData.ottPlaylistUi
@@ -418,80 +338,6 @@ Item {
                         onValueChanged: val => {
                             SettingsData.ottNonAnimeProviderPriority = (val === "TheTVDB → TMDB") ? "thetvdb" : "tmdb";
                         }
-                    }
-                }
-            }
-
-            SettingsCard {
-                title: "Subtitles"
-                iconName: "subtitles"
-
-                SettingsToggleRow {
-                    iconName: "crop_16_9"
-                    text: "Show subtitle container"
-                    description: "Display a background box behind subtitle text"
-                    checked: SettingsData.subtitleShowContainer
-                    onToggled: val => SettingsData.subtitleShowContainer = val
-                }
-
-                SettingsButtonGroupRow {
-                    visible: SettingsData.subtitleShowContainer
-                    iconName: "palette"
-                    text: "Container color"
-                    model: ["Black", "Dark", "Primary"]
-                    currentIndex: SettingsData.subtitleContainerColor === "#1c1b1f" ? 1 : (SettingsData.subtitleContainerColor === Theme.primary.toString() ? 2 : 0)
-                    onSelectionChanged: (idx, sel) => {
-                        if (!sel) return;
-                        SettingsData.subtitleContainerColor = idx === 1 ? "#1c1b1f" : (idx === 2 ? Theme.primary.toString() : "#000000");
-                    }
-                }
-
-                SettingsSliderRow {
-                    visible: SettingsData.subtitleShowContainer
-                    iconName: "opacity"
-                    text: "Container opacity"
-                    trailingBadge: SettingsData.subtitleContainerOpacity + "%"
-                    showValuePill: false
-                    minimum: 0
-                    maximum: 100
-                    step: 5
-                    value: SettingsData.subtitleContainerOpacity
-                    onSliderValueChanged: v => SettingsData.subtitleContainerOpacity = v
-                }
-
-                SettingsSliderRow {
-                    visible: SettingsData.subtitleShowContainer
-                    iconName: "rounded_corner"
-                    text: "Container corner radius"
-                    trailingBadge: SettingsData.subtitleCornerRadius + " px"
-                    showValuePill: false
-                    minimum: 0
-                    maximum: 24
-                    step: 2
-                    value: SettingsData.subtitleCornerRadius
-                    onSliderValueChanged: v => SettingsData.subtitleCornerRadius = v
-                }
-
-                SettingsSliderRow {
-                    iconName: "format_size"
-                    text: "Font size"
-                    trailingBadge: SettingsData.subtitleFontSize + " px"
-                    showValuePill: false
-                    minimum: 12
-                    maximum: 36
-                    step: 2
-                    value: SettingsData.subtitleFontSize
-                    onSliderValueChanged: v => SettingsData.subtitleFontSize = v
-                }
-
-                SettingsButtonGroupRow {
-                    iconName: "format_color_text"
-                    text: "Text color"
-                    model: ["White", "Yellow", "Primary"]
-                    currentIndex: SettingsData.subtitleTextColor === "#ffeb3b" ? 1 : (SettingsData.subtitleTextColor === Theme.primary.toString() ? 2 : 0)
-                    onSelectionChanged: (idx, sel) => {
-                        if (!sel) return;
-                        SettingsData.subtitleTextColor = idx === 1 ? "#ffeb3b" : (idx === 2 ? Theme.primary.toString() : "#ffffff");
                     }
                 }
             }
@@ -743,7 +589,7 @@ Item {
 
             DHeroCard {
                 brand: "DUX Video Player"
-                caption: "v0.7.0 • Part of the Dux Shell ecosystem."
+                caption: "v0.8.0 • Part of the Dux Shell ecosystem."
 
                 DButton {
                     anchors.horizontalCenter: parent.horizontalCenter

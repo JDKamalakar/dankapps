@@ -17,14 +17,12 @@ GridView {
     property bool showScrollBar: true
     property bool fadeEdges: true
     property real fadeLength: Style.spacingXL
-    property real fadeTopInset: 0
-    property real fadeBottomInset: 0
-    property real fadeSideInset: 0
-    readonly property real revealInsetTop: fadeEdges ? fadeTopInset + fadeLength : 0
-    readonly property real revealInsetBottom: fadeEdges ? fadeBottomInset + fadeLength : 0
+    readonly property real fadeInset: fadeEdges && Style.scrollShadowsEnabled ? fadeLength : 0
+    // Space at the view's top that the fade or something drawn over it covers
+    property real revealInsetTop: fadeInset
 
     function revealRange(top, bottom) {
-        contentY = Reveal.contentYFor(gridView, top, bottom, revealInsetTop, revealInsetBottom);
+        contentY = Reveal.contentYFor(gridView, top, bottom, revealInsetTop);
     }
 
     function revealIndex(index) {
@@ -32,7 +30,7 @@ GridView {
         const item = itemAtIndex(index);
         if (!item)
             return;
-        contentY = Reveal.contentYFor(gridView, item.y, item.y + item.height, revealInsetTop, revealInsetBottom);
+        contentY = Reveal.contentYFor(gridView, item.y, item.y + item.height, revealInsetTop);
     }
     property real mouseWheelSpeed: Scroll.mouseWheelSpeed
 
@@ -156,14 +154,7 @@ GridView {
                     "time": currentTime
                 });
                 velocitySamples = velocitySamples.filter(s => currentTime - s.time < Scroll.velocitySampleWindowMs);
-
-                if (velocitySamples.length > 1) {
-                    const totalDelta = velocitySamples.reduce((sum, s) => sum + s.delta, 0);
-                    const timeSpan = currentTime - velocitySamples[0].time;
-                    if (timeSpan > 0) {
-                        momentumVelocity = Math.max(-Scroll.maxMomentumVelocity, Math.min(Scroll.maxMomentumVelocity, totalDelta / timeSpan * 1000));
-                    }
-                }
+                momentumVelocity = WheelInput.flingVelocity(velocitySamples, currentTime, Scroll.velocitySampleWindowMs, Scroll.maxMomentumVelocity);
 
                 if (timeDelta < Scroll.momentumTimeThreshold) {
                     momentum = momentum * momentumRetention + delta * Scroll.momentumDeltaFactor;
@@ -190,9 +181,12 @@ GridView {
         }
 
         function release() {
-            if (!sessionUsedMouseWheel && Math.abs(momentumVelocity) >= Scroll.minMomentumVelocity) {
-                startMomentum();
-                return;
+            if (!sessionUsedMouseWheel) {
+                momentumVelocity = WheelInput.flingVelocity(velocitySamples, Date.now(), Scroll.velocitySampleWindowMs, Scroll.maxMomentumVelocity);
+                if (Math.abs(momentumVelocity) >= Scroll.minMomentumVelocity) {
+                    startMomentum();
+                    return;
+                }
             }
             velocitySamples = [];
             momentumVelocity = 0;
@@ -228,19 +222,8 @@ GridView {
         }
     }
 
-    Loader {
-        parent: gridView
-        anchors.fill: parent
-        anchors.topMargin: gridView.fadeTopInset
-        anchors.bottomMargin: gridView.fadeBottomInset
-        anchors.leftMargin: gridView.fadeSideInset
-        anchors.rightMargin: gridView.fadeSideInset
-        z: 1
-        active: gridView.fadeEdges && gridView.contentHeight > gridView.height + 1
-        sourceComponent: DEdgeFade {
-            target: gridView
-            length: gridView.fadeLength
-        }
+    DTopFade {
+        view: gridView
     }
 
     ScrollBar.vertical: DScrollbar {

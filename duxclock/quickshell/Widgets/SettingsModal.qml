@@ -69,6 +69,11 @@ FocusScope {
         LayoutMirroring.childrenInherit: true
 
         Keys.onPressed: event => {
+            if (event.key === Qt.Key_Q && (event.modifiers & Qt.ControlModifier)) {
+                settingsModal.hide();
+                event.accepted = true;
+                return;
+            }
             if (event.key === Qt.Key_Escape) {
                 if (!sidebar.clearSearch() && !sidebar.clearHighlight())
                     settingsModal.hide();
@@ -99,7 +104,7 @@ FocusScope {
 
         Column {
             anchors.fill: parent
-            topPadding: header.integrated ? 0 : header.height
+            topPadding: (header.integrated || !header.visible) ? 0 : header.height
             spacing: 0
 
             Item {
@@ -163,15 +168,39 @@ FocusScope {
             }
         }
 
+        // Thin Drag Handle (when Compositor title bars are off and Window layout === "handle")
+        Rectangle {
+            id: windowDragHandlePill
+            visible: !SettingsData.windowTitleBars && SettingsData.windowLayout === "handle"
+            anchors.top: parent.top
+            anchors.topMargin: 8
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: 96
+            height: 5
+            radius: 2.5
+            z: 45
+            color: handleM.containsMouse ? Theme.primary : Theme.withAlpha(Theme.surfaceText, 0.45)
+            Behavior on color { ColorAnimation { duration: Style.shortDuration } }
+            MouseArea {
+                id: handleM
+                anchors.fill: parent
+                anchors.margins: -8
+                hoverEnabled: true
+                cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                onPressed: windowControls.tryStartMove()
+            }
+        }
+
         DWindowHeader {
             id: header
 
             readonly property bool integrated: !settingsModal.isCompactMode
             readonly property bool ownsPageHeader: integrated && !compositorDecorated
+            readonly property bool layoutAllowsHeader: SettingsData.windowTitleBars || (SettingsData.windowLayout || "integrated") === "integrated"
 
             anchors.right: parent.right
             width: integrated ? buttonsReserve : parent.width
-            visible: !integrated || ownsPageHeader
+            visible: layoutAllowsHeader && (!integrated || ownsPageHeader)
             controls: windowControls
             title: integrated ? "" : "Settings"
             onCloseRequested: settingsModal.hide()
