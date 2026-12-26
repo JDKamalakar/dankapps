@@ -589,7 +589,7 @@ Item {
 
             DHeroCard {
                 brand: "DUX Video Player"
-                caption: "v0.8.0 • Part of the Dux Shell ecosystem."
+                caption: "v0.8.1 • Part of the Dux Shell ecosystem."
 
                 DButton {
                     anchors.horizontalCenter: parent.horizontalCenter

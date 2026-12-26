@@ -64,7 +64,7 @@ Item {
         clip: true
 
         Behavior on width {
-            enabled: !Style.reduceMotion && Style.currentAnimationSpeed !== Style.AnimationSpeed.None
+            enabled: !Style.reduceMotion && Style.currentAnimationSpeed !== SettingsData.AnimationSpeed.None
             DAnim {
                 duration: M3E.spatialDefaultMs
                 easing.bezierCurve: M3E.curveDefaultSpatial

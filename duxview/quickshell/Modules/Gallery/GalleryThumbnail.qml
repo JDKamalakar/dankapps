@@ -271,6 +271,28 @@ Item {
             }
         }
 
+        // Bottom-Left Cloud-only indicator (Google Photos full media not yet cached locally)
+        Rectangle {
+            readonly property bool isCloudItem: !!(root.imageItem && root.imageItem.path && root.imageItem.path.indexOf("/dankview/gphotos/") !== -1)
+            readonly property bool isFullCached: !!(root.imageItem && (root.imageItem.fullCached || ImageService.gphotosCachedPaths[root.imageItem.path]))
+            anchors.bottom: parent.bottom
+            anchors.left: parent.left
+            anchors.margins: Style.spacingS
+            width: 20
+            height: 20
+            radius: 10
+            visible: isCloudItem && !isFullCached
+            color: Theme.withAlpha(Theme.scrimColor, 0.55)
+
+            DIcon {
+                anchors.centerIn: parent
+                name: "cloud"
+                size: 12
+                color: "#FFFFFF"
+                opacity: 0.92
+            }
+        }
+
         // Bottom-Right Video Indicator Badge
         Rectangle {
             anchors.bottom: parent.bottom

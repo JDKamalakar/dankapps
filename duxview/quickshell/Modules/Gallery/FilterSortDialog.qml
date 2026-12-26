@@ -189,21 +189,20 @@ FloatingWindow {
                         title: "Sort & Layout"
                         iconName: "sort"
 
-                    SettingsButtonGroupRow {
+                    SettingsDropdownRow {
                         iconName: "swap_vert"
                         text: "Sort order"
-                        model: ["Newest", "Oldest", "A-Z", "Z-A"]
-                        currentIndex: {
-                            if (ImageService.filterSortOrder.indexOf("Oldest") !== -1) return 1;
-                            if (ImageService.filterSortOrder.indexOf("A-Z") !== -1 && ImageService.filterSortOrder.indexOf("Z-A") === -1) return 2;
-                            if (ImageService.filterSortOrder.indexOf("Z-A") !== -1) return 3;
-                            return 0;
+                        options: ["Newest", "Oldest", "A-Z", "Z-A"]
+                        currentValue: {
+                            if (ImageService.filterSortOrder.indexOf("Oldest") !== -1) return "Oldest";
+                            if (ImageService.filterSortOrder.indexOf("A-Z") !== -1 && ImageService.filterSortOrder.indexOf("Z-A") === -1) return "A-Z";
+                            if (ImageService.filterSortOrder.indexOf("Z-A") !== -1) return "Z-A";
+                            return "Newest";
                         }
-                        onSelectionChanged: (index, selected) => {
-                            if (!selected) return;
-                            if (index === 1) ImageService.filterSortOrder = "Oldest first";
-                            else if (index === 2) ImageService.filterSortOrder = "Name (A-Z)";
-                            else if (index === 3) ImageService.filterSortOrder = "Name (Z-A)";
+                        onValueChanged: val => {
+                            if (val === "Oldest") ImageService.filterSortOrder = "Oldest first";
+                            else if (val === "A-Z") ImageService.filterSortOrder = "Name (A-Z)";
+                            else if (val === "Z-A") ImageService.filterSortOrder = "Name (Z-A)";
                             else ImageService.filterSortOrder = "Newest first";
                         }
                     }
@@ -211,7 +210,7 @@ FloatingWindow {
                     SettingsSliderRow {
                         iconName: "photo_size_select_large"
                         text: "Thumbnail size"
-                        trailingBadge: {
+                        displayValueOverride: {
                             const labels = ["Extra Small", "Small", "Medium", "Large", "Extra Large"];
                             return labels[Math.max(0, Math.min(4, (ImageService.galleryZoomLevel || 3) - 1))];
                         }

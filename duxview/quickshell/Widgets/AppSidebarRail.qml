@@ -45,12 +45,13 @@ ColumnLayout {
             readonly property string itemHint: (modelData && modelData.hint) ? modelData.hint : ""
             readonly property string itemIcon: (modelData && modelData.icon) ? modelData.icon : ""
             readonly property string itemIconUrl: (modelData && modelData.iconUrl) ? modelData.iconUrl : ""
+            readonly property string itemActiveIconUrl: (modelData && modelData.activeIconUrl) ? modelData.activeIconUrl : itemIconUrl
+            readonly property string resolvedIconUrl: active ? itemActiveIconUrl : itemIconUrl
             readonly property string itemAccent: (modelData && modelData.accent) ? modelData.accent : ""
             readonly property int badgeCount: (modelData && modelData.badgeCount !== undefined) ? modelData.badgeCount : 0
 
-            readonly property var accentPair: (itemAccent !== "" && typeof Theme.accent === "function") ? Theme.accent(itemAccent) : null
-            readonly property color badgeColor: accentPair?.container ?? Theme.withAlpha(Theme.primary, Theme.tonalTintAlpha)
-            readonly property color glyphColor: accentPair?.onContainer ?? Theme.primary
+            readonly property color badgeColor: Theme.withAlpha(Theme.primary, Theme.tonalTintAlpha)
+            readonly property color glyphColor: Theme.primary
 
             readonly property real baseOuterRadius: Theme.groupedListOuterRadius ?? 16
             readonly property real baseInnerRadius: Theme.groupedListInnerRadius ?? 4
@@ -180,7 +181,7 @@ ColumnLayout {
                         anchors.centerIn: parent
                         width: Theme.iconSizeMedium
                         height: Theme.iconSizeMedium
-                        source: navItem.itemIconUrl
+                        source: navItem.resolvedIconUrl
                         sourceSize: Qt.size(width * 2, height * 2)
                         fillMode: Image.PreserveAspectFit
                         smooth: true
@@ -247,7 +248,7 @@ ColumnLayout {
                             anchors.centerIn: parent
                             width: Theme.iconSizeSmall + 4
                             height: Theme.iconSizeSmall + 4
-                            source: navItem.itemIconUrl
+                            source: navItem.resolvedIconUrl
                             sourceSize: Qt.size(width * 2, height * 2)
                             fillMode: Image.PreserveAspectFit
                             smooth: true
@@ -293,14 +294,45 @@ ColumnLayout {
                     }
                 }
 
-                StyledText {
+                Item {
+                    id: belowTextClip
                     Layout.fillWidth: true
-                    text: navItem.itemText
-                    font.pixelSize: Theme.fontSizeSmall - 1
-                    font.weight: Theme.fontWeightMedium
-                    color: navItem.active ? (Theme.onSelectedContainer ?? Theme.primary) : Theme.surfaceText
-                    horizontalAlignment: Text.AlignHCenter
-                    elide: Text.ElideRight
+                    implicitHeight: belowText.implicitHeight
+                    clip: true
+                    readonly property real overflow: Math.max(0, belowText.implicitWidth - width)
+                    readonly property bool shouldScroll: overflow > 2 && root.visible && root.effectiveStyle === "below"
+
+                    StyledText {
+                        id: belowText
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: belowTextClip.shouldScroll ? 0 : Math.max(0, (parent.width - implicitWidth) / 2)
+                        text: navItem.itemText
+                        font.pixelSize: Theme.fontSizeSmall - 1
+                        font.weight: Theme.fontWeightMedium
+                        color: navItem.active ? (Theme.onSelectedContainer ?? Theme.primary) : Theme.surfaceText
+                        wrapMode: Text.NoWrap
+                        maximumLineCount: 1
+                        horizontalAlignment: Text.AlignLeft
+
+                        SequentialAnimation on x {
+                            running: belowTextClip.shouldScroll
+                            loops: Animation.Infinite
+                            onRunningChanged: if (!running) belowText.x = Math.max(0, (belowTextClip.width - belowText.implicitWidth) / 2)
+                            PauseAnimation { duration: 900 }
+                            NumberAnimation {
+                                from: 0
+                                to: -belowTextClip.overflow
+                                duration: Math.max(1200, Math.round(belowTextClip.overflow * 28))
+                                easing.type: Easing.InOutQuad
+                            }
+                            PauseAnimation { duration: 900 }
+                            NumberAnimation {
+                                to: 0
+                                duration: Math.max(800, Math.round(belowTextClip.overflow * 18))
+                                easing.type: Easing.InOutQuad
+                            }
+                        }
+                    }
                 }
             }
 
@@ -333,7 +365,7 @@ ColumnLayout {
                         anchors.centerIn: parent
                         width: root.isCompact ? Theme.iconSizeSmall + 4 : Theme.iconSizeMedium
                         height: width
-                        source: navItem.itemIconUrl
+                        source: navItem.resolvedIconUrl
                         sourceSize: Qt.size(width * 2, height * 2)
                         fillMode: Image.PreserveAspectFit
                         smooth: true
@@ -387,14 +419,44 @@ ColumnLayout {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: Theme.spacingXXS
 
-                    StyledText {
+                    Item {
+                        id: besideTitleClip
                         width: parent.width
-                        text: navItem.itemText
-                        font.pixelSize: Theme.fontSizeMedium
-                        font.weight: Theme.fontWeightMedium
-                        color: navItem.active ? (Theme.onSelectedContainer ?? Theme.primary) : Theme.surfaceText
-                        elide: Text.ElideRight
-                        horizontalAlignment: Text.AlignLeft
+                        implicitHeight: besideTitleText.implicitHeight
+                        clip: true
+                        readonly property real overflow: Math.max(0, besideTitleText.implicitWidth - width)
+                        readonly property bool shouldScroll: overflow > 2 && root.visible && root.effectiveStyle === "beside"
+
+                        StyledText {
+                            id: besideTitleText
+                            anchors.verticalCenter: parent.verticalCenter
+                            x: 0
+                            text: navItem.itemText
+                            font.pixelSize: Theme.fontSizeMedium
+                            font.weight: Theme.fontWeightMedium
+                            color: navItem.active ? (Theme.onSelectedContainer ?? Theme.primary) : Theme.surfaceText
+                            wrapMode: Text.NoWrap
+                            maximumLineCount: 1
+                            horizontalAlignment: Text.AlignLeft
+
+                            SequentialAnimation on x {
+                                running: besideTitleClip.shouldScroll
+                                loops: Animation.Infinite
+                                onRunningChanged: if (!running) besideTitleText.x = 0
+                                PauseAnimation { duration: 900 }
+                                NumberAnimation {
+                                    to: -besideTitleClip.overflow
+                                    duration: Math.max(1200, Math.round(besideTitleClip.overflow * 28))
+                                    easing.type: Easing.InOutQuad
+                                }
+                                PauseAnimation { duration: 900 }
+                                NumberAnimation {
+                                    to: 0
+                                    duration: Math.max(800, Math.round(besideTitleClip.overflow * 18))
+                                    easing.type: Easing.InOutQuad
+                                }
+                            }
+                        }
                     }
 
                     StyledText {
@@ -402,6 +464,8 @@ ColumnLayout {
                         text: navItem.itemHint
                         font.pixelSize: Theme.fontSizeSmall
                         color: navItem.active ? (Theme.onSelectedContainer ?? Theme.primary) : Theme.surfaceVariantText
+                        wrapMode: Text.NoWrap
+                        maximumLineCount: 1
                         elide: Text.ElideRight
                         visible: navItem.itemHint !== "" && !root.isCompact
                         horizontalAlignment: Text.AlignLeft

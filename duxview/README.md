@@ -30,6 +30,12 @@ A fast, translucent **Material 3 Expressive** gallery and image viewer for **Dan
 - **Built-in Video Player**: Integrated minimal video playback.
 - **Unified M3E UI**: Synchronized themes, translucent blur, EXIF inspector, favorites, and customizable sidebar.
 
+## Google Photos Cache & Retention
+
+- **Session expiry (auto sign-out)**: Cached thumbnails are kept for **7 days** after an expired session so you have time to sign back in using **Re-login** without losing your library previews.
+- **Manual sign-out**: Signing out from **Settings → Account** immediately clears all cached Google Photos thumbnails, full-resolution downloads, cookies, and account state.
+- **Full-resolution media cache**: Downloaded full-resolution photos and videos are automatically removed **24 hours** after last access by default, and the retention duration can be customized (from **1 hour** up to **Until sign-out**) in **Settings → Account**.
+
 ## Installation
 
 ```bash

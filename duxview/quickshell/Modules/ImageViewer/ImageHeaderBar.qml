@@ -9,7 +9,9 @@ Item {
     id: root
 
     required property var windowControls
-    implicitHeight: ImageService.galleryMode ? header.implicitHeight : Math.max(header.implicitHeight, leadingRow.implicitHeight + header.verticalPadding * 2)
+    readonly property bool isHandleLayout: !SettingsData.windowTitleBars && SettingsData.windowLayout === "handle"
+    readonly property real handleTopInset: (isHandleLayout && !ImageService.galleryMode) ? 16 : 0
+    implicitHeight: (ImageService.galleryMode ? header.implicitHeight : Math.max(header.implicitHeight, leadingRow.implicitHeight + header.verticalPadding + header.bottomPadding)) + handleTopInset
 
     signal closeRequested
     signal deleteRequested
@@ -19,7 +21,11 @@ Item {
     DWindowHeader {
         id: header
         anchors.fill: parent
+        anchors.topMargin: root.handleTopInset
+        verticalPadding: root.isHandleLayout ? 4 : Style.windowChromeInset
+        bottomPadding: root.isHandleLayout ? 10 : Style.windowChromeInset
         controls: root.windowControls
+        showWindowButtons: SettingsData.windowTitleBars || (SettingsData.windowLayout || "integrated") === "integrated"
         title: ImageService.galleryMode ? "Gallery" : (ImageService.currentFileName || "DUX Gallery")
         onCloseRequested: root.closeRequested()
     }
@@ -29,7 +35,7 @@ Item {
         id: leadingRow
         anchors.left: parent.left
         anchors.leftMargin: header.edgeInset
-        anchors.verticalCenter: parent.verticalCenter
+        y: root.handleTopInset + header.verticalPadding + Math.max(0, (Style.windowButtonSize - height) / 2)
         spacing: Style.spacingS
 
         Rectangle {
@@ -75,8 +81,8 @@ Item {
         id: trailingRow
         visible: !ImageService.galleryMode && ImageService.currentFilePath !== "" && !ImageService.inspectorOpen
         anchors.right: parent.right
-        anchors.rightMargin: header.buttonsReserve
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.rightMargin: Math.max(header.buttonsReserve, header.edgeInset)
+        y: root.handleTopInset + header.verticalPadding + Math.max(0, (Style.windowButtonSize - height) / 2)
         spacing: 4
         readonly property real outerR: Style.buttonHeightXS / 2
         readonly property real innerR: 6

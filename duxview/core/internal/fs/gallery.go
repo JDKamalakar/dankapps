@@ -46,8 +46,9 @@ type GalleryImage struct {
 	SortTime  int64  `json:"sortTime"`
 	DateGroup string `json:"dateGroup"`
 	Category  string `json:"category"`
-	IsVideo   bool   `json:"isVideo"`
-	RemoteURL string `json:"remoteUrl,omitempty"`
+	IsVideo    bool   `json:"isVideo"`
+	RemoteURL  string `json:"remoteUrl,omitempty"`
+	FullCached bool   `json:"fullCached,omitempty"`
 }
 
 // GalleryGroup groups images under a specific date header (e.g., "Today", "Yesterday").

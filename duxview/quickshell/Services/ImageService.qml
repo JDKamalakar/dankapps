@@ -21,42 +21,104 @@ Singleton {
         }
         return "";
     }
+    readonly property bool currentIsVideo: {
+        if (!currentFilePath) return false;
+        if (isVideoFile(gphotosFullMediaPath) || isVideoFile(currentFilePath)) return true;
+        if (galleryData && galleryData.allImages) {
+            const imgs = galleryData.allImages;
+            for (let i = 0; i < imgs.length; i++) {
+                if (imgs[i] && imgs[i].path === currentFilePath)
+                    return !!imgs[i].isVideo;
+            }
+        }
+        return false;
+    }
     property bool gphotosBusy: false
     property string _gphotosAction: ""
     property string gphotosFullMediaPath: ""
     property string _gphotosFullMediaFor: ""
     property bool gphotosFullMediaLoading: false
+    property string _gphotosPendingFetchPath: ""
+
+    property string gphotosFullMediaError: ""
+    property bool gphotosSessionExpired: false
+    property int _gphotosFetchSeq: 0
+    property var gphotosCachedPaths: ({})
 
     Process {
         id: gphotosFetchProc
+        property int runSeq: 0
         stdout: SplitParser {
             splitMarker: ""
             onRead: data => {
+                if (gphotosFetchProc.runSeq !== root._gphotosFetchSeq) return;
                 try {
                     const res = JSON.parse(data);
                     if (res.path && root._gphotosFullMediaFor === root.currentFilePath) {
                         root.gphotosFullMediaPath = res.path;
+                        root.gphotosFullMediaError = "";
+                        root.gphotosSessionExpired = false;
+                        const updated = Object.assign({}, root.gphotosCachedPaths);
+                        updated[root._gphotosFullMediaFor] = true;
+                        root.gphotosCachedPaths = updated;
+                        root.fetchMetadata();
+                    } else if (res.error && root._gphotosFullMediaFor === root.currentFilePath) {
+                        root.gphotosFullMediaError = res.error;
+                        if (res.error.toLowerCase().indexOf("expired") !== -1)
+                            root.gphotosSessionExpired = true;
                     }
                 } catch (e) {}
             }
         }
-        onExited: root.gphotosFullMediaLoading = false
+        onExited: {
+            if (root._gphotosPendingFetchPath !== "") {
+                const nextPath = root._gphotosPendingFetchPath;
+                root._gphotosPendingFetchPath = "";
+                root._startGPhotosFetch(nextPath);
+                return;
+            }
+            if (gphotosFetchProc.runSeq === root._gphotosFetchSeq)
+                root.gphotosFullMediaLoading = false;
+        }
+    }
+
+    function _startGPhotosFetch(filePath) {
+        const seq = ++root._gphotosFetchSeq;
+        root.gphotosFullMediaPath = "";
+        root.gphotosFullMediaError = "";
+        root._gphotosFullMediaFor = filePath;
+        root.gphotosFullMediaLoading = true;
+        gphotosFetchProc.runSeq = seq;
+        gphotosFetchProc.command = [
+            dviewBin,
+            "-gphotos-fetch", filePath,
+            "-gphotos-retention-hours", String(SettingsData.gphotosFullMediaRetentionHours)
+        ];
+        gphotosFetchProc.running = true;
     }
 
     function fetchGPhotosFullMedia(filePath) {
         if (!filePath || filePath.indexOf("/dankview/gphotos/") === -1 || filePath.indexOf("/full/") !== -1) {
+            root._gphotosFetchSeq++;
+            root._gphotosPendingFetchPath = "";
             root.gphotosFullMediaPath = "";
+            root.gphotosFullMediaError = "";
             root._gphotosFullMediaFor = "";
             root.gphotosFullMediaLoading = false;
             return;
         }
         if (root._gphotosFullMediaFor === filePath && (root.gphotosFullMediaPath !== "" || root.gphotosFullMediaLoading)) return;
-        root.gphotosFullMediaPath = "";
-        root._gphotosFullMediaFor = filePath;
-        root.gphotosFullMediaLoading = true;
-        if (gphotosFetchProc.running) gphotosFetchProc.running = false;
-        gphotosFetchProc.command = [dviewBin, "-gphotos-fetch", filePath];
-        gphotosFetchProc.running = true;
+        if (gphotosFetchProc.running) {
+            root._gphotosFetchSeq++;
+            root.gphotosFullMediaPath = "";
+            root.gphotosFullMediaError = "";
+            root._gphotosFullMediaFor = filePath;
+            root.gphotosFullMediaLoading = true;
+            root._gphotosPendingFetchPath = filePath;
+            gphotosFetchProc.running = false;
+            return;
+        }
+        root._startGPhotosFetch(filePath);
     }
 
     Connections {
@@ -149,9 +211,20 @@ Singleton {
         gphotosProc.running = true;
     }
 
+    function reloginGPhotos() {
+        if (gphotosProc.running) return;
+        gphotosBusy = true;
+        gphotosSessionExpired = false;
+        gphotosFullMediaError = "";
+        _gphotosAction = "sync";
+        gphotosProc.command = [dviewBin, "-gphotos-relogin"];
+        gphotosProc.running = true;
+    }
+
     function signOutGPhotos() {
         if (gphotosProc.running) return;
         gphotosBusy = true;
+        gphotosCachedPaths = ({});
         _gphotosAction = "logout";
         gphotosProc.command = [dviewBin, "-gphotos-logout"];
         gphotosProc.running = true;
@@ -1520,8 +1593,9 @@ Singleton {
 
     function fetchMetadata() {
         if (!currentFilePath || galleryMode) return;
+        const targetPath = gphotosFullMediaPath || currentFilePath;
         _activeInfoToken = _navToken;
-        infoProc.command = [dviewBin, "-info", currentFilePath];
+        infoProc.command = [dviewBin, "-info", targetPath];
         infoProc.running = true;
     }
 
@@ -2090,13 +2164,13 @@ Singleton {
 
     function setAsWallpaper() {
         if (!currentFilePath) return;
-        wallpaperProc.command = ["dms", "ipc", "call", "wallpaper", "set", currentFilePath];
+        wallpaperProc.command = ["dms", "ipc", "call", "wallpaper", "set", gphotosFullMediaPath || currentFilePath];
         wallpaperProc.running = true;
     }
 
     function printImage() {
         if (!currentFilePath) return;
-        printProc.command = ["lp", currentFilePath];
+        printProc.command = ["lp", gphotosFullMediaPath || currentFilePath];
         printProc.running = true;
     }
 

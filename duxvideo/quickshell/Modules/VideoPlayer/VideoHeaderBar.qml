@@ -11,8 +11,10 @@ Rectangle {
 
     required property var windowControls
     property var targetWindow: null
+    readonly property bool isHandleLayout: !SettingsData.windowTitleBars && SettingsData.windowLayout === "handle"
+    readonly property real handleTopInset: isHandleLayout ? 16 : 0
 
-    implicitHeight: Math.max(header.implicitHeight, backRow.implicitHeight + header.verticalPadding * 2 + 12)
+    implicitHeight: Math.max(header.implicitHeight, backRow.implicitHeight + header.verticalPadding + header.bottomPadding + (isHandleLayout ? 0 : 12)) + handleTopInset
     bottomLeftRadius: Theme.cornerRadiusL
     bottomRightRadius: Theme.cornerRadiusL
     color: Theme.withAlpha(Theme.cardSurface, 0.90)
@@ -22,7 +24,11 @@ Rectangle {
     DWindowHeader {
         id: header
         anchors.fill: parent
+        anchors.topMargin: root.handleTopInset
+        verticalPadding: root.isHandleLayout ? 4 : Style.windowChromeInset
+        bottomPadding: root.isHandleLayout ? 10 : Style.windowChromeInset
         controls: root.windowControls
+        showWindowButtons: SettingsData.windowTitleBars || (SettingsData.windowLayout || "integrated") === "integrated"
         title: VideoService.currentFileName || "DUX Video Player"
         onCloseRequested: {
             if (SettingsData.closeBehavior === "quit") {
@@ -38,7 +44,7 @@ Rectangle {
         id: backBtn
         anchors.left: parent.left
         anchors.leftMargin: header.edgeInset
-        anchors.verticalCenter: parent.verticalCenter
+        y: root.handleTopInset + header.verticalPadding + Math.max(0, (Style.windowButtonSize - height) / 2)
         implicitWidth: backRow.implicitWidth + Theme.spacingM * 2
         implicitHeight: Style.buttonHeightXS
         readonly property bool isHovered: backHover.hovered || backMouse.containsMouse
@@ -69,8 +75,8 @@ Rectangle {
     RowLayout {
         id: trailingRow
         anchors.right: parent.right
-        anchors.rightMargin: header.buttonsReserve
-        anchors.verticalCenter: parent.verticalCenter
+        anchors.rightMargin: Math.max(header.buttonsReserve, header.edgeInset)
+        y: root.handleTopInset + header.verticalPadding + Math.max(0, (Style.windowButtonSize - height) / 2)
         spacing: 4
         readonly property real outerR: Style.buttonHeightXS / 2
         readonly property real innerR: 6

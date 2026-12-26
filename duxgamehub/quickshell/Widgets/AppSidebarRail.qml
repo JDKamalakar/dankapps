@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Effects
 import qs.Common
 import qs.DCommon.Common
 import qs.DCommon.Widgets
@@ -43,12 +44,14 @@ ColumnLayout {
             readonly property string itemText: (modelData && modelData.text) ? modelData.text : ""
             readonly property string itemHint: (modelData && modelData.hint) ? modelData.hint : ""
             readonly property string itemIcon: (modelData && modelData.icon) ? modelData.icon : ""
+            readonly property string itemIconUrl: (modelData && modelData.iconUrl) ? modelData.iconUrl : ""
+            readonly property string itemActiveIconUrl: (modelData && modelData.activeIconUrl) ? modelData.activeIconUrl : itemIconUrl
+            readonly property string resolvedIconUrl: active ? itemActiveIconUrl : itemIconUrl
             readonly property string itemAccent: (modelData && modelData.accent) ? modelData.accent : ""
             readonly property int badgeCount: (modelData && modelData.badgeCount !== undefined) ? modelData.badgeCount : 0
 
-            readonly property var accentPair: (itemAccent !== "" && typeof Theme.accent === "function") ? Theme.accent(itemAccent) : null
-            readonly property color badgeColor: accentPair?.container ?? Theme.withAlpha(Theme.primary, Theme.tonalTintAlpha)
-            readonly property color glyphColor: accentPair?.onContainer ?? Theme.primary
+            readonly property color badgeColor: Theme.withAlpha(Theme.primary, Theme.tonalTintAlpha)
+            readonly property color glyphColor: Theme.primary
 
             readonly property real baseOuterRadius: Theme.groupedListOuterRadius ?? 16
             readonly property real baseInnerRadius: Theme.groupedListInnerRadius ?? 4
@@ -173,12 +176,32 @@ ColumnLayout {
                         }
                     }
 
+                    Image {
+                        id: iconsOnlyImg
+                        anchors.centerIn: parent
+                        width: Theme.iconSizeMedium
+                        height: Theme.iconSizeMedium
+                        source: navItem.resolvedIconUrl
+                        sourceSize: Qt.size(width * 2, height * 2)
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
+                        visible: false
+                    }
+                    MultiEffect {
+                        anchors.fill: iconsOnlyImg
+                        source: iconsOnlyImg
+                        colorization: 1.0
+                        colorizationColor: navItem.glyphColor
+                        visible: navItem.itemIconUrl !== ""
+                    }
+
                     DIcon {
                         anchors.centerIn: parent
                         name: navItem.itemIcon
                         size: Theme.iconSizeMedium
                         color: navItem.glyphColor
                         filled: navItem.active
+                        visible: navItem.itemIconUrl === ""
                     }
                 }
 
@@ -220,12 +243,32 @@ ColumnLayout {
                         radius: Theme.fullRadius(width, height)
                         color: navItem.badgeColor
 
+                        Image {
+                            id: belowImg
+                            anchors.centerIn: parent
+                            width: Theme.iconSizeSmall + 4
+                            height: Theme.iconSizeSmall + 4
+                            source: navItem.resolvedIconUrl
+                            sourceSize: Qt.size(width * 2, height * 2)
+                            fillMode: Image.PreserveAspectFit
+                            smooth: true
+                            visible: false
+                        }
+                        MultiEffect {
+                            anchors.fill: belowImg
+                            source: belowImg
+                            colorization: 1.0
+                            colorizationColor: navItem.glyphColor
+                            visible: navItem.itemIconUrl !== ""
+                        }
+
                         DIcon {
                             anchors.centerIn: parent
                             name: navItem.itemIcon
                             size: Theme.iconSizeSmall + 2
                             color: navItem.glyphColor
                             filled: navItem.active
+                            visible: navItem.itemIconUrl === ""
                         }
                     }
 
@@ -286,12 +329,32 @@ ColumnLayout {
                         }
                     }
 
+                    Image {
+                        id: besideImg
+                        anchors.centerIn: parent
+                        width: root.isCompact ? Theme.iconSizeSmall + 4 : Theme.iconSizeMedium
+                        height: width
+                        source: navItem.resolvedIconUrl
+                        sourceSize: Qt.size(width * 2, height * 2)
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
+                        visible: false
+                    }
+                    MultiEffect {
+                        anchors.fill: besideImg
+                        source: besideImg
+                        colorization: 1.0
+                        colorizationColor: navItem.glyphColor
+                        visible: navItem.itemIconUrl !== ""
+                    }
+
                     DIcon {
                         anchors.centerIn: parent
                         name: navItem.itemIcon
                         size: root.isCompact ? Theme.iconSizeSmall + 2 : Theme.iconSizeMedium
                         color: navItem.glyphColor
                         filled: navItem.active
+                        visible: navItem.itemIconUrl === ""
                     }
                 }
 

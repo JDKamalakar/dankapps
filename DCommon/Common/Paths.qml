@@ -11,7 +11,7 @@ Singleton {
 
     property var backend: null
 
-    readonly property int iconThemeRevision: Quickshell.iconThemeRevision
+    readonly property int iconThemeRevision: Quickshell.iconThemeRevision ?? 0
 
     readonly property bool ready: backend?.ready ?? true
     readonly property url xdgCache: backend?.xdgCache ?? StandardPaths.standardLocations(StandardPaths.GenericCacheLocation)[0]

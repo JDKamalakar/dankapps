@@ -1,3 +1,13 @@
+## v0.8.1
+
+- `[fix]` Sidebar Icons Container Color Fix (unified cohesive single theme-color active badge across `AppSidebarRail`)
+- `[fix]` Handle position in Titlebar (`16px` centered top drag handle strip with balanced spacing above header content)
+- `[fix]` Header Not Visible when handle bar is enabled (player header now reveals cleanly below the handle strip without regular minimize/maximize/close window buttons)
+- `[fix]` Fixed multi-line wrapping of long pinned playlist names in sidebar and long bookmark section names/subtitles with single-line marquee scrolling
+- `[fix]` Fixed Wayland `AppId` (`com.danklinux.dankvideo` → `dev.duxlabs.duxvideo`) and added missing `StartupWMClass` so docks and app switchers match **Video Player** properly
+- `[fix]` Fixed duplicate thumbnail size text, Aspect ratio inline alignment, and segmented search bar corner radii/spacing
+- `[fix]` Fixed minor QML and shared `DCommon` startup warnings (`SpringSolver`, `Style.expressiveDurations`, `Theme.AnimationSpeed`, and `subtitleCornerRadius` typo)
+
 ## v0.8.0
 
 - `[feat]` Brand-new OTT-style playlist mode with split streaming layout, poster view, episode grid, and linked season grouping

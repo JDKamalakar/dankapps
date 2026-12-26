@@ -27,9 +27,10 @@ Item {
                 text: "Google Photos",
                 icon: "cloud",
                 accent: "blue",
-                iconUrl: Qt.resolvedUrl("../../assets/google-photos.svg").toString()
+                iconUrl: Qt.resolvedUrl("../../assets/google-photos.svg").toString(),
+                activeIconUrl: Qt.resolvedUrl("../../assets/google-photos-filled.svg").toString()
             }] : []
-    readonly property int cloudIndex: (ImageService.galleryTab === "timeline" && ImageService.selectedCategory === "Google Photos") ? 0 : -1
+    readonly property int cloudIndex: ((ImageService.galleryTab === "gallery" || ImageService.galleryTab === "timeline") && ImageService.selectedCategory === "Google Photos") ? 0 : -1
     readonly property real quickAccessHeadingHeight: quickAccessItems.length > 0 ? 24 : 0
     readonly property real quickAccessAvailableHeight: Math.max(0, height - primaryNavigation.implicitHeight - utilityNavigation.implicitHeight - quickAccessHeadingHeight - Theme.spacingM * 2 - Theme.spacingS * 4)
     readonly property var utilityItems: [
@@ -167,7 +168,7 @@ Item {
         opacity: root._isHidden ? 0 : 1
         Behavior on opacity { enabled: Theme.animationsEnabled; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
         anchors.fill: parent
-        anchors.topMargin: Theme.spacingM + (SettingsData.sidebarFloating ? 12 : 0)
+        anchors.topMargin: ((!SettingsData.windowTitleBars && SettingsData.windowLayout === "handle") ? Theme.spacingXS : Theme.spacingM) + (SettingsData.sidebarFloating ? 12 : 0)
         anchors.bottomMargin: Theme.spacingM + (SettingsData.sidebarFloating ? 12 : 0)
         anchors.leftMargin: SettingsData.sidebarFloating ? Theme.spacingL : Theme.spacingM
         anchors.rightMargin: SettingsData.sidebarFloating ? Theme.spacingL : 0

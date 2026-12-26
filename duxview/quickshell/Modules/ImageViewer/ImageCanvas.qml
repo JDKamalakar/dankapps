@@ -14,6 +14,7 @@ Item {
 
     clip: true
 
+    readonly property string mediaPath: ImageService.gphotosFullMediaPath || ImageService.currentFilePath
     readonly property string source: {
         if (ImageService.gphotosFullMediaPath) return "file://" + encodeURI(ImageService.gphotosFullMediaPath).replace(/#/g, "%23").replace(/\?/g, "%3F");
         if (ImageService.currentRemoteUrl) return ImageService.currentRemoteUrl;
@@ -22,14 +23,22 @@ Item {
         return ImageService.reloadToken > 0 ? (base + "?v=" + ImageService.reloadToken) : base;
     }
     readonly property bool hasImage: ImageService.currentFilePath !== ""
-    readonly property bool isSvg: /\.svg$/i.test(ImageService.currentFilePath)
-    readonly property bool isVideo: ImageService.isVideoFile(ImageService.currentFilePath)
+    readonly property bool isSvg: /\.svg$/i.test(mediaPath)
+    readonly property bool isVideo: ImageService.isVideoFile(mediaPath)
     property bool videoFillWindow: false
+    property real overlayTopInset: 24
 
     function toggleVideoPlayPause() {
         if (!isVideo) return;
-        if (videoPlayer.playbackState === MediaPlayer.PlayingState) videoPlayer.pause();
-        else videoPlayer.play();
+        if (videoPlayer.playbackState === MediaPlayer.PlayingState) {
+            videoPlayer.pause();
+            videoControlsArea.autoHidden = false;
+            videoHideTimer.stop();
+        } else {
+            videoPlayer.play();
+            videoControlsArea.autoHidden = false;
+            videoHideTimer.restart();
+        }
     }
 
     function seekVideo(deltaMs) {
@@ -179,8 +188,12 @@ Item {
 
         Item {
             id: container
-            width: imageElement.paintedWidth > 0 ? imageElement.paintedWidth : imageElement.width
-            height: imageElement.paintedHeight > 0 ? imageElement.paintedHeight : imageElement.height
+            width: root.isVideo
+                ? (root.videoFillWindow ? viewport.width : Math.max(1, viewport.width - root.sideInset * 2))
+                : (imageElement.paintedWidth > 0 ? imageElement.paintedWidth : imageElement.width)
+            height: root.isVideo
+                ? (root.videoFillWindow ? viewport.height : Math.max(1, viewport.height - root.topInset - root.effectiveBottomInset))
+                : (imageElement.paintedHeight > 0 ? imageElement.paintedHeight : imageElement.height)
             x: (viewport.width - width) / 2 + ImageService.panX + root.slideOffset
             y: (viewport.height + root.topInset - root.effectiveBottomInset - height) / 2 + ImageService.panY
             scale: ImageService.zoom
@@ -270,7 +283,7 @@ Item {
 
             DLoadingIndicator {
                 anchors.centerIn: parent
-                visible: imageElement.visible && (imageElement.status === Image.Loading || ImageService.gphotosFullMediaLoading)
+                visible: imageElement.visible && imageElement.status === Image.Loading
                 z: 20
             }
 
@@ -366,7 +379,7 @@ Item {
                 audioOutput: AudioOutput { id: videoAudio; volume: 1.0; muted: false }
                 videoOutput: videoOutput
                 onSourceChanged: {
-                    if (root.isVideo && !ImageService.galleryMode) {
+                    if (source && source.toString() !== "") {
                         position = 0;
                         play();
                     } else {
@@ -393,7 +406,8 @@ Item {
                 visible: root.isVideo
                 fillMode: root.videoFillWindow ? VideoOutput.PreserveAspectCrop : VideoOutput.PreserveAspectFit
 
-                layer.enabled: SettingsData.viewerRoundedCorners
+                layer.enabled: SettingsData.viewerRoundedCorners && width > 0 && height > 0
+                layer.smooth: true
                 layer.effect: MultiEffect {
                     maskEnabled: true
                     maskSource: videoMask
@@ -402,12 +416,24 @@ Item {
                 }
             }
 
-            Rectangle {
+            Item {
                 id: videoMask
-                anchors.fill: videoOutput
-                radius: Theme.cornerRadiusLarge
+                width: Math.max(1, videoOutput.width)
+                height: Math.max(1, videoOutput.height)
                 visible: false
                 layer.enabled: true
+                layer.smooth: true
+
+                Rectangle {
+                    readonly property rect cr: videoOutput.contentRect
+                    readonly property bool validCr: cr.width > 0 && cr.height > 0
+                    x: validCr ? Math.max(0, cr.x) : 0
+                    y: validCr ? Math.max(0, cr.y) : 0
+                    width: validCr ? Math.max(1, Math.min(videoMask.width, cr.x + cr.width) - x) : videoMask.width
+                    height: validCr ? Math.max(1, Math.min(videoMask.height, cr.y + cr.height) - y) : videoMask.height
+                    radius: Theme.cornerRadiusLarge
+                    color: "#ffffff"
+                }
             }
         }
 
@@ -432,12 +458,31 @@ Item {
             }
         }
 
-        // MouseArea for double-click, drag, and mouse wheel zoom
+        Timer {
+            id: videoClickTimer
+            interval: 220
+            repeat: false
+            onTriggered: root.toggleVideoPlayPause()
+        }
+
+        // MouseArea for click play/pause, double-click, drag, and mouse wheel zoom
         MouseArea {
             anchors.fill: parent
             acceptedButtons: Qt.LeftButton | Qt.MiddleButton
             hoverEnabled: false
             enabled: !ImageService.cropMode && !ImageService.drawMode
+
+            onClicked: mouse => {
+                if (root.isVideo && !ImageService.uiLocked && mouse.button === Qt.LeftButton && !dragHandler.active) {
+                    const localPt = mapToItem(videoOutput, mouse.x, mouse.y);
+                    const cr = videoOutput.contentRect;
+                    const inVideo = (cr.width > 0 && cr.height > 0)
+                        ? (localPt.x >= cr.x && localPt.x <= cr.x + cr.width && localPt.y >= cr.y && localPt.y <= cr.y + cr.height)
+                        : (localPt.x >= 0 && localPt.x <= videoOutput.width && localPt.y >= 0 && localPt.y <= videoOutput.height);
+                    if (inVideo)
+                        videoClickTimer.restart();
+                }
+            }
 
             onWheel: wheel => {
                 const factor = wheel.angleDelta.y > 0 ? 1.25 : (1.0 / 1.25);
@@ -446,6 +491,7 @@ Item {
             }
 
             onDoubleClicked: {
+                videoClickTimer.stop();
                 if (Math.abs(ImageService.zoom - 1.0) < 0.1) {
                     ImageService.zoom = 2.0;
                 } else {
@@ -610,6 +656,58 @@ Item {
                 name: "chevron_right"
                 size: Style.iconSize
                 color: nextArrowArea.containsMouse ? Theme.primary : Theme.surfaceText
+            }
+        }
+    }
+
+    // Top-center Google Photos full-resolution / video fetch status pill (outside transformed container)
+    Rectangle {
+        id: fullResLoadingPill
+        readonly property bool showError: !ImageService.gphotosFullMediaLoading && ImageService.gphotosFullMediaError !== ""
+        anchors.top: parent.top
+        anchors.topMargin: root.overlayTopInset
+        anchors.horizontalCenter: parent.horizontalCenter
+        z: 65
+        implicitWidth: Math.min(parent.width - 32, fullResRow.implicitWidth + 24)
+        implicitHeight: 38
+        radius: 19
+        color: showError ? Theme.withAlpha(Theme.errorContainer, 0.94) : Theme.withAlpha(Theme.surfaceContainerHigh, 0.92)
+        border.width: 1
+        border.color: showError ? Theme.error : Theme.withAlpha(Theme.outlineVariant, 0.5)
+        opacity: (!ImageService.galleryMode && (ImageService.gphotosFullMediaLoading || showError)) ? 1.0 : 0.0
+        visible: opacity > 0.01
+        Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+        Behavior on anchors.topMargin { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+
+        Row {
+            id: fullResRow
+            anchors.centerIn: parent
+            spacing: 8
+
+            DLoadingIndicator {
+                visible: ImageService.gphotosFullMediaLoading
+                width: 18
+                height: 18
+                anchors.verticalCenter: parent.verticalCenter
+            }
+
+            DIcon {
+                visible: fullResLoadingPill.showError
+                name: "cloud_off"
+                size: 16
+                color: Theme.onErrorContainer
+                anchors.verticalCenter: parent.verticalCenter
+            }
+
+            StyledText {
+                text: fullResLoadingPill.showError
+                    ? ImageService.gphotosFullMediaError
+                    : (ImageService.currentIsVideo ? "Loading full video..." : "Loading full resolution...")
+                font.pixelSize: Theme.fontSizeSmall
+                font.weight: Font.Medium
+                color: fullResLoadingPill.showError ? Theme.onErrorContainer : Theme.surfaceText
+                elide: Text.ElideRight
+                anchors.verticalCenter: parent.verticalCenter
             }
         }
     }

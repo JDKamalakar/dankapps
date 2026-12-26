@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/sha1"
+	"encoding/hex"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -10,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/hthienloc/dankview/core/internal/exif"
 	"github.com/hthienloc/dankview/core/internal/fs"
@@ -89,10 +92,12 @@ func main() {
 	gphotosSyncFlag := flag.Bool("gphotos-sync", false, "sync Google Photos library")
 	gphotosPickFlag := flag.Bool("gphotos-pick", false, "open Google Photos Picker session")
 	gphotosLogoutFlag := flag.Bool("gphotos-logout", false, "sign out of Google Photos")
+	gphotosReloginFlag := flag.Bool("gphotos-relogin", false, "open browser profile to re-login to Google Photos without clearing cache")
 	gphotosClientIDFlag := flag.String("gphotos-client-id", "", "Google OAuth Client ID")
 	gphotosClientSecretFlag := flag.String("gphotos-client-secret", "", "Google OAuth Client Secret")
 	gphotosBrowserFlag := flag.String("gphotos-browser", "", "preferred browser for Google Photos scraping")
 	gphotosFetchFlag := flag.String("gphotos-fetch", "", "fetch full resolution Google Photos item by id or thumbnail path")
+	gphotosRetentionHoursFlag := flag.Int("gphotos-retention-hours", 24, "hours to retain cached full-resolution Google Photos media (0 = keep until sign-out)")
 
 	flag.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: dview [options] [image-path]\n\n")
@@ -108,13 +113,13 @@ func main() {
 	}
 
 	if *gphotosFetchFlag != "" {
-		res := gphotos.FetchFullMedia(*gphotosFetchFlag)
+		res := gphotos.FetchFullMedia(*gphotosFetchFlag, time.Duration(*gphotosRetentionHoursFlag)*time.Hour)
 		enc := json.NewEncoder(os.Stdout)
 		_ = enc.Encode(res)
 		return
 	}
 
-	if *gphotosStatusFlag || *gphotosAuthFlag || *gphotosSyncFlag || *gphotosPickFlag || *gphotosLogoutFlag || *gphotosBrowserFlag != "" {
+	if *gphotosStatusFlag || *gphotosAuthFlag || *gphotosSyncFlag || *gphotosPickFlag || *gphotosLogoutFlag || *gphotosReloginFlag || *gphotosBrowserFlag != "" {
 		var st gphotos.Status
 		switch {
 		case *gphotosBrowserFlag != "":
@@ -125,6 +130,8 @@ func main() {
 			st = gphotos.SyncLibrary()
 		case *gphotosPickFlag:
 			st = gphotos.PickPhotos()
+		case *gphotosReloginFlag:
+			st = gphotos.ReLoginBrowser()
 		case *gphotosLogoutFlag:
 			st = gphotos.Logout()
 		default:
@@ -166,15 +173,24 @@ func main() {
 				if _, serr := os.Stat(it.LocalThumb); serr != nil {
 					continue
 				}
+				fullExt := ".jpg"
+				if strings.HasPrefix(it.MimeType, "video/") {
+					fullExt = ".mp4"
+				}
+				idHash := sha1.Sum([]byte(it.ID))
+				fullPath := filepath.Join(filepath.Dir(it.LocalThumb), "full", hex.EncodeToString(idHash[:])+fullExt)
+				fullInfo, ferr := os.Stat(fullPath)
+				fullCached := ferr == nil && fullInfo.Size() > 0
 				gi := fs.GalleryImage{
-					Path:      it.LocalThumb,
-					Thumbnail: it.LocalThumb,
-					Name:      it.Filename,
-					ModTime:   it.ModTime,
-					SortTime:  it.ModTime,
-					DateGroup: fs.ComputeDateGroup(it.ModTime),
-					Category:  "Google Photos",
-					IsVideo:   strings.HasPrefix(it.MimeType, "video/"),
+					Path:       it.LocalThumb,
+					Thumbnail:  it.LocalThumb,
+					Name:       it.Filename,
+					ModTime:    it.ModTime,
+					SortTime:   it.ModTime,
+					DateGroup:  fs.ComputeDateGroup(it.ModTime),
+					Category:   "Google Photos",
+					IsVideo:    strings.HasPrefix(it.MimeType, "video/"),
+					FullCached: fullCached,
 				}
 				data.AllImages = append(data.AllImages, gi)
 				gpImages = append(gpImages, gi)

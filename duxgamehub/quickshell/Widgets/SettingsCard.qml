@@ -8,6 +8,7 @@ Column {
 
     property string title: ""
     property string iconName: ""
+    property string iconUrl: ""
     default property alias content: contentGroup.data
 
     width: parent?.width ?? 0
@@ -17,6 +18,7 @@ Column {
         width: parent.width
         text: root.title
         iconName: root.iconName
+        iconUrl: root.iconUrl
         visible: root.title !== ""
     }
 

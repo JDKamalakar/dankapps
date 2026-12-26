@@ -369,7 +369,7 @@ FloatingWindow {
                 id: headerHideTimer
                 interval: 1200
                 repeat: false
-                running: !ImageService.galleryMode && !headerHover.hovered && !headerBarHover.hovered && !headerBarBg.headerAutoHidden
+                running: !ImageService.galleryMode && !headerHover.hovered && !headerBarHover.hovered && !handleM.containsMouse && !headerBarBg.headerAutoHidden
                 onTriggered: headerBarBg.headerAutoHidden = true
             }
 
@@ -391,26 +391,44 @@ FloatingWindow {
                 }
             }
 
-            // Thin Drag Handle (when Compositor title bars are off and Window layout === "handle")
-            Rectangle {
-                id: windowDragHandlePill
+            // Thin Drag Handle Strip (when Compositor title bars are off and Window layout === "handle")
+            Item {
+                id: windowDragHandleStrip
                 visible: !SettingsData.windowTitleBars && SettingsData.windowLayout === "handle" && !ImageService.uiLocked
                 anchors.top: parent.top
-                anchors.topMargin: 8
-                anchors.horizontalCenter: parent.horizontalCenter
-                width: 96
-                height: 5
-                radius: 2.5
-                z: 45
-                color: handleM.containsMouse ? Theme.primary : Theme.withAlpha(Theme.surfaceText, 0.45)
-                Behavior on color { ColorAnimation { duration: Style.shortDuration } }
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: visible ? 16 : 0
+                z: 60
+
+                HoverHandler {
+                    cursorShape: handleM.pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                }
+
                 MouseArea {
                     id: handleM
                     anchors.fill: parent
-                    anchors.margins: -8
+                    acceptedButtons: Qt.LeftButton
                     hoverEnabled: true
                     cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                    onContainsMouseChanged: {
+                        if (containsMouse && !ImageService.galleryMode) {
+                            headerBarBg.headerAutoHidden = false;
+                            headerHideTimer.stop();
+                        }
+                    }
                     onPressed: windowControls.tryStartMove()
+                    onDoubleClicked: windowControls.tryToggleMaximize()
+                }
+
+                Rectangle {
+                    id: windowDragHandlePill
+                    anchors.centerIn: parent
+                    width: 96
+                    height: 4
+                    radius: 2
+                    color: handleM.containsMouse ? Theme.primary : Theme.withAlpha(Theme.surfaceText, 0.45)
+                    Behavior on color { ColorAnimation { duration: Style.shortDuration } }
                 }
             }
 
@@ -418,7 +436,7 @@ FloatingWindow {
             Rectangle {
                 id: headerBarBg
                 property bool headerAutoHidden: false
-                readonly property bool layoutAllowsHeader: SettingsData.windowTitleBars || (SettingsData.windowLayout || "integrated") === "integrated"
+                readonly property bool layoutAllowsHeader: SettingsData.windowTitleBars || (SettingsData.windowLayout || "integrated") === "integrated" || !ImageService.galleryMode
                 readonly property bool headerVisible: layoutAllowsHeader && !ImageService.uiLocked && (ImageService.galleryMode || !headerAutoHidden || headerHover.hovered || headerBarHover.hovered)
                 anchors.top: parent.top
                 anchors.left: parent.left
@@ -480,7 +498,7 @@ FloatingWindow {
                 id: galleryView
                 windowControls: windowControls
                 targetWindow: window
-                anchors.top: headerBarBg.bottom
+                anchors.top: (windowDragHandleStrip.visible && ImageService.galleryMode) ? windowDragHandleStrip.bottom : headerBarBg.bottom
                 anchors.bottom: parent.bottom
                 anchors.left: parent.left
                 anchors.right: parent.right
@@ -732,6 +750,7 @@ FloatingWindow {
                     id: canvas
                     anchors.fill: parent
                     topInset: Style.spacingM
+                    overlayTopInset: headerBarBg.headerVisible ? (headerBarBg.height + 12) : (windowDragHandleStrip.visible ? 28 : 16)
                     bottomInset: canvas.isVideo ? Style.spacingM : ((editFab.height > 0 ? editFab.height : Style.buttonHeightM) + editFab.anchors.bottomMargin + Style.spacingM)
                     minBottomInset: Style.spacingM
                     safeCenterWidth: {

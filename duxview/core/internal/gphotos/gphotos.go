@@ -47,6 +47,7 @@ type State struct {
 	Email        string      `json:"email"`
 	Name         string      `json:"name"`
 	LastSync     int64       `json:"lastSync"`
+	SignedOutAt  int64       `json:"signedOutAt,omitempty"`
 	Browser      string      `json:"browser,omitempty"`
 	Items        []MediaItem `json:"items"`
 	Albums       []AlbumInfo `json:"albums"`
@@ -93,6 +94,7 @@ func LoadState() (*State, error) {
 	if err := json.Unmarshal(data, &st); err != nil {
 		return &State{}, nil
 	}
+	pruneExpiredSignedOutState(&st)
 	return &st, nil
 }
 
@@ -139,9 +141,42 @@ func SetBrowser(browser string) Status {
 	return GetStatus()
 }
 
+const signedOutRetention = 7 * 24 * time.Hour
+
+func pruneExpiredSignedOutState(st *State) {
+	if st == nil || st.SignedOutAt <= 0 {
+		return
+	}
+	if time.Since(time.Unix(st.SignedOutAt, 0)) < signedOutRetention {
+		return
+	}
+	for _, it := range st.Items {
+		if it.LocalThumb != "" {
+			_ = os.Remove(it.LocalThumb)
+		}
+	}
+	_ = os.RemoveAll(filepath.Join(thumbDir(), "full"))
+	st.Items = nil
+	st.Albums = nil
+	st.SignedOutAt = 0
+	_ = SaveState(st)
+}
+
 func Logout() Status {
+	if st, err := LoadState(); err == nil {
+		for _, it := range st.Items {
+			if it.LocalThumb != "" {
+				_ = os.Remove(it.LocalThumb)
+			}
+		}
+	}
+	_ = os.RemoveAll(filepath.Join(thumbDir(), "full"))
+	_ = os.Remove(filepath.Join(filepath.Dir(thumbDir()), "cookies.json"))
 	_ = os.Remove(statePath())
-	return Status{SignedIn: false}
+	return Status{
+		SignedIn:          false,
+		AvailableBrowsers: DetectBrowsers(),
+	}
 }
 
 func Authenticate(clientID, clientSecret string) Status {
@@ -258,6 +293,7 @@ func Authenticate(clientID, clientSecret string) Status {
 		st.Email = email
 		st.Name = name
 	}
+	st.SignedOutAt = 0
 
 	if err := SaveState(st); err != nil {
 		return Status{Error: err.Error()}

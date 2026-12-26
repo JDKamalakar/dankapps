@@ -87,13 +87,6 @@ Item {
             }
         }
 
-        Behavior on scale {
-            DAnim {
-                duration: M3E.spatialFastMs
-                easing.bezierCurve: M3E.curveFastSpatial
-            }
-        }
-
         SequentialAnimation {
             id: bounceAnim
             NumberAnimation {

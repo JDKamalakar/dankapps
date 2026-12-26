@@ -131,7 +131,8 @@ Item {
 
         SettingsPage {
             SettingsCard {
-                title: "Controls & display"
+                title: "Display & backdrop"
+                iconName: "display_settings"
 
                 SettingsToggleRow {
                     iconName: "rounded_corner"
@@ -152,21 +153,25 @@ Item {
                     }
                 }
 
-                SettingsButtonGroupRow {
-                    iconName: "timer"
-                    text: "Undo delete timeout"
-                    description: "How long the undo bar stays visible after deleting"
-                    model: ["3s", "5s", "8s", "15s", "30s"]
-                    currentIndex: {
-                        const vals = [3, 5, 8, 15, 30];
-                        const idx = vals.indexOf(SettingsData.undoTimeoutSeconds);
-                        return idx >= 0 ? idx : 2;
-                    }
-                    onSelectionChanged: (idx, sel) => {
-                        if (!sel) return;
-                        const vals = [3, 5, 8, 15, 30];
-                        SettingsData.undoTimeoutSeconds = vals[idx];
-                    }
+                SettingsToggleRow {
+                    iconName: "grid_on"
+                    text: "Transparent backdrop"
+                    description: "Display transparency checkerboard pattern for transparent images"
+                    checked: SettingsData.showCheckerboard
+                    onToggled: chk => SettingsData.showCheckerboard = chk
+                }
+            }
+
+            SettingsCard {
+                title: "Controls"
+                iconName: "play_circle"
+
+                SettingsToggleRow {
+                    iconName: "visibility_off"
+                    text: "Auto-hide controls"
+                    description: "Automatically hide header and action bar when idle"
+                    checked: SettingsData.autoHideControls
+                    onToggled: chk => SettingsData.autoHideControls = chk
                 }
 
                 SettingsButtonGroupRow {
@@ -185,22 +190,27 @@ Item {
                         SettingsData.videoSeekStepSeconds = vals[idx];
                     }
                 }
-                iconName: "display_settings"
+            }
 
-                SettingsToggleRow {
-                    iconName: "visibility_off"
-                    text: "Auto-hide controls"
-                    description: "Automatically hide header and action bar when idle"
-                    checked: SettingsData.autoHideControls
-                    onToggled: chk => SettingsData.autoHideControls = chk
-                }
+            SettingsCard {
+                title: "Actions"
+                iconName: "delete_sweep"
 
-                SettingsToggleRow {
-                    iconName: "grid_on"
-                    text: "Transparent backdrop"
-                    description: "Display transparency checkerboard pattern for transparent images"
-                    checked: SettingsData.showCheckerboard
-                    onToggled: chk => SettingsData.showCheckerboard = chk
+                SettingsButtonGroupRow {
+                    iconName: "timer"
+                    text: "Undo delete timeout"
+                    description: "How long the undo bar stays visible after deleting"
+                    model: ["3s", "5s", "8s", "15s", "30s"]
+                    currentIndex: {
+                        const vals = [3, 5, 8, 15, 30];
+                        const idx = vals.indexOf(SettingsData.undoTimeoutSeconds);
+                        return idx >= 0 ? idx : 2;
+                    }
+                    onSelectionChanged: (idx, sel) => {
+                        if (!sel) return;
+                        const vals = [3, 5, 8, 15, 30];
+                        SettingsData.undoTimeoutSeconds = vals[idx];
+                    }
                 }
             }
         }
@@ -225,17 +235,6 @@ Item {
                 }
 
                 SettingsToggleRow {
-                    iconName: "videocam"
-                    text: "Include videos in gallery"
-                    description: "Scan and display video files alongside photos in timeline and albums"
-                    checked: SettingsData.galleryScanVideos
-                    onToggled: chk => {
-                        SettingsData.galleryScanVideos = chk;
-                        ImageService.rescan();
-                    }
-                }
-
-                SettingsToggleRow {
                     iconName: "bolt"
                     text: "Show quick access in sidebar"
                     description: "Display pinned albums as quick access shortcuts in the gallery sidebar"
@@ -246,6 +245,7 @@ Item {
 
             SettingsCard {
                 title: "Layout"
+                iconName: "grid_view"
 
                 SettingsButtonGroupRow {
                     iconName: "calendar_view_week"
@@ -263,7 +263,6 @@ Item {
                         SettingsData.galleryTimelineGrouping = idx === 1 ? "week" : (idx === 2 ? "month" : (idx === 3 ? "year" : "day"));
                     }
                 }
-                iconName: "grid_view"
 
                 SettingsToggleRow {
                     iconName: "dashboard"
@@ -278,7 +277,7 @@ Item {
                 SettingsSliderRow {
                     iconName: "photo_size_select_actual"
                     text: "Grid item size"
-                    description: "Size of thumbnails displayed in timeline and albums (" + SettingsData.galleryItemSize + "px)"
+                    description: "Size of thumbnails displayed in timeline and albums"
                     minimum: 80
                     maximum: 280
                     step: 20
@@ -294,6 +293,22 @@ Item {
         id: libraryPage
 
         SettingsPage {
+            SettingsCard {
+                title: "Scanning"
+                iconName: "manage_search"
+
+                SettingsToggleRow {
+                    iconName: "videocam"
+                    text: "Include videos in gallery"
+                    description: "Scan and display video files alongside photos in timeline and albums"
+                    checked: SettingsData.galleryScanVideos
+                    onToggled: chk => {
+                        SettingsData.galleryScanVideos = chk;
+                        ImageService.rescan();
+                    }
+                }
+            }
+
             SettingsCard {
                 title: "Manage folders"
                 iconName: "folder_managed"
@@ -377,14 +392,43 @@ Item {
 
             SettingsCard {
                 title: "Google Photos"
-                iconName: "account_circle"
+                iconUrl: Qt.resolvedUrl("../assets/google-photos.svg").toString()
 
                 SettingsRow {
-                    iconName: ImageService.gphotosStatus.signedIn ? "verified_user" : "person_off"
+                    iconName: ImageService.gphotosSessionExpired ? "warning" : (ImageService.gphotosStatus.signedIn ? "verified_user" : "person_off")
+                    iconColor: ImageService.gphotosSessionExpired ? Theme.error : Theme.primary
                     title: ImageService.gphotosStatus.signedIn ? (ImageService.gphotosStatus.name || ImageService.gphotosStatus.email || "Connected") : "Not signed in"
-                    subtitle: ImageService.gphotosStatus.signedIn
-                        ? ((ImageService.gphotosStatus.email ? ImageService.gphotosStatus.email + " • " : "") + (ImageService.gphotosStatus.itemCount || 0) + " photos, " + (ImageService.gphotosStatus.albumCount || 0) + " albums")
-                        : "Connect a Google account to show Google Photos in Timeline and Albums"
+                    subtitle: ImageService.gphotosSessionExpired
+                        ? "Session expired — sign back in to resume syncing and full-res loading"
+                        : (ImageService.gphotosStatus.signedIn
+                            ? ((ImageService.gphotosStatus.email ? ImageService.gphotosStatus.email + " • " : "") + (ImageService.gphotosStatus.itemCount || 0) + " photos, " + (ImageService.gphotosStatus.albumCount || 0) + " albums")
+                            : "Connect a Google account to show Google Photos in Timeline and Albums")
+                    subtitleColor: ImageService.gphotosSessionExpired ? Theme.error : Theme.surfaceVariantText
+
+                    Rectangle {
+                        visible: ImageService.gphotosStatus.signedIn && ImageService.gphotosSessionExpired
+                        implicitWidth: reloginRow.implicitWidth + 22
+                        implicitHeight: 34
+                        radius: 17
+                        opacity: !ImageService.gphotosBusy ? 1.0 : 0.45
+                        color: reloginM.containsMouse ? Theme.withAlpha(Theme.error, 0.88) : Theme.error
+                        border.width: 1
+                        border.color: Theme.error
+                        Behavior on color { ColorAnimation { duration: 180 } }
+                        Row {
+                            id: reloginRow; anchors.centerIn: parent; spacing: 6
+                            DIcon { name: "refresh"; size: 16; color: Theme.onError || "#ffffff"; anchors.verticalCenter: parent.verticalCenter }
+                            StyledText { text: "Re-login"; font.pixelSize: Theme.fontSizeSmall; font.weight: Font.Medium; color: Theme.onError || "#ffffff"; anchors.verticalCenter: parent.verticalCenter }
+                        }
+                        MouseArea {
+                            id: reloginM
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            enabled: ImageService.gphotosStatus.signedIn && ImageService.gphotosSessionExpired && !ImageService.gphotosBusy
+                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: ImageService.reloginGPhotos()
+                        }
+                    }
                 }
 
                 SettingsRow {
@@ -405,7 +449,7 @@ Item {
                             buttonHeight: 36
                             onClicked: {
                                 if (SettingsData.gphotosClientId.trim() === "" || SettingsData.gphotosClientSecret.trim() === "") {
-                                    oauthMissingPopup.open();
+                                    oauthRequiredPopup.open();
                                 } else {
                                     ImageService.signInGPhotos(SettingsData.gphotosClientId, SettingsData.gphotosClientSecret);
                                 }
@@ -495,6 +539,33 @@ Item {
                                 onClicked: ImageService.signOutGPhotos()
                             }
                         }
+                    }
+                }
+
+                SettingsDropdownRow {
+                    iconName: "schedule"
+                    text: "Full-media cache duration"
+                    description: "How long downloaded full-resolution photos and videos are kept before automatic cleanup"
+                    readonly property var retentionMap: ([
+                        { label: "1 hour", hours: 1 },
+                        { label: "6 hours", hours: 6 },
+                        { label: "12 hours", hours: 12 },
+                        { label: "24 hours", hours: 24 },
+                        { label: "3 days", hours: 72 },
+                        { label: "7 days", hours: 168 },
+                        { label: "30 days", hours: 720 },
+                        { label: "Until sign-out", hours: 0 }
+                    ])
+                    options: retentionMap.map(o => o.label)
+                    currentValue: {
+                        const h = SettingsData.gphotosFullMediaRetentionHours;
+                        const hit = retentionMap.find(o => o.hours === h);
+                        return hit ? hit.label : "24 hours";
+                    }
+                    onValueChanged: val => {
+                        const hit = retentionMap.find(o => o.label === val);
+                        if (hit)
+                            SettingsData.gphotosFullMediaRetentionHours = hit.hours;
                     }
                 }
             }

@@ -2,7 +2,7 @@
 //@ pragma Env QT_WAYLAND_DISABLE_WINDOWDECORATION=1
 //@ pragma Env QT_QUICK_CONTROLS_STYLE=Material
 //@ pragma UseQApplication
-//@ pragma AppId com.danklinux.dankvideo
+//@ pragma AppId dev.duxlabs.duxvideo
 
 import QtQuick
 import Quickshell

@@ -480,7 +480,7 @@ FloatingWindow {
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: Math.min(parent.width - 24, miniSubText.implicitWidth + 16)
                     height: miniSubText.implicitHeight + 8
-                    radius: SettingsData.subtitleContainerRadius
+                    radius: SettingsData.subtitleCornerRadius
                     color: SettingsData.subtitleShowContainer ? Qt.alpha(SettingsData.subtitleContainerColor, SettingsData.subtitleContainerOpacity / 100.0) : "transparent"
                     Behavior on anchors.bottomMargin { NumberAnimation { duration: 150 } }
 
@@ -609,26 +609,44 @@ FloatingWindow {
                 onClicked: VideoService.inspectorOpen = false
             }
 
-            // Thin Drag Handle (when Compositor title bars are off and Window layout === "handle")
-            Rectangle {
-                id: windowDragHandlePill
+            // Thin Drag Handle Strip (when Compositor title bars are off and Window layout === "handle")
+            Item {
+                id: windowDragHandleStrip
                 visible: !SettingsData.windowTitleBars && SettingsData.windowLayout === "handle" && !VideoService.uiLocked
                 anchors.top: parent.top
-                anchors.topMargin: 8
-                anchors.horizontalCenter: parent.horizontalCenter
-                width: 96
-                height: 5
-                radius: 2.5
-                z: 45
-                color: handleM.containsMouse ? Theme.primary : Theme.withAlpha(Theme.surfaceText, 0.45)
-                Behavior on color { DColorAnim { duration: Style.shortDuration } }
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: visible ? 16 : 0
+                z: 60
+
+                HoverHandler {
+                    cursorShape: handleM.pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                }
+
                 MouseArea {
                     id: handleM
                     anchors.fill: parent
-                    anchors.margins: -8
+                    acceptedButtons: Qt.LeftButton
                     hoverEnabled: true
                     cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                    onPositionChanged: {
+                        if (!VideoService.uiLocked && !VideoService.galleryMode) {
+                            window.showOverlays = true;
+                            hideOverlaysTimer.restart();
+                        }
+                    }
                     onPressed: windowControls.tryStartMove()
+                    onDoubleClicked: windowControls.tryToggleMaximize()
+                }
+
+                Rectangle {
+                    id: windowDragHandlePill
+                    anchors.centerIn: parent
+                    width: 96
+                    height: 4
+                    radius: 2
+                    color: handleM.containsMouse ? Theme.primary : Theme.withAlpha(Theme.surfaceText, 0.45)
+                    Behavior on color { DColorAnim { duration: Style.shortDuration } }
                 }
             }
 
@@ -640,8 +658,7 @@ FloatingWindow {
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                readonly property bool layoutAllowsHeader: SettingsData.windowTitleBars || (SettingsData.windowLayout || "integrated") === "integrated"
-                opacity: layoutAllowsHeader && !VideoService.galleryMode && !VideoService.uiLocked && !VideoService.playlistDrawerOpen && (window.showOverlays || VideoService.inspectorOpen) ? 1.0 : 0.0
+                opacity: !VideoService.galleryMode && !VideoService.uiLocked && !VideoService.playlistDrawerOpen && (window.showOverlays || VideoService.inspectorOpen) ? 1.0 : 0.0
                 visible: opacity > 0
                 z: 40
 

@@ -150,8 +150,10 @@ Item {
     readonly property var targetTileSizes: [100, 135, 170, 230, 320]
     readonly property int zoomIdx: Math.max(0, Math.min(4, (ImageService.galleryZoomLevel || 3) - 1))
     readonly property int targetTileSize: SettingsData.galleryItemSize > 0 ? Math.round(SettingsData.galleryItemSize * (targetTileSizes[zoomIdx] / 170)) : targetTileSizes[zoomIdx]
-    readonly property int columns: Math.max(1, Math.floor((width - 40) / targetTileSize))
-    readonly property real tileWidth: Math.floor((width - 40 - (columns - 1) * 10) / columns)
+    readonly property real gridSpacing: Theme.spacingM
+    readonly property real availGridWidth: Math.max(100, width - Theme.spacingM * 4)
+    readonly property int columns: Math.max(1, Math.floor((availGridWidth + gridSpacing) / (targetTileSize + gridSpacing)))
+    readonly property real tileWidth: Math.max(40, Math.floor((availGridWidth - (columns - 1) * gridSpacing) / columns))
 
     WheelHandler {
         target: null
@@ -236,8 +238,8 @@ Item {
     DListView {
         id: list
         anchors.fill: parent
-        anchors.leftMargin: 12
-        anchors.rightMargin: 12
+        anchors.leftMargin: Theme.spacingM
+        anchors.rightMargin: Theme.spacingM
         clip: true
         maximumFlickVelocity: 4500
         flickDeceleration: 2200
@@ -608,8 +610,8 @@ Item {
             required property var modelData
             required property int index
 
-            width: ListView.view.width - Style.spacingM * 3
-            anchors.horizontalCenter: parent.horizontalCenter
+            width: ListView.view ? (ListView.view.width - Theme.spacingM * 2) : 0
+            anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
             spacing: 12
 
             readonly property var groupImages: modelData.images || []

@@ -18,6 +18,7 @@ Item {
     property string iconName: "" // !TODO: plugin compat, the header no longer draws an icon
     property bool closeEnabled: true
     property bool closeVisible: true
+    property bool showWindowButtons: true
     property string closeTooltipText: ""
     // Only the button cluster, for a row the app shares with it; the caller gives the height and owns dragging.
     property bool buttonsOnly: false
@@ -30,8 +31,8 @@ Item {
     readonly property bool centered: titleAlignment === Text.AlignHCenter
     readonly property real edgeInset: horizontalPadding >= 0 ? horizontalPadding : Style.windowChromeInset
     readonly property real titleGap: horizontalPadding >= 0 ? horizontalPadding : Style.spacingM
-    readonly property real buttonsReserve: collapsed ? 0 : buttons.width + edgeInset + titleGap
-    readonly property real rowReserve: collapsed ? 0 : buttons.width + edgeInset + buttons.spacing
+    readonly property real buttonsReserve: (collapsed || (!root.showWindowButtons && !hasActions)) ? 0 : buttons.width + edgeInset + titleGap
+    readonly property real rowReserve: (collapsed || (!root.showWindowButtons && !hasActions)) ? 0 : buttons.width + edgeInset + buttons.spacing
 
     signal closeRequested
 
@@ -123,7 +124,7 @@ Item {
 
         WindowButton {
             objectName: "minimizeWindow"
-            visible: !root.compositorDecorated && (root.controls?.canMinimize ?? false)
+            visible: root.showWindowButtons && !root.compositorDecorated && (root.controls?.canMinimize ?? false)
             iconName: "minimize"
             Accessible.name: I18n.tr("Minimize")
             onClicked: root.controls.tryMinimize()
@@ -131,7 +132,7 @@ Item {
 
         WindowButton {
             objectName: "maximizeWindow"
-            visible: !root.compositorDecorated && (root.controls?.canMaximize ?? false)
+            visible: root.showWindowButtons && !root.compositorDecorated && (root.controls?.canMaximize ?? false)
             iconName: root.controls?.targetWindow?.maximized ? "fullscreen_exit" : "fullscreen"
             Accessible.name: root.controls?.targetWindow?.maximized ? I18n.tr("Restore") : I18n.tr("Maximize")
             onClicked: root.controls.tryToggleMaximize()
@@ -139,7 +140,7 @@ Item {
 
         WindowButton {
             objectName: "closeWindow"
-            visible: root.closeVisible && !root.compositorDecorated
+            visible: root.showWindowButtons && root.closeVisible && !root.compositorDecorated
             enabled: root.closeEnabled
             iconName: "close"
             tooltipText: root.closeTooltipText || null

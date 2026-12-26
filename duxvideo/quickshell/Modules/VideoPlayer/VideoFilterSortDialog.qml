@@ -36,10 +36,10 @@ FloatingWindow {
     }
 
     title: "Filter & Sort Settings"
-    implicitWidth: 880
+    implicitWidth: 980
     implicitHeight: Math.min(680, cardContent.implicitHeight + 48)
-    minimumSize: Qt.size(880, implicitHeight)
-    maximumSize: Qt.size(880, implicitHeight)
+    minimumSize: Qt.size(980, implicitHeight)
+    maximumSize: Qt.size(980, implicitHeight)
     color: Theme.windowSurface
     surfaceFormat.opaque: false
     visible: false
@@ -181,7 +181,7 @@ FloatingWindow {
                         SettingsSliderRow {
                             iconName: "photo_size_select_large"
                             text: "Thumbnail size"
-                            trailingBadge: root.gridItemSize + " px"
+                            unit: " px"
                             showValuePill: false
                             showStops: true
                             minimum: 120
@@ -201,6 +201,7 @@ FloatingWindow {
                         SettingsButtonGroupRow {
                             iconName: "aspect_ratio"
                             text: "Aspect ratio"
+                            forceInline: true
                             model: ["Square", "Rectangle"]
                             currentIndex: SettingsData.thumbnailAspectRatio === "rectangle" ? 1 : 0
                             onSelectionChanged: (idx, sel) => {

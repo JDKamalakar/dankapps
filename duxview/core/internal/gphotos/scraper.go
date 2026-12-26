@@ -6,6 +6,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -551,18 +553,91 @@ def free_port():
     s.close()
     return p
 
+def is_valid_bytes(data, is_video):
+    if not data or len(data) < 64:
+        return False
+    if is_video:
+        return b"ftyp" in data[:64] or data[:4] == b"\x1a\x45\xdf\xa3" or data[:4] == b"RIFF"
+    if data[:3] == b"\xff\xd8\xff":
+        return True
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return True
+    if data[:3] == b"GIF":
+        return True
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return True
+    return False
+
+def download_with_cookies(base_url, suffixes, cookie_header, out_path, is_video):
+    for suf in suffixes:
+        url = base_url + suf
+        try:
+            req = urllib.request.Request(url, headers={
+                "Cookie": cookie_header,
+                "Referer": "https://photos.google.com/",
+                "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+            })
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                ct = (resp.headers.get("Content-Type") or "").lower()
+                if "text/html" in ct:
+                    continue
+                data = resp.read()
+                if is_valid_bytes(data, is_video):
+                    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+                    tmp = out_path + ".tmp"
+                    with open(tmp, "wb") as f:
+                        f.write(data)
+                    os.replace(tmp, out_path)
+                    return True
+        except Exception:
+            continue
+    return False
+
+def find_running_cdp_port(profile_dir):
+    import glob
+    lock = os.path.join(profile_dir, "SingletonLock")
+    if os.path.islink(lock):
+        try:
+            target = os.readlink(lock)
+            pid = int(target.rsplit("-", 1)[-1])
+            cmdline = open(f"/proc/{pid}/cmdline", "rb").read().decode("utf-8", errors="ignore")
+            for part in cmdline.split("\x00"):
+                if part.startswith("--remote-debugging-port="):
+                    return int(part.split("=", 1)[1]), pid
+        except Exception:
+            pass
+    return 0, 0
+
+def scoped_cookie_header(cdp_call, msg_id, url):
+    cres = cdp_call(msg_id, "Network.getCookies", {"urls": [url]})
+    cookies = (cres or {}).get("cookies", [])
+    cmap = {}
+    for c in cookies:
+        if c.get("name") and c.get("value"):
+            cmap[c["name"]] = c["value"]
+    return "; ".join(f"{k}={v}" for k, v in cmap.items())
+
 def main():
-    profile_dir, preferred, target_url, out_path = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
-    browser = find_browser(preferred)
-    if not browser:
-        print(json.dumps({"error": "No browser found"}))
-        return
-    port = free_port()
-    proc = subprocess.Popen(
-        [browser, "--headless=new", f"--remote-debugging-port={port}", "--remote-allow-origins=*",
-         f"--user-data-dir={profile_dir}", "--no-first-run", "--no-default-browser-check", "https://photos.google.com/"],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    profile_dir, preferred, base_url, out_path, is_video_str, cookies_cache_path, photo_id = (
+        sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6], sys.argv[7]
     )
+    is_video = is_video_str == "1"
+    suffixes = ["=dv"] if is_video else ["=d", "=s0", "=w0-h0-no", "=w4096-h4096-no", "=w2048-h2048-no"]
+    existing_port, _ = find_running_cdp_port(profile_dir)
+    proc = None
+    port = existing_port
+    if not port:
+        browser = find_browser(preferred)
+        if not browser:
+            print(json.dumps({"error": "No browser found"}))
+            return
+        port = free_port()
+        proc = subprocess.Popen(
+            [browser, "--headless=new", f"--remote-debugging-port={port}", "--remote-allow-origins=*",
+             f"--user-data-dir={profile_dir}", "--no-first-run", "--no-default-browser-check", "--disable-gpu", "about:blank"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+    temp_tab_id = ""
     try:
         targets = None
         for _ in range(40):
@@ -576,77 +651,140 @@ def main():
             print(json.dumps({"error": "DevTools failed"}))
             return
         page = next((t for t in targets if t.get("type") == "page" and t.get("webSocketDebuggerUrl")), None)
-        ws_url = page["webSocketDebuggerUrl"]
-        host_port, path = ws_url[5:].split("/", 1)
-        host, pt = host_port.split(":")
-        sock = socket.create_connection((host, int(pt)), timeout=30)
-        key = base64.b64encode(os.urandom(16)).decode()
-        sock.sendall(f"GET /{path} HTTP/1.1\r\nHost: {host_port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n".encode())
-        buf = b""
-        while b"\r\n\r\n" not in buf:
-            buf += sock.recv(4096)
-
-        def eval_promise(expr):
-            data = json.dumps({"id": 1, "method": "Runtime.evaluate", "params": {"expression": expr, "returnByValue": True, "awaitPromise": True}}).encode()
-            mask = os.urandom(4)
-            hdr = bytearray([0x81])
-            n = len(data)
-            if n < 126: hdr.append(0x80 | n)
-            elif n < 65536: hdr.append(0x80 | 126); hdr.extend(struct.pack("!H", n))
-            else: hdr.append(0x80 | 127); hdr.extend(struct.pack("!Q", n))
-            sock.sendall(bytes(hdr) + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(data)))
-            def rx(n):
-                b = bytearray()
-                while len(b) < n:
-                    c = sock.recv(n - len(b))
-                    if not c: raise EOFError()
-                    b.extend(c)
-                return bytes(b)
-            while True:
-                b1, b2 = rx(2)
-                op = b1 & 0x0F
-                ln = b2 & 0x7F
-                if ln == 126: ln = struct.unpack("!H", rx(2))[0]
-                elif ln == 127: ln = struct.unpack("!Q", rx(8))[0]
-                pay = rx(ln)
-                if op in (1, 2):
-                    m = json.loads(pay.decode("utf-8", errors="replace"))
-                    if m.get("id") == 1:
-                        return m.get("result", {}).get("result", {}).get("value")
-
-        time.sleep(2)
-        b64 = eval_promise(
-            "(async () => {"
-            "  try {"
-            f"   const r = await fetch({json.dumps(target_url)}, {{credentials: 'include'}});"
-            "    if (!r.ok) return '';"
-            "    const buf = await r.arrayBuffer();"
-            "    const bytes = new Uint8Array(buf);"
-            "    let bin = '';"
-            "    for (let i = 0; i < bytes.length; i += 8192) {"
-            "      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));"
-            "    }"
-            "    return btoa(bin);"
-            "  } catch (e) { return ''; }"
-            "})()"
-        )
-        if not b64:
-            print(json.dumps({"error": "Failed to fetch full media"}))
+        if not page:
+            page = next((t for t in targets if t.get("webSocketDebuggerUrl")), None)
+        if not page:
+            print(json.dumps({"error": "No CDP page target"}))
             return
-        os.makedirs(os.path.dirname(out_path), exist_ok=True)
-        with open(out_path, "wb") as f:
-            f.write(base64.b64decode(b64))
-        print(json.dumps({"path": out_path}))
+
+        def connect_ws(ws_url):
+            host_port, path = ws_url[5:].split("/", 1)
+            host, pt = host_port.split(":")
+            sock = socket.create_connection((host, int(pt)), timeout=30)
+            key = base64.b64encode(os.urandom(16)).decode()
+            sock.sendall(f"GET /{path} HTTP/1.1\r\nHost: {host_port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n".encode())
+            buf = b""
+            while b"\r\n\r\n" not in buf:
+                buf += sock.recv(4096)
+            return sock
+
+        def make_cdp_caller(sock):
+            def cdp_call(msg_id, method, params=None):
+                payload = {"id": msg_id, "method": method}
+                if params:
+                    payload["params"] = params
+                data = json.dumps(payload).encode()
+                mask = os.urandom(4)
+                hdr = bytearray([0x81])
+                n = len(data)
+                if n < 126: hdr.append(0x80 | n)
+                elif n < 65536: hdr.append(0x80 | 126); hdr.extend(struct.pack("!H", n))
+                else: hdr.append(0x80 | 127); hdr.extend(struct.pack("!Q", n))
+                sock.sendall(bytes(hdr) + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(data)))
+                def rx(n):
+                    b = bytearray()
+                    while len(b) < n:
+                        c = sock.recv(n - len(b))
+                        if not c: raise EOFError()
+                        b.extend(c)
+                    return bytes(b)
+                while True:
+                    b1, b2 = rx(2)
+                    op = b1 & 0x0F
+                    ln = b2 & 0x7F
+                    if ln == 126: ln = struct.unpack("!H", rx(2))[0]
+                    elif ln == 127: ln = struct.unpack("!Q", rx(8))[0]
+                    pay = rx(ln)
+                    if op in (1, 2):
+                        m = json.loads(pay.decode("utf-8", errors="replace"))
+                        if m.get("id") == msg_id:
+                            return m.get("result", {})
+            return cdp_call
+
+        sock = connect_ws(page["webSocketDebuggerUrl"])
+        cdp_call = make_cdp_caller(sock)
+
+        # 1. Try URL-scoped cookies on the existing baseUrl first
+        cookie_header = scoped_cookie_header(cdp_call, 1, base_url + suffixes[0])
+        if cookie_header and cookies_cache_path:
+            try:
+                os.makedirs(os.path.dirname(cookies_cache_path), exist_ok=True)
+                with open(cookies_cache_path, "w") as cf:
+                    json.dump({"cookie": cookie_header, "ts": time.time()}, cf)
+                os.chmod(cookies_cache_path, 0o600)
+            except Exception:
+                pass
+        if cookie_header and download_with_cookies(base_url, suffixes, cookie_header, out_path, is_video):
+            print(json.dumps({"path": out_path}))
+            return
+
+        # 2. Signed baseUrl likely expired (403) — open the permanent /photo/<ID> page to get a fresh baseUrl
+        if photo_id:
+            photo_url = f"https://photos.google.com/photo/{photo_id}"
+            req = urllib.request.Request(f"http://127.0.0.1:{port}/json/new?{photo_url}", method="PUT")
+            nt = json.loads(urllib.request.urlopen(req, timeout=10).read().decode())
+            temp_tab_id = nt.get("id", "")
+            sock2 = connect_ws(nt["webSocketDebuggerUrl"])
+            cdp2 = make_cdp_caller(sock2)
+            fresh_base = ""
+            mid = 10
+            for _ in range(25):
+                mid += 1
+                hr = cdp2(mid, "Runtime.evaluate", {"expression": "location.href", "returnByValue": True})
+                cur_url = ((hr or {}).get("result") or {}).get("value") or ""
+                if "accounts.google.com" in cur_url:
+                    print(json.dumps({"error": "Google Photos session expired — sign in again in Settings → Account"}))
+                    return
+                mid += 1
+                ir = cdp2(mid, "Runtime.evaluate", {"expression": """
+                    (() => {
+                        const imgs = Array.from(document.querySelectorAll("img"));
+                        const big = imgs.filter(i => i.src && (i.src.includes("photos.fife.usercontent.google.com/pw/") || i.src.includes("lh3.googleusercontent.com/pw/")) && (i.naturalWidth > 400 || i.width > 300));
+                        if (big.length) {
+                            big.sort((a,b) => (b.naturalWidth*b.naturalHeight) - (a.naturalWidth*a.naturalHeight));
+                            return big[0].src;
+                        }
+                        const m = document.documentElement.innerHTML.match(/https:\\/\\/(?:photos\\.fife\\.usercontent\\.google\\.com\\/pw|lh3\\.googleusercontent\\.com\\/pw)\\/[A-Za-z0-9_\\-]+/);
+                        return m ? m[0] : "";
+                    })()
+                """, "returnByValue": True})
+                val = ((ir or {}).get("result") or {}).get("value") or ""
+                if val:
+                    fresh_base = val.split("=", 1)[0]
+                    break
+                time.sleep(0.4)
+            if fresh_base:
+                mid += 1
+                ch2 = scoped_cookie_header(cdp2, mid, fresh_base + suffixes[0])
+                if ch2 and cookies_cache_path:
+                    try:
+                        with open(cookies_cache_path, "w") as cf:
+                            json.dump({"cookie": ch2, "ts": time.time()}, cf)
+                        os.chmod(cookies_cache_path, 0o600)
+                    except Exception:
+                        pass
+                if ch2 and download_with_cookies(fresh_base, suffixes, ch2, out_path, is_video):
+                    print(json.dumps({"path": out_path, "freshBaseUrl": fresh_base}))
+                    return
+
+        print(json.dumps({"error": "Failed to fetch full media"}))
     finally:
-        proc.terminate()
-        try: proc.wait(timeout=3)
-        except Exception: proc.kill()
+        if temp_tab_id:
+            try: urllib.request.urlopen(f"http://127.0.0.1:{port}/json/close/{temp_tab_id}", timeout=5).read()
+            except Exception: pass
+        if proc is not None:
+            proc.terminate()
+            try: proc.wait(timeout=3)
+            except Exception: proc.kill()
 
 if __name__ == "__main__":
     main()
 `
 
 func CleanupFullMediaCache(maxAge time.Duration) {
+	if maxAge <= 0 {
+		return
+	}
 	fullDir := filepath.Join(thumbDir(), "full")
 	entries, err := os.ReadDir(fullDir)
 	if err != nil {
@@ -664,8 +802,41 @@ func CleanupFullMediaCache(maxAge time.Duration) {
 	}
 }
 
-func FetchFullMedia(idOrPath string) map[string]string {
-	CleanupFullMediaCache(24 * time.Hour)
+func ReLoginBrowser() Status {
+	st, _ := LoadState()
+	if st == nil {
+		st = &State{}
+	}
+	cfg, err := os.UserConfigDir()
+	if err != nil {
+		cfg = filepath.Join(os.Getenv("HOME"), ".config")
+	}
+	profileDir := filepath.Join(cfg, "dankview", "gphotos-browser")
+	_ = os.MkdirAll(profileDir, 0o700)
+	browser := st.Browser
+	if browser == "" {
+		browser = DefaultBrowser()
+	}
+	if browser == "" {
+		return Status{SignedIn: st.AccessToken != "" || st.RefreshToken != "", Error: "No Chromium-based browser found"}
+	}
+	// Clear cached cookies so the next fetch grabs fresh cookies from the newly signed-in browser session
+	_ = os.Remove(filepath.Join(filepath.Dir(thumbDir()), "cookies.json"))
+	// Launch a visible browser window on the same profile so the user can sign back in without losing cached thumbnails
+	cmd := exec.Command(browser,
+		"--user-data-dir="+profileDir,
+		"--no-first-run",
+		"--no-default-browser-check",
+		"https://photos.google.com/",
+	)
+	_ = cmd.Run()
+	st.SignedOutAt = 0
+	_ = SaveState(st)
+	return GetStatus()
+}
+
+func FetchFullMedia(idOrPath string, maxAge time.Duration) map[string]string {
+	CleanupFullMediaCache(maxAge)
 	st, err := LoadState()
 	if err != nil {
 		return map[string]string{"error": err.Error()}
@@ -680,20 +851,85 @@ func FetchFullMedia(idOrPath string) map[string]string {
 	if match == nil || match.BaseURL == "" {
 		return map[string]string{"error": "Item not found"}
 	}
+	isVideo := strings.HasPrefix(match.MimeType, "video/")
 	ext := ".jpg"
-	suffix := "=w2048-h2048-no"
-	if strings.HasPrefix(match.MimeType, "video/") {
+	suffixes := []string{"=d", "=s0", "=w0-h0-no", "=w4096-h4096-no", "=w2048-h2048-no"}
+	if isVideo {
 		ext = ".mp4"
-		suffix = "=dv"
+		suffixes = []string{"=dv"}
 	}
+	baseURL := strings.SplitN(match.BaseURL, "=", 2)[0]
 	fullDir := filepath.Join(thumbDir(), "full")
 	h := sha1.Sum([]byte(match.ID))
 	outPath := filepath.Join(fullDir, hex.EncodeToString(h[:])+ext)
-	if info, err := os.Stat(outPath); err == nil && info.Size() > 0 {
+	if info, err := os.Stat(outPath); err == nil && info.Size() > 0 && (isVideo || isValidImageFile(outPath)) {
 		now := time.Now()
 		_ = os.Chtimes(outPath, now, now)
 		return map[string]string{"path": outPath}
 	}
+	_ = os.Remove(outPath)
+
+	// Fast path: direct HTTP download using cached session cookies (or OAuth token) without spawning Chromium or Picker
+	cookiesCachePath := filepath.Join(filepath.Dir(thumbDir()), "cookies.json")
+	cachedCookie := ""
+	if cb, err := os.ReadFile(cookiesCachePath); err == nil {
+		var cc struct {
+			Cookie string `json:"cookie"`
+		}
+		if json.Unmarshal(cb, &cc) == nil {
+			cachedCookie = cc.Cookie
+		}
+	}
+	_ = ensureToken(st)
+	client := &http.Client{Timeout: 30 * time.Second}
+	for _, suf := range suffixes {
+		req, err := http.NewRequest("GET", baseURL+suf, nil)
+		if err != nil {
+			continue
+		}
+		if cachedCookie != "" {
+			req.Header.Set("Cookie", cachedCookie)
+		} else if st.AccessToken != "" {
+			req.Header.Set("Authorization", "Bearer "+st.AccessToken)
+		}
+		req.Header.Set("Referer", "https://photos.google.com/")
+		req.Header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36")
+		resp, err := client.Do(req)
+		if err != nil {
+			continue
+		}
+		if resp.StatusCode != 200 {
+			resp.Body.Close()
+			continue
+		}
+		ct := strings.ToLower(resp.Header.Get("Content-Type"))
+		if strings.Contains(ct, "text/html") {
+			resp.Body.Close()
+			continue
+		}
+		data, err := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if err != nil || len(data) < 64 {
+			continue
+		}
+		_ = os.MkdirAll(fullDir, 0o755)
+		tmp := outPath + ".tmp"
+		if err := os.WriteFile(tmp, data, 0o644); err != nil {
+			continue
+		}
+		if isVideo || isValidImageFile(tmp) {
+			if err := os.Rename(tmp, outPath); err == nil {
+				if st.SignedOutAt != 0 {
+					st.SignedOutAt = 0
+					_ = SaveState(st)
+				}
+				return map[string]string{"path": outPath}
+			}
+		}
+		_ = os.Remove(tmp)
+	}
+
+	// Fallback: reuse already-running Chrome's CDP port (avoids SingletonLock!) or spawn headless CDP, save cookies, and download directly in Python
 	cfg, err := os.UserConfigDir()
 	if err != nil {
 		cfg = filepath.Join(os.Getenv("HOME"), ".config")
@@ -703,19 +939,41 @@ func FetchFullMedia(idOrPath string) map[string]string {
 	if browser == "" {
 		browser = DefaultBrowser()
 	}
-	tmpScript := filepath.Join(os.TempDir(), "duxview_gphotos_fetch.py")
+	tmpScript := filepath.Join(os.TempDir(), fmt.Sprintf("duxview_gphotos_fetch_%d.py", time.Now().UnixNano()))
 	if err := os.WriteFile(tmpScript, []byte(cdpFetchFullPy), 0o700); err != nil {
 		return map[string]string{"error": err.Error()}
 	}
 	defer os.Remove(tmpScript)
 
-	out, err := exec.Command("python3", tmpScript, profileDir, browser, match.BaseURL+suffix, outPath).Output()
+	isVidArg := "0"
+	if isVideo {
+		isVidArg = "1"
+	}
+	out, err := exec.Command("python3", tmpScript, profileDir, browser, baseURL, outPath, isVidArg, cookiesCachePath, match.ID).Output()
 	if err != nil {
 		return map[string]string{"error": err.Error()}
 	}
 	var res map[string]string
 	if err := json.Unmarshal(out, &res); err != nil {
 		return map[string]string{"error": err.Error()}
+	}
+	stateDirty := false
+	if freshURL, ok := res["freshBaseUrl"]; ok && freshURL != "" {
+		match.BaseURL = freshURL
+		stateDirty = true
+		delete(res, "freshBaseUrl")
+	}
+	if errMsg, ok := res["error"]; ok && strings.Contains(strings.ToLower(errMsg), "session expired") {
+		if st.SignedOutAt == 0 {
+			st.SignedOutAt = time.Now().Unix()
+			stateDirty = true
+		}
+	} else if _, ok := res["path"]; ok && st.SignedOutAt != 0 {
+		st.SignedOutAt = 0
+		stateDirty = true
+	}
+	if stateDirty {
+		_ = SaveState(st)
 	}
 	return res
 }

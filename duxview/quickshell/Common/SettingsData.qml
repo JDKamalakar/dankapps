@@ -147,6 +147,7 @@ Singleton {
     property alias gphotosClientId: adapter.gphotosClientId
     property alias gphotosAutoSync: adapter.gphotosAutoSync
     property alias gphotosClientSecret: adapter.gphotosClientSecret
+    property alias gphotosFullMediaRetentionHours: adapter.gphotosFullMediaRetentionHours
     property string galleryThumbnailLayout: {
         const layout = adapter.galleryThumbnailLayout;
         if (layout === "crop" || layout === "fit" || layout === "masonry" || layout === "dynamic")
@@ -241,6 +242,7 @@ Singleton {
             property string gphotosClientId: ""
             property bool gphotosAutoSync: true
             property string gphotosClientSecret: ""
+            property int gphotosFullMediaRetentionHours: 24
             property bool filterIncludeHidden: false
             property bool showQuickAccessInSidebar: true
             property string galleryTimelineGrouping: "day"

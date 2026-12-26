@@ -9,6 +9,7 @@ SettingsRow {
     property string text: ""
     property string description: ""
     property string minimumLabel: ""
+    property string displayValueOverride: ""
     property bool showValuePill: true
     property bool editableValue: showValuePill
     property string valueAboveAdd: ""
@@ -23,9 +24,11 @@ SettingsRow {
     readonly property bool atMinimum: minimumLabel !== "" && slider.value === slider.minimum
     readonly property int stepAmount: Math.max(1, step)
     readonly property real valueScale: decimals > 0 ? Math.pow(10, decimals) : 1
-    readonly property string displayValue: atMinimum
-        ? minimumLabel
-        : (decimals > 0 ? (slider.value / valueScale).toFixed(decimals) : slider.value.toString()) + unit
+    readonly property string displayValue: displayValueOverride !== ""
+        ? displayValueOverride
+        : (atMinimum
+            ? minimumLabel
+            : (decimals > 0 ? (slider.value / valueScale).toFixed(decimals) : slider.value.toString()) + unit)
 
     signal sliderValueChanged(int newValue)
 

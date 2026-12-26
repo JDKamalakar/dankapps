@@ -227,15 +227,17 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
+        readonly property bool isHandleLayout: !SettingsData.windowTitleBars && SettingsData.windowLayout === "handle"
         readonly property bool layoutAllowsHeader: SettingsData.windowTitleBars || (SettingsData.windowLayout || "integrated") === "integrated"
-        implicitHeight: layoutAllowsHeader ? headerContent.implicitHeight : 0
-        visible: layoutAllowsHeader
+        implicitHeight: layoutAllowsHeader ? headerContent.implicitHeight : (isHandleLayout ? 16 : 0)
+        visible: layoutAllowsHeader || isHandleLayout
         color: "transparent"
         z: 20
 
         DWindowHeader {
             id: headerContent
             anchors.fill: parent
+            visible: galleryHeader.layoutAllowsHeader
             controls: root.windowControls
             title: "DUX Video"
             onCloseRequested: {
@@ -508,7 +510,7 @@ Item {
             anchors.leftMargin: root.effectiveSidebarFloating ? (Theme.spacingM + 4) : (videoPrimaryNav.railWidth + Theme.spacingM)
             Behavior on anchors.leftMargin { enabled: Theme.animationsEnabled; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
             anchors.top: parent.top
-            anchors.topMargin: Theme.spacingM
+            anchors.topMargin: (!SettingsData.windowTitleBars && SettingsData.windowLayout === "handle") ? 0 : Theme.spacingM
             anchors.right: parent.right
             anchors.rightMargin: Theme.spacingM
             anchors.bottom: parent.bottom
@@ -2913,7 +2915,7 @@ Item {
                             : (foldersGridView.visible ? foldersGridView.contentY : playlistsListView.contentY));
                         return cy > 24 && !searchBoxInput.activeFocus && VideoService.searchQuery === "";
                     }
-                    property real pillGap: isCollapsed ? Math.max(2, Math.round(Theme.spacingXS * 0.5)) : Theme.spacingS
+                    property real pillGap: 4
                     readonly property real totalWidth: (isCollapsed ? collapsedSearchWidth : expandedSearchWidth) + pillGap + filterPill.width + pillGap + openFilePill.width
 
                     Behavior on pillGap {
@@ -2964,20 +2966,27 @@ Item {
                         anchors.top: parent.top
                         width: isCollapsed ? searchBarGroup.collapsedSearchWidth : searchBarGroup.expandedSearchWidth
                         height: 48
+                        readonly property bool isSearchActive: searchBoxInput.activeFocus || vSearchHover.hovered || (isCollapsed && vCollapsedMouse.containsMouse)
                         topLeftRadius: 24
                         bottomLeftRadius: 24
-                        topRightRadius: isCollapsed ? 6 : 24
-                        bottomRightRadius: isCollapsed ? 6 : 24
+                        topRightRadius: isSearchActive ? 24 : 6
+                        bottomRightRadius: isSearchActive ? 24 : 6
                         Behavior on topLeftRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
                         Behavior on bottomLeftRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
                         Behavior on topRightRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
                         Behavior on bottomRightRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-                        color: searchBoxInput.activeFocus
+                        color: isSearchActive
                             ? Theme.withAlpha(Theme.surfaceContainerHighest, 0.62)
-                            : ((isCollapsed && vCollapsedMouse.containsMouse) ? Theme.withAlpha(Theme.surfaceContainerHighest, 0.62) : Theme.withAlpha(Theme.surfaceContainerHigh, 0.48))
-                        border.color: searchBoxInput.activeFocus ? Theme.primary : ((isCollapsed && vCollapsedMouse.containsMouse) ? Theme.primary : M3E.stroke(Theme.outlineVariant, M3E.strokeSurface))
+                            : Theme.withAlpha(Theme.surfaceContainerHigh, 0.48)
+                        border.color: isSearchActive ? Theme.primary : M3E.stroke(Theme.outlineVariant, M3E.strokeSurface)
                         border.width: searchBoxInput.activeFocus ? 2 : 1
                         clip: true
+
+                        HoverHandler {
+                            id: vSearchHover
+                            enabled: !searchPill.isCollapsed
+                            cursorShape: Qt.IBeamCursor
+                        }
 
                         Behavior on width {
                             NumberAnimation {
@@ -3062,7 +3071,7 @@ Item {
                         Behavior on border.color { ColorAnimation { duration: 150 } }
 
                         DRipple {
-                            cornerRadius: 6
+                            cornerRadius: filterPill.radius
                             rippleColor: Theme.primary
                             anchors.fill: parent
                         }
@@ -7461,20 +7470,80 @@ Item {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 1
-                            StyledText {
+                            Item {
+                                id: bmTitleClip
                                 Layout.fillWidth: true
-                                text: modelData.name
-                                font.pixelSize: Theme.fontSizeSmall
-                                font.weight: Font.Medium
-                                color: Theme.surfaceText
-                                elide: Text.ElideRight
+                                implicitHeight: bmTitleTxt.implicitHeight
+                                clip: true
+                                readonly property real overflow: Math.max(0, bmTitleTxt.implicitWidth - width)
+                                readonly property bool shouldScroll: overflow > 2 && playlistBookmarksPopup.visible
+
+                                StyledText {
+                                    id: bmTitleTxt
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    x: 0
+                                    text: modelData.name
+                                    font.pixelSize: Theme.fontSizeSmall
+                                    font.weight: Font.Medium
+                                    color: Theme.surfaceText
+                                    wrapMode: Text.NoWrap
+                                    maximumLineCount: 1
+
+                                    SequentialAnimation on x {
+                                        running: bmTitleClip.shouldScroll
+                                        loops: Animation.Infinite
+                                        onRunningChanged: if (!running) bmTitleTxt.x = 0
+                                        PauseAnimation { duration: 900 }
+                                        NumberAnimation {
+                                            to: -bmTitleClip.overflow
+                                            duration: Math.max(1200, Math.round(bmTitleClip.overflow * 28))
+                                            easing.type: Easing.InOutQuad
+                                        }
+                                        PauseAnimation { duration: 900 }
+                                        NumberAnimation {
+                                            to: 0
+                                            duration: Math.max(800, Math.round(bmTitleClip.overflow * 18))
+                                            easing.type: Easing.InOutQuad
+                                        }
+                                    }
+                                }
                             }
-                            StyledText {
+                            Item {
+                                id: bmSubClip
                                 Layout.fillWidth: true
-                                text: VideoService.formatTime(modelData.startMs) + " → " + VideoService.formatTime(modelData.endMs) + " • " + modelData.fileName
-                                font.pixelSize: 11
-                                color: Theme.surfaceVariantText
-                                elide: Text.ElideRight
+                                implicitHeight: bmSubTxt.implicitHeight
+                                clip: true
+                                readonly property real overflow: Math.max(0, bmSubTxt.implicitWidth - width)
+                                readonly property bool shouldScroll: overflow > 2 && playlistBookmarksPopup.visible
+
+                                StyledText {
+                                    id: bmSubTxt
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    x: 0
+                                    text: VideoService.formatTime(modelData.startMs) + " → " + VideoService.formatTime(modelData.endMs) + " • " + modelData.fileName
+                                    font.pixelSize: 11
+                                    color: Theme.surfaceVariantText
+                                    wrapMode: Text.NoWrap
+                                    maximumLineCount: 1
+
+                                    SequentialAnimation on x {
+                                        running: bmSubClip.shouldScroll
+                                        loops: Animation.Infinite
+                                        onRunningChanged: if (!running) bmSubTxt.x = 0
+                                        PauseAnimation { duration: 900 }
+                                        NumberAnimation {
+                                            to: -bmSubClip.overflow
+                                            duration: Math.max(1200, Math.round(bmSubClip.overflow * 28))
+                                            easing.type: Easing.InOutQuad
+                                        }
+                                        PauseAnimation { duration: 900 }
+                                        NumberAnimation {
+                                            to: 0
+                                            duration: Math.max(800, Math.round(bmSubClip.overflow * 18))
+                                            easing.type: Easing.InOutQuad
+                                        }
+                                    }
+                                }
                             }
                         }
                         Rectangle {

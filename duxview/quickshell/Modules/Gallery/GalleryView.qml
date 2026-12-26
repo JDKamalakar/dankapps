@@ -88,7 +88,7 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: Style.spacingM
         anchors.top: parent.top
-        anchors.topMargin: Style.spacingS
+        anchors.topMargin: (!SettingsData.windowTitleBars && SettingsData.windowLayout === "handle") ? 0 : Style.spacingS
         anchors.bottom: parent.bottom
         anchors.bottomMargin: Style.spacingM
         radius: Style.cornerRadiusL
@@ -102,7 +102,7 @@ Item {
             id: galleryRefreshBtn
             visible: ImageService.galleryTab !== "settings"
             anchors.right: searchBarGroup.left
-            anchors.rightMargin: 4
+            anchors.rightMargin: searchBarGroup.pillGap
             anchors.verticalCenter: searchBarGroup.verticalCenter
             width: 48
             height: 48
@@ -150,11 +150,12 @@ Item {
         // Floating M3E Search Bar + Segmented Action Buttons (Refresh -> Search -> Filter)
         Item {
             id: searchBarGroup
-            readonly property int expandedSearchWidth: Math.min(380, mainArea.width - filterPill.width - 64)
+            readonly property int expandedSearchWidth: Math.min(380, mainArea.width - galleryRefreshBtn.width - filterPill.width - 64)
             readonly property int collapsedSearchWidth: 48
             readonly property bool isCollapsed: ImageService.searchBarCollapsed && ImageService.searchQuery === ""
-            property real pillGap: isCollapsed ? Math.max(2, Math.round(Theme.spacingXS * 0.5)) : Theme.spacingS
+            property real pillGap: 4
             readonly property real totalWidth: (isCollapsed ? collapsedSearchWidth : expandedSearchWidth) + pillGap + filterPill.width
+            readonly property real groupTotalWidth: galleryRefreshBtn.width + pillGap + totalWidth
 
             Behavior on pillGap {
                 NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
@@ -182,7 +183,7 @@ Item {
             anchors.top: parent.top
             anchors.topMargin: 16
             anchors.right: parent.right
-            anchors.rightMargin: isCollapsed ? 16 : Math.max(16, Math.round((mainArea.width - totalWidth) / 2))
+            anchors.rightMargin: isCollapsed ? 16 : Math.max(16, Math.round((mainArea.width - groupTotalWidth) / 2))
             width: totalWidth
             height: 48
             z: 30
@@ -204,10 +205,11 @@ Item {
                 anchors.top: parent.top
                 width: isCollapsed ? searchBarGroup.collapsedSearchWidth : searchBarGroup.expandedSearchWidth
                 height: 48
-                topLeftRadius: (searchInput.activeFocus || pillHover.hovered) ? 24 : 6
-                bottomLeftRadius: (searchInput.activeFocus || pillHover.hovered) ? 24 : 6
-                topRightRadius: isCollapsed ? 6 : 24
-                bottomRightRadius: isCollapsed ? 6 : 24
+                readonly property bool isSearchActive: searchInput.activeFocus || pillHover.hovered || (isCollapsed && collapsedMouse.containsMouse)
+                topLeftRadius: isSearchActive ? 24 : 6
+                bottomLeftRadius: isSearchActive ? 24 : 6
+                topRightRadius: isSearchActive ? 24 : 6
+                bottomRightRadius: isSearchActive ? 24 : 6
                 Behavior on topLeftRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
                 Behavior on bottomLeftRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
                 Behavior on topRightRadius { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }

@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import qs.Common
 import qs.DCommon.Widgets
 
@@ -9,12 +10,13 @@ Item {
 
     property string text: ""
     property string iconName: ""
+    property string iconUrl: ""
 
     Accessible.role: Accessible.StaticText
     Accessible.name: text
 
     width: parent?.width ?? 0
-    height: Math.max(label.implicitHeight, icon.implicitHeight) + SettingsMetrics.sectionLabelTopGap + SettingsMetrics.sectionLabelBottomGap
+    height: Math.max(label.implicitHeight, icon.implicitHeight, iconImgWrap.height) + SettingsMetrics.sectionLabelTopGap + SettingsMetrics.sectionLabelBottomGap
 
     Row {
         anchors.left: parent.left
@@ -23,10 +25,35 @@ Item {
         anchors.verticalCenterOffset: (SettingsMetrics.sectionLabelTopGap - SettingsMetrics.sectionLabelBottomGap) / 2
         spacing: Theme.spacingS
 
+        Item {
+            id: iconImgWrap
+            anchors.verticalCenter: parent.verticalCenter
+            width: Theme.iconSizeSmall
+            height: Theme.iconSizeSmall
+            visible: root.iconUrl !== ""
+
+            Image {
+                id: iconImg
+                anchors.fill: parent
+                source: root.iconUrl
+                sourceSize: Qt.size(width * 2, height * 2)
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                visible: false
+            }
+
+            MultiEffect {
+                anchors.fill: iconImg
+                source: iconImg
+                colorization: 1.0
+                colorizationColor: Theme.primary
+            }
+        }
+
         DIcon {
             id: icon
             anchors.verticalCenter: parent.verticalCenter
-            visible: root.iconName !== ""
+            visible: root.iconUrl === "" && root.iconName !== ""
             name: root.iconName
             size: Theme.iconSizeSmall
             color: Theme.primary
@@ -35,7 +62,7 @@ Item {
         StyledText {
             id: label
             anchors.verticalCenter: parent.verticalCenter
-            width: root.iconName !== "" ? (parent.width - icon.width - parent.spacing) : parent.width
+            width: (root.iconUrl !== "" || root.iconName !== "") ? (parent.width - Theme.iconSizeSmall - parent.spacing) : parent.width
             text: root.text
             font.pixelSize: Theme.fontSizeMedium
             font.weight: Theme.fontWeightMedium

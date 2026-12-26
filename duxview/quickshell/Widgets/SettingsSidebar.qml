@@ -12,9 +12,9 @@ Item {
     property alias query: searchField.text
     readonly property var tabKeywords: [
         "theme mode color source preset custom radius strength shape density spacious comfortable compact dense typography font scale weight title bar opacity transparency foreground layers blur separation sidebar center motion duration bounce ripple reduce focus ring thickness",
-        "auto hide controls checkerboard transparency viewer",
-        "landing page startup timeline favorites albums dynamic grid layout thumbnail size scan videos",
-        "add folder library watched rescan clear thumbnail cache",
+        "rounded image corners viewer background black white theme checkerboard transparency auto hide controls video seek step undo delete timeout",
+        "landing page startup timeline favorites albums quick access sidebar dynamic grid layout masonry thumbnail item size day week month year",
+        "add folder library watched scanning include videos rescan clear thumbnail cache",
         "account google photos login sign in sync picker oauth",
         "about version license github repository dux"
     ]
