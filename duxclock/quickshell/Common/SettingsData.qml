@@ -278,6 +278,7 @@ Singleton {
             property string monoFontFamily: ""
             property string displayFontFamily: ""
             property bool windowTitleBars: true
+            property string windowLayout: "integrated"
             property real floatingWindowTransparency: 1.0
             property bool floatingWindowForegroundLayers: true
             property real floatingWindowForegroundTransparency: 1.0

@@ -1,113 +1,30 @@
 package main
 
 import (
-	"flag"
-	"fmt"
 	"os"
-	"path/filepath"
 
+	"github.com/duxlabs/duxgamehub/core/internal/compat"
 	"github.com/duxlabs/duxgamehub/core/internal/qtruntimeembed"
-	"github.com/duxlabs/duxgamehub/core/internal/theme"
+	"github.com/duxlabs/duxgamehub/core/internal/runner"
+	"github.com/duxlabs/duxgamehub/core/internal/uihost"
+	"github.com/duxlabs-dev/dux-go/log"
+	"github.com/duxlabs-dev/dux-go/qtruntime"
 )
 
 var (
-	Version   = "0.1.0"
+	Version   = "dev"
 	BuildTime = "unknown"
 	Commit    = "unknown"
 )
 
-func findQuickshellDir(specified string) (string, error) {
-	if specified != "" {
-		abs, err := filepath.Abs(specified)
-		if err == nil {
-			if _, err := os.Stat(filepath.Join(abs, "shell.qml")); err == nil {
-				return abs, nil
-			}
-		}
-	}
-
-	var candidates []string
-
-	execPath, err := os.Executable()
-	if err == nil {
-		execDir := filepath.Dir(execPath)
-		candidates = append(candidates,
-			filepath.Join(execDir, "../quickshell"),
-			filepath.Join(execDir, "quickshell"),
-			filepath.Join(execDir, "../share/quickshell/duxgamehub"),
-		)
-	}
-
-	if home, err := os.UserHomeDir(); err == nil {
-		candidates = append(candidates,
-			filepath.Join(home, ".local/share/quickshell/duxgamehub"),
-		)
-	}
-
-	candidates = append(candidates,
-		"quickshell",
-		"../quickshell",
-		"../../quickshell",
-		"/usr/local/share/quickshell/duxgamehub",
-		"/usr/share/quickshell/duxgamehub",
-	)
-
-	for _, cand := range candidates {
-		abs, err := filepath.Abs(cand)
-		if err == nil {
-			if _, err := os.Stat(filepath.Join(abs, "shell.qml")); err == nil {
-				return abs, nil
-			}
-		}
-	}
-
-	return "", fmt.Errorf("could not locate quickshell configuration (shell.qml)")
-}
-
 func main() {
-	qtruntimeembed.MaybeRunAndExit()
-
-	configDir := flag.String("c", "", "path to quickshell configuration directory")
-	showVersion := flag.Bool("v", false, "show version")
-
-	flag.Usage = func() {
-		fmt.Fprintf(os.Stderr, "Usage: dgamehub [options]\n\n")
-		fmt.Fprintf(os.Stderr, "DUX Game Hub - Standalone Material 3 Game Launcher & Hub\n\nOptions:\n")
-		flag.PrintDefaults()
-	}
-
-	flag.Parse()
-
-	if *showVersion {
-		fmt.Printf("dgamehub version %s (built %s, commit %s)\n", Version, BuildTime, Commit)
-		return
-	}
-
-	qsDir, err := findQuickshellDir(*configDir)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-		os.Exit(1)
-	}
-
-	env := os.Environ()
-	execPath, err := os.Executable()
-	if err == nil {
-		env = append(env, "DGAMEHUB_BIN="+execPath)
-	}
-
-	fontCfg := theme.GetSystemFontSettings()
-	if fontCfg.Family != "" {
-		env = append(env, "DGAMEHUB_FONT_FAMILY="+fontCfg.Family)
-	}
-	if fontCfg.Scale > 0 {
-		env = append(env, fmt.Sprintf("DGAMEHUB_FONT_SCALE=%.2f", fontCfg.Scale))
-	}
-	if fontCfg.Mono != "" {
-		env = append(env, "DGAMEHUB_MONO_FONT="+fontCfg.Mono)
-	}
-
-	if err := qtruntimeembed.Exec(qsDir, env); err != nil {
-		fmt.Fprintf(os.Stderr, "Error starting dgamehub UI: %v\n", err)
+	runner.MaybeFollowAndExit()
+	compat.MaybeCheckVulkanAndExit()
+	uihost.MaybeRunAndExit()
+	log.SetEnvPrefix(envPrefix)
+	qtruntime.MaybeRunAndExit(qtruntimeembed.Extract)
+	if err := rootCmd.Execute(); err != nil {
+		log.Errorf("%v", err)
 		os.Exit(1)
 	}
 }

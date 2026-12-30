@@ -581,7 +581,7 @@ Item {
                 AnimatedImage {
                     id: dockDelAnim
                     anchors.fill: parent
-                    source: deleteConfirmPopup.visible ? "file:///home/JD/Downloads/Projects/dankapps/dankview/assets/Animation/Delete_Permanantly.webp" : ""
+                    source: deleteConfirmPopup.visible ? Qt.resolvedUrl("../../../assets/Animation/Delete_Permanantly.webp") : ""
                     playing: deleteConfirmPopup.visible
                     fillMode: Image.PreserveAspectCrop
                     visible: false
@@ -720,7 +720,7 @@ Item {
                 AnimatedImage {
                     id: dockRestoreAnim
                     anchors.fill: parent
-                    source: restoreConfirmPopup.visible ? "file:///home/JD/Downloads/Projects/dankapps/dankview/assets/Animation/Restore.webp" : ""
+                    source: restoreConfirmPopup.visible ? Qt.resolvedUrl("../../../assets/Animation/Restore.webp") : ""
                     playing: restoreConfirmPopup.visible
                     fillMode: Image.PreserveAspectCrop
                     visible: false

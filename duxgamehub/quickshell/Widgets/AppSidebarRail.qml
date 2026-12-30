@@ -96,7 +96,7 @@ ColumnLayout {
             border.color: showKeyboardFocus ? Theme.focusRingColor : (Theme.outlineMedium ?? Theme.outlineVariant)
 
             color: active
-                ? (Theme.selectedContainer ?? SettingsMetrics.selectedRowColor)
+                ? SettingsMetrics.selectedRowColor
                 : SettingsMetrics.sidebarRowColor
 
             Behavior on topLeftRadius { enabled: Theme.animationsEnabled; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
@@ -200,7 +200,7 @@ ColumnLayout {
                         name: navItem.itemIcon
                         size: Theme.iconSizeMedium
                         color: navItem.glyphColor
-                        filled: navItem.active
+                        filled: navItem.active || itemMouse.containsMouse
                         visible: navItem.itemIconUrl === ""
                     }
                 }
@@ -218,7 +218,7 @@ ColumnLayout {
                     StyledText {
                         id: badgeTextOnly
                         anchors.centerIn: parent
-                        text: navItem.badgeCount > 99 ? "99+" : String(navItem.badgeCount)
+                        text: String(navItem.badgeCount)
                         font.pixelSize: 10
                         font.weight: Font.Bold
                         color: Theme.onPrimary
@@ -267,7 +267,7 @@ ColumnLayout {
                             name: navItem.itemIcon
                             size: Theme.iconSizeSmall + 2
                             color: navItem.glyphColor
-                            filled: navItem.active
+                            filled: navItem.active || itemMouse.containsMouse
                             visible: navItem.itemIconUrl === ""
                         }
                     }
@@ -286,7 +286,7 @@ ColumnLayout {
                         StyledText {
                             id: badgeTextBelow
                             anchors.centerIn: parent
-                            text: navItem.badgeCount > 99 ? "99+" : String(navItem.badgeCount)
+                            text: String(navItem.badgeCount)
                             font.pixelSize: 9
                             font.weight: Font.Bold
                             color: Theme.onPrimary
@@ -299,7 +299,7 @@ ColumnLayout {
                     text: navItem.itemText
                     font.pixelSize: Theme.fontSizeSmall - 1
                     font.weight: Theme.fontWeightMedium
-                    color: navItem.active ? (Theme.onSelectedContainer ?? Theme.primary) : Theme.surfaceText
+                    color: navItem.active ? Theme.primary : Theme.surfaceText
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideRight
                 }
@@ -353,7 +353,7 @@ ColumnLayout {
                         name: navItem.itemIcon
                         size: root.isCompact ? Theme.iconSizeSmall + 2 : Theme.iconSizeMedium
                         color: navItem.glyphColor
-                        filled: navItem.active
+                        filled: navItem.active || itemMouse.containsMouse
                         visible: navItem.itemIconUrl === ""
                     }
                 }
@@ -372,7 +372,7 @@ ColumnLayout {
                     StyledText {
                         id: badgeTextBeside
                         anchors.centerIn: parent
-                        text: navItem.badgeCount > 99 ? "99+" : String(navItem.badgeCount)
+                        text: String(navItem.badgeCount)
                         font.pixelSize: Theme.fontSizeSmall - 1
                         font.weight: Font.Bold
                         color: Theme.primary
@@ -393,7 +393,7 @@ ColumnLayout {
                         text: navItem.itemText
                         font.pixelSize: Theme.fontSizeMedium
                         font.weight: Theme.fontWeightMedium
-                        color: navItem.active ? (Theme.onSelectedContainer ?? Theme.primary) : Theme.surfaceText
+                        color: navItem.active ? Theme.primary : Theme.surfaceText
                         elide: Text.ElideRight
                         horizontalAlignment: Text.AlignLeft
                     }
@@ -402,7 +402,7 @@ ColumnLayout {
                         width: parent.width
                         text: navItem.itemHint
                         font.pixelSize: Theme.fontSizeSmall
-                        color: navItem.active ? (Theme.onSelectedContainer ?? Theme.primary) : Theme.surfaceVariantText
+                        color: navItem.active ? Theme.withAlpha(Theme.primary, 0.82) : Theme.surfaceVariantText
                         elide: Text.ElideRight
                         visible: navItem.itemHint !== "" && !root.isCompact
                         horizontalAlignment: Text.AlignLeft

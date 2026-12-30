@@ -1,8 +1,27 @@
-
-# Reference clones (not part of dankclock)
+# Reference clones (not part of the repo)
 Ref/
 
+# Build outputs & embedded runtimes
 /build/
+*/core/bin/
 */core/internal/qtruntimeembed/lib/
 
+# Local install script & runtime/editor artifacts
 install-local.sh
+__pycache__/
+*.pyc
+*.pyo
+*.log
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Local user state / secrets (safety net)
+.env
+.env.*
+*.pem
+*.key
+ui-settings.json
+nongames.json
+auth*.json

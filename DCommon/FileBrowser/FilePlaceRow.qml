@@ -146,7 +146,7 @@ StyledButton {
                 radius: row.ringValue >= 0 ? width / 2 : Style.fullRadius(width, height)
                 color: row.showAction ? Style.primaryContainer : row.ringValue >= 0 ? Style.withAlpha(Style.primary, Style.tonalTintAlpha) : "transparent"
 
-                DSpinner {
+                DLoadingIndicator {
                     anchors.centerIn: parent
                     visible: row.busy
                     size: FileBrowserMetrics.sidebarGlyphSize

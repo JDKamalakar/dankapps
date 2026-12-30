@@ -598,7 +598,10 @@ Singleton {
             "standardDecel": [0, 0, 0, 1, 1, 1],
             "expressiveFastSpatial": [0.42, 1.67, 0.21, 0.9, 1, 1],
             "expressiveDefaultSpatial": [0.38, 1.21, 0.22, 1, 1, 1],
-            "expressiveEffects": [0.34, 0.8, 0.34, 1, 1, 1]
+            "expressiveSlowSpatial": [0.39, 1.29, 0.35, 0.98, 1, 1],
+            "expressiveFastEffects": [0.31, 0.94, 0.34, 1, 1, 1],
+            "expressiveEffects": [0.34, 0.8, 0.34, 1, 1, 1],
+            "expressiveSlowEffects": [0.34, 0.88, 0.34, 1, 1, 1]
         })
 
     readonly property var expressiveDurations: ({
@@ -606,9 +609,12 @@ Singleton {
             "normal": currentAnimationBaseDuration * 0.8,
             "large": currentAnimationBaseDuration * 1.2,
             "extraLarge": currentAnimationBaseDuration * 2.0,
-            "expressiveFastSpatial": currentAnimationBaseDuration * 0.7,
-            "expressiveDefaultSpatial": currentAnimationBaseDuration,
-            "expressiveEffects": currentAnimationBaseDuration * 0.4
+            "expressiveFastSpatial": motionMs(350),
+            "expressiveDefaultSpatial": motionMs(500),
+            "expressiveSlowSpatial": motionMs(650),
+            "expressiveFastEffects": motionMs(150),
+            "expressiveEffects": motionMs(200),
+            "expressiveSlowEffects": motionMs(300)
         })
 
     function elevationOffsetXFor(level, direction, fallback) {
@@ -659,10 +665,36 @@ Singleton {
         return Math.round(Math.min(natural, screenCap, parentCap));
     }
 
+    property color selectedContainer: currentThemeData.selectedContainer || secondaryContainer
+    property color onSelectedContainer: currentThemeData.onSelectedContainer || onSecondaryContainer
+    readonly property real sidebarWidth: 240
+    readonly property int coverWidthMin: 80
+    readonly property int coverWidthMax: 280
+    readonly property int coverWidthStep: 20
+    readonly property real currentRingWidth: Math.max(2, focusRingWidth)
+    readonly property real currentRingRoom: 2 + currentRingWidth
+    readonly property real coverLift: SettingsData.reduceMotion ? 1 : 1.04
+    readonly property color focusFill: withAlpha(focusRingColor, 0.18)
+    readonly property real goneOpacity: 0.4
+    readonly property int layerOutlineWidth: 0
+    readonly property var typography: ({
+            "fontFamily": root.fontFamily,
+            "monoFontFamily": root.monoFontFamily,
+            "displayFontFamily": root.displayFontFamily,
+            "fontWeight": root.fontWeight,
+            "fontScale": root.fontScale
+        })
+
+    function motionMs(specMs) {
+        if (SettingsData.reduceMotion || motionOff)
+            return 0;
+        return Math.round(specMs * motionScale);
+    }
+
     FileView {
         id: dmsColorsView
         path: root.dmsColorsPath
-        blockLoading: false
+        blockLoading: true
         watchChanges: true
 
         onLoaded: {
@@ -694,7 +726,7 @@ Singleton {
                 return Quickshell.env("HOME") + f.substring(1);
             return f;
         }
-        blockLoading: false
+        blockLoading: true
         watchChanges: true
         printErrors: false
 

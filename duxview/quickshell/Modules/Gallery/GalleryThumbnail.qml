@@ -530,7 +530,7 @@ Item {
                     AnimatedImage {
                         id: thumbDelAnim
                         anchors.fill: parent
-                        source: thumbDeleteConfirmPopup.visible ? "file:///home/JD/Downloads/Projects/dankapps/dankview/assets/Animation/Delete_Permanantly.webp" : ""
+                        source: thumbDeleteConfirmPopup.visible ? Qt.resolvedUrl("../../../assets/Animation/Delete_Permanantly.webp") : ""
                         playing: thumbDeleteConfirmPopup.visible
                         fillMode: Image.PreserveAspectCrop
                         visible: false
@@ -670,7 +670,7 @@ Item {
                     AnimatedImage {
                         id: thumbRestoreAnim
                         anchors.fill: parent
-                        source: thumbRestoreConfirmPopup.visible ? "file:///home/JD/Downloads/Projects/dankapps/dankview/assets/Animation/Restore.webp" : ""
+                        source: thumbRestoreConfirmPopup.visible ? Qt.resolvedUrl("../../../assets/Animation/Restore.webp") : ""
                         playing: thumbRestoreConfirmPopup.visible
                         fillMode: Image.PreserveAspectCrop
                         visible: false

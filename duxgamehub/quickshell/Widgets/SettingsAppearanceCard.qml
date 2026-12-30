@@ -6,6 +6,7 @@ import qs.DCommon.Common as DC
 import qs.DCommon.FileBrowser
 import qs.DCommon.Widgets
 import qs.DCommon.Settings as DCommonSettings
+import qs.Services
 import qs.Widgets
 
 Column {
@@ -179,8 +180,20 @@ Column {
             subtitleColor: (SettingsData.customThemeFile && !Theme.customThemeLoaded) ? Theme.error : Theme.surfaceVariantText
             showChevron: true
             onClicked: {
-                customThemeDialogLoader.active = true;
-                customThemeDialogLoader.item.open();
+                if (DC.Host.files) {
+                    customThemeDialogLoader.active = true;
+                    customThemeDialogLoader.item.open();
+                } else {
+                    const current = SettingsData.customThemeFile || "";
+                    const dir = current ? current.slice(0, current.lastIndexOf("/")) : "";
+                    Games.call("dialog.open", {
+                        "title": "Select Custom Theme JSON",
+                        "dir": dir
+                    }, result => {
+                        if (result && result.path && result.path.trim() !== "")
+                            SettingsData.customThemeFile = result.path.trim();
+                    });
+                }
             }
         }
     }

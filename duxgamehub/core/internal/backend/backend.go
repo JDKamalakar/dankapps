@@ -1,0 +1,516 @@
+package backend
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/duxlabs/duxgamehub/core/internal/awake"
+	"github.com/duxlabs/duxgamehub/core/internal/backup"
+	"github.com/duxlabs/duxgamehub/core/internal/compat"
+	"github.com/duxlabs/duxgamehub/core/internal/gamepad"
+	"github.com/duxlabs/duxgamehub/core/internal/launchers"
+	"github.com/duxlabs/duxgamehub/core/internal/library"
+	"github.com/duxlabs/duxgamehub/core/internal/osrelease"
+	"github.com/duxlabs/duxgamehub/core/internal/runner"
+	"github.com/duxlabs/duxgamehub/core/internal/saves"
+	"github.com/duxlabs/duxgamehub/core/internal/stores"
+	"github.com/duxlabs/duxgamehub/core/internal/tray"
+	"github.com/duxlabs-dev/dux-go/colorscheme"
+	"github.com/duxlabs-dev/dux-go/ipc"
+	"github.com/duxlabs-dev/dux-go/log"
+	"github.com/duxlabs-dev/dux-go/paths"
+)
+
+const (
+	APIVersion = 1
+
+	topicUI         = "ui"
+	topicGames      = "games"
+	topicArt        = "art"
+	topicPads       = "gamepads"
+	topicPress      = "gamepad"
+	topicRunners    = "runners"
+	topicDownloads  = "downloads"
+	topicInstall    = "install"
+	topicComponents = "components"
+
+	playtimeInterval = time.Minute
+
+	appName = "DUX Game Hub"
+)
+
+type Backend struct {
+	version string
+	bus     *ipc.EventBus
+	server  *ipc.Server
+	done    chan error
+	// playing wakes the playtime recorder when a game starts.
+	playing chan struct{}
+	ctx     context.Context
+
+	library *library.Library
+	runner  *runner.Runner
+	compat  *compat.Manager
+	art     *artwork
+	scheme  *colorscheme.Watcher
+	pads    *gamepad.Watcher
+	awake   *awake.Keeper
+	setup   *setup
+
+	// publishing keeps snapshots in order when several goroutines report a change.
+	publishing sync.Mutex
+	// backingUp is held while a backup is made, so two never write at once.
+	backingUp sync.Mutex
+
+	// trayOrder does the same for the tray.
+	trayOrder sync.Mutex
+
+	adding   adding
+	stateDir string
+	// dirs are what a backup keeps.
+	dirs         backup.Dirs
+	saves        *saves.Manager
+	stores       *stores.Manager
+	settingsPath string
+
+	mu            sync.Mutex
+	window        window
+	launcherGames launcherGames
+	// steamList is held while Steam's list of games is changed.
+	steamList sync.Mutex
+	// foundArt is the launchers' artwork of the games the last scan found, by program and launcher.
+	foundArt map[string]map[string]string
+	tray     *tray.Tray
+	quit     func()
+	// installing is the Proton build the tray knows about.
+	installing string
+	// retiring has the build each latest runner's download takes the place of, by the name of the download.
+	retiring map[string]string
+}
+
+func Start(ctx context.Context, appID, version string) (*Backend, error) {
+	app := paths.New(appID)
+	dataDir, err := app.DataDir()
+	if err != nil {
+		return nil, err
+	}
+	stateDir, err := app.StateDir()
+	if err != nil {
+		return nil, err
+	}
+	configDir, err := app.ConfigDir()
+	if err != nil {
+		return nil, err
+	}
+	cacheDir, err := app.CacheDir()
+	if err != nil {
+		return nil, err
+	}
+	lib, err := library.Open(dataDir)
+	if err != nil {
+		return nil, err
+	}
+
+	settings := filepath.Join(configDir, "ui-settings.json")
+	b := &Backend{
+		version:  version,
+		bus:      ipc.NewEventBus(),
+		done:     make(chan error, 1),
+		playing:  make(chan struct{}, 1),
+		ctx:      ctx,
+		library:  lib,
+		awake:    awake.New(appName),
+		retiring: map[string]string{},
+		window:   window{open: make(chan string, 1), trayMode: readSettings(settings).TrayIcon},
+		quit:     func() { _ = syscall.Kill(os.Getpid(), syscall.SIGTERM) },
+	}
+	b.compat = compat.NewManager(dataDir, cacheDir, configDir, b.publishRunners, b.downloadsChanged)
+	b.compat.Folder = func() string { return readSettings(settings).RunnersDir }
+	b.compat.Clean()
+	lib.PrefixDir = func() string { return readSettings(settings).PrefixesDir }
+	b.setup = newSetup(filepath.Join(stateDir, "install.json"), filepath.Join(cacheDir, "license.txt"))
+	b.stateDir = stateDir
+	b.dirs = backup.Dirs{Data: dataDir, Config: configDir}
+	b.saves = saves.New(dataDir, cacheDir)
+	b.stores = stores.NewManager(dataDir, configDir)
+	b.stores.SetProgressCallback(b.publishDownloads)
+	b.stores.SetInstallDoneCallback(func(storeID, gameID, installDir string) {
+		b.mu.Lock()
+		b.launcherGames.at = time.Time{}
+		b.mu.Unlock()
+		// Immediately attach the installed folder/exe so the Install button flips to Play right away.
+		targetLauncher := storeID + ":" + gameID
+		if installDir != "" {
+			if info, err := os.Stat(installDir); err == nil && info.IsDir() {
+				dir := installDir
+				// gogdl sometimes nests the actual game inside a single child directory.
+				if entries, rerr := os.ReadDir(dir); rerr == nil {
+					var dirs []os.DirEntry
+					hasFiles := false
+					for _, e := range entries {
+						if e.IsDir() {
+							dirs = append(dirs, e)
+						} else {
+							hasFiles = true
+						}
+					}
+					if !hasFiles && len(dirs) == 1 {
+						dir = filepath.Join(dir, dirs[0].Name())
+					}
+				}
+				sz := stores.DirSize(dir)
+				for _, g := range b.library.List() {
+					if g.Launcher == targetLauncher {
+						exe, args, wd := findGameLaunch(dir, g.Name)
+						_ = b.library.Update(g.ID, func(x *library.Game) {
+							x.Dir = dir
+							if wd != "" {
+								x.Dir = wd
+							}
+							if exe != "" {
+								x.Exec = exe
+							}
+							if args != "" && x.Args == "" {
+								x.Args = args
+							}
+							if sz > 0 {
+								x.SizeBytes = sz
+							}
+						})
+						break
+					}
+				}
+				b.publishGames()
+			}
+		}
+		if games, err := b.stores.Sync(storeID); err == nil {
+			b.applySyncedGames(map[string][]stores.StoreGame{storeID: games})
+		}
+		b.publishGames()
+	})
+	b.settingsPath = settings
+	b.runner = runner.New(stateDir, b.played)
+	b.runner.SaveLogs = func() bool { return readSettings(settings).SaveLogs }
+	b.art = newArtwork(filepath.Join(configDir, "steamgriddb-key"), lib, b.publishGames, b.publishArt)
+	b.server = ipc.NewServer(ipc.Config{
+		AppName:                appID,
+		APIVersion:             APIVersion,
+		Capabilities:           []string{"subscribe", topicUI, topicGames, topicArt, topicPads, topicPress, topicRunners, topicDownloads, topicInstall, topicComponents, colorscheme.Topic},
+		DefaultSubscribeTopics: []string{topicUI},
+		Bus:                    b.bus,
+		OnSubscribe:            b.replayState,
+	}, b.routes().ServeIPC)
+
+	if err := b.server.Listen(); err != nil {
+		return nil, err
+	}
+	b.scheme = colorscheme.New(func(s colorscheme.State) { b.bus.Publish(colorscheme.Topic, s) })
+	b.pads, err = gamepad.New(func(p gamepad.Press) {
+		b.awake.Touch()
+		b.bus.Publish(topicPress, p)
+	}, b.publishPads)
+	if err != nil {
+		log.Warnf("gamepads are not available: %v", err)
+	}
+	b.runner.Resume()
+	b.resumeSetup()
+	go b.keepAwake()
+	go b.startTray(appName)
+	go func() { b.done <- b.server.Serve(ctx) }()
+	go b.recordPlaytime(ctx)
+	go pruneCache(filepath.Join(cacheDir, "imagecache"), time.Now())
+	go b.updateSteam()
+	// Tag non-game entries (UE plugins, tools, DLC, extras) before auto-fetch so workers skip them.
+	b.applyNonGameScan()
+	// Auto-fetch missing metadata and artwork shortly after launch.
+	time.AfterFunc(3*time.Second, func() {
+		if ctx.Err() != nil {
+			return
+		}
+		if b.art.api() != nil {
+			b.art.fetchMissing(ctx, nil)
+		}
+		if ids := b.gamesNeedingEnrich(); len(ids) > 0 {
+			go b.enrichGames(ids)
+		}
+	})
+	// A minute in, so the window opens first.
+	time.AfterFunc(time.Minute, func() {
+		b.autoBackup()
+		b.autoUpdateRunners()
+	})
+	return b, nil
+}
+
+func (b *Backend) SocketPath() string { return b.server.SocketPath() }
+
+func (b *Backend) Done() <-chan error { return b.done }
+
+func (b *Backend) Close() {
+	b.runner.Flush()
+	b.scheme.Close()
+	if b.pads != nil {
+		b.pads.Close()
+	}
+	b.mu.Lock()
+	if b.tray != nil {
+		b.tray.Close()
+	}
+	b.mu.Unlock()
+	_ = b.server.Close()
+}
+
+func (b *Backend) replayState(topics []string, _ *ipc.Subscriber) {
+	if slices.Contains(topics, topicGames) {
+		b.publishGames()
+	}
+	if slices.Contains(topics, topicArt) {
+		b.publishArt()
+	}
+	if slices.Contains(topics, topicPads) {
+		b.publishPads()
+	}
+	if slices.Contains(topics, topicDownloads) {
+		b.publishDownloads("")
+	}
+	if slices.Contains(topics, topicInstall) {
+		b.publishSetup()
+	}
+	if slices.Contains(topics, topicComponents) {
+		b.publishAddition()
+	}
+	if slices.Contains(topics, topicRunners) {
+		b.publishRunners()
+	}
+	if slices.Contains(topics, colorscheme.Topic) {
+		b.bus.Publish(colorscheme.Topic, b.scheme.State())
+	}
+}
+
+func (b *Backend) routes() *ipc.Mux {
+	mux := ipc.NewMux()
+	mux.Handle("version", b.handleVersion)
+	mux.Handle("ui.show", b.handleShow)
+	mux.Handle("ui.close", b.handleClose)
+	mux.Handle("ui.wait", b.handleWait)
+	mux.Handle("ui.tray", b.handleTray)
+	mux.Handle("ui.quit", b.handleQuit)
+	mux.Handle("gamepad.listen", b.handleListen)
+	mux.Handle("games.list", b.handleList)
+	mux.Handle("games.fetchDetails", b.handleFetchDetails)
+	mux.Handle("games.enrichAll", b.handleEnrichAll)
+	mux.Handle("games.tune", b.handleGameTune)
+	mux.Handle("metadata.getKeys", b.handleGetMetadataKeys)
+	mux.Handle("metadata.saveKeys", b.handleSaveMetadataKeys)
+	mux.Handle("jobs.cancel", b.handleCancelJob)
+	mux.Handle("games.nonGames", b.handleNonGamesList)
+	mux.Handle("games.setAutoHideNonGames", b.handleSetAutoHideNonGames)
+	mux.Handle("games.markNonGame", b.handleMarkNonGame)
+	mux.Handle("games.unmarkNonGame", b.handleUnmarkNonGame)
+	mux.Handle("games.rescanNonGames", b.handleRescanNonGames)
+	mux.Handle("games.save", b.handleSave)
+	mux.Handle("games.saveMetadata", b.handleSaveMetadata)
+	mux.Handle("games.import", b.handleImport)
+	mux.Handle("games.hide", b.handleHide)
+	mux.Handle("games.favorite", b.handleFavorite)
+	mux.Handle("games.setCollections", b.handleSetCollections)
+	mux.Handle("collections.rename", b.handleRenameCollection)
+	mux.Handle("games.remove", b.handleRemove)
+	mux.Handle("games.deletePrefix", b.handleDeletePrefix)
+	mux.Handle("games.launch", b.handleLaunch)
+	mux.Handle("games.dlcs", b.handleGameDLCs)
+	mux.Handle("games.achievements", b.handleGameAchievements)
+	mux.Handle("games.localizations", b.handleGameLocalizations)
+	mux.Handle("games.media", b.handleGameMedia)
+	mux.Handle("games.install", b.handleGamesInstall)
+	mux.Handle("games.uninstall", b.handleGamesUninstall)
+	mux.Handle("games.stop", b.handleStop)
+	mux.Handle("steam.add", b.handleSteamAdd)
+	mux.Handle("steam.remove", b.handleSteamRemove)
+	mux.Handle("games.components", b.handleComponents)
+	mux.Handle("games.addComponents", b.handleAddComponents)
+	mux.Handle("games.fixes", b.handleFixes)
+	mux.Handle("games.launchTools", b.handleLaunchTools)
+	mux.Handle("games.tool", b.handleTool)
+	mux.Handle("install.inspect", b.handleInspect)
+	mux.Handle("install.license", b.handleLicense)
+	mux.Handle("install.start", b.handleInstall)
+	mux.Handle("install.stop", b.handleInstallStop)
+	mux.Handle("install.discard", b.handleInstallDiscard)
+	mux.Handle("runners.list", b.handleRunners)
+	mux.Handle("runners.available", b.handleRunnersAvailable)
+	mux.Handle("runners.install", b.handleRunnerInstall)
+	mux.Handle("runners.pause", b.handleRunnerPause)
+	mux.Handle("runners.cancel", b.handleRunnerCancel)
+	mux.Handle("runners.setDefault", b.handleRunnerDefault)
+	mux.Handle("runners.remove", b.handleRunnerRemove)
+	mux.Handle("runners.updateLatest", b.handleRunnerUpdateLatest)
+	mux.Handle("runners.getDXVK", b.handleGetDXVK)
+	mux.Handle("runners.removeDXVK", b.handleRemoveDXVK)
+	mux.Handle("import.scan", b.handleScan)
+	mux.Handle("import.playtime", b.handlePlaytime)
+	mux.Handle("dialog.open", b.handleDialog)
+	mux.Handle("files.dropped", b.handleDropped)
+	mux.Handle("backup.create", b.handleBackupCreate)
+	mux.Handle("backup.restore", b.handleBackupRestore)
+	mux.Handle("backup.list", b.handleBackupList)
+	mux.Handle("backup.delete", b.handleBackupDelete)
+	mux.Handle("saves.status", b.handleSavesStatus)
+	mux.Handle("saves.find", b.handleSavesFind)
+	mux.Handle("saves.backup", b.handleSavesBackup)
+	mux.Handle("saves.restore", b.handleSavesRestore)
+	mux.Handle("saves.search", b.handleSavesSearch)
+	mux.Handle("saves.choose", b.handleSavesChoose)
+	mux.Handle("saves.addFolder", b.handleSavesAddFolder)
+	mux.Handle("saves.removeFolder", b.handleSavesRemoveFolder)
+	mux.Handle("saves.backupAll", b.handleSavesBackupAll)
+	mux.Handle("saves.putBack", b.handleSavesPutBack)
+	mux.Handle("saves.delete", b.handleSavesDelete)
+	mux.Handle("art.setKey", b.handleArtKey)
+	mux.Handle("art.search", b.handleArtSearch)
+	mux.Handle("art.suggest", b.handleArtSuggest)
+	mux.Handle("art.images", b.handleArtImages)
+	mux.Handle("art.apply", b.handleArtApply)
+	mux.Handle("art.clear", b.handleArtClear)
+	mux.Handle("art.fetchMissing", b.handleArtFetchMissing)
+	mux.Handle("stores.list", b.handleStoresList)
+	mux.Handle("stores.tool.install", b.handleStoresInstallTool)
+	mux.Handle("stores.tool.open", b.handleStoresOpenTool)
+	mux.Handle("stores.auth.begin", b.handleStoresBeginAuth)
+	mux.Handle("stores.auth.login", b.handleStoresLogin)
+	mux.Handle("stores.auth.logout", b.handleStoresLogout)
+	mux.Handle("stores.sync", b.handleStoresSync)
+	return mux
+}
+
+type listedGame struct {
+	library.Game
+	Logs string `json:"logs,omitempty"`
+	// HasPrefix is false until the game or a tool was started once.
+	HasPrefix bool `json:"hasPrefix,omitempty"`
+	// SharingPrefix names the other games that use the prefix, which deleting it takes from them too.
+	SharingPrefix []string `json:"sharingPrefix,omitempty"`
+	InSteam       bool     `json:"inSteam,omitempty"`
+	// SteamOutdated is set when the name or artwork in Steam is not the game's any more.
+	SteamOutdated bool `json:"steamOutdated,omitempty"`
+	// Gone is set when the game's files or its launcher's entry are not there any more.
+	Gone bool `json:"gone,omitempty"`
+}
+
+func names(games []library.Game) []string {
+	out := make([]string, 0, len(games))
+	for _, g := range games {
+		out = append(out, g.Name)
+	}
+	return out
+}
+
+func (b *Backend) snapshot() map[string]any {
+	games, logs, inSteam := []listedGame{}, b.runner.LogDirs(), launchers.InSteam()
+	list := b.library.List()
+	gone := b.goneGames(list)
+	for _, game := range list {
+		entry, listed := inSteam[game.ID]
+		games = append(games, listedGame{
+			Game:          game,
+			Logs:          logs[game.ID],
+			HasPrefix:     game.Prefix != "" && compat.IsPrefix(game.Prefix),
+			SharingPrefix: names(b.library.SharingPrefix(game.ID)),
+			InSteam:       listed,
+			SteamOutdated: listed && entry.Outdated(game),
+			Gone:          gone[game.ID],
+		})
+	}
+	return map[string]any{"games": games, "running": b.runner.Running(), "steam": launchers.HasSteam()}
+}
+
+func (b *Backend) publishGames() {
+	b.publishing.Lock()
+	defer b.publishing.Unlock()
+	b.bus.Publish(topicGames, b.snapshot())
+	go b.updateTray()
+}
+
+func (b *Backend) publishArt() {
+	b.publishing.Lock()
+	defer b.publishing.Unlock()
+	b.bus.Publish(topicArt, b.art.status())
+}
+
+func (b *Backend) publishPads() {
+	if b.pads == nil {
+		return
+	}
+	b.publishing.Lock()
+	defer b.publishing.Unlock()
+	b.bus.Publish(topicPads, map[string]any{"pads": b.pads.Pads(), "rules": gamepad.RulesPackage(osrelease.Path)})
+}
+
+// A game outlives a crash or logout of the app, so the time played is saved as it goes. Without a game it sleeps.
+func (b *Backend) recordPlaytime(ctx context.Context) {
+	for {
+		if len(b.runner.Running()) == 0 {
+			select {
+			case <-ctx.Done():
+				return
+			case <-b.playing:
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(playtimeInterval):
+			b.runner.Flush()
+		}
+	}
+}
+
+func (b *Backend) played(id string, seconds int64, ended bool) {
+	if seconds > 0 {
+		_ = b.library.Update(id, func(g *library.Game) { g.Playtime += seconds })
+		if ended {
+			if game, err := b.library.Get(id); err == nil && strings.HasPrefix(game.Launcher, "epic:") {
+				artID := strings.TrimPrefix(game.Launcher, "epic:")
+				end := time.Now()
+				start := end.Add(-time.Duration(seconds) * time.Second)
+				go func() { _ = b.stores.PushEpicPlaytime(artID, start, end) }()
+			}
+		}
+	}
+	if ended || seconds > 0 {
+		b.publishGames()
+	}
+	if ended {
+		b.setupEnded(id)
+		go func() {
+			b.backUpAfterPlay(id)
+			b.autoBackup()
+			b.autoUpdateRunners()
+		}()
+		go b.keepAwake()
+		b.idle(id)
+		go b.updateSteam()
+	}
+}
+
+func (b *Backend) keepAwake() {
+	b.awake.Update(func() bool { return len(b.runner.Running()) > 0 })
+}
+
+func (b *Backend) handleVersion(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
+	w.Respond(req.ID, map[string]any{"version": b.version, "apiVersion": APIVersion})
+}
+
+// handleListen opens the gamepads while the window is in use, and lets go of them for a game.
+func (b *Backend) handleListen(_ context.Context, w *ipc.ConnWriter, req ipc.Request, _ *ipc.Subscriber) {
+	if b.pads != nil {
+		b.pads.Listen(req.GetOr("on", false))
+	}
+	w.Respond(req.ID, map[string]any{"ok": true})
+}

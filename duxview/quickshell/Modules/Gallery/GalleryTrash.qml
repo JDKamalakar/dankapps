@@ -382,7 +382,7 @@ Item {
                 AnimatedImage {
                     id: trashDelAnim
                     anchors.fill: parent
-                    source: emptyTrashConfirmPopup.visible ? "file:///home/JD/Downloads/Projects/dankapps/dankview/assets/Animation/Delete_Permanantly.webp" : ""
+                    source: emptyTrashConfirmPopup.visible ? Qt.resolvedUrl("../../../assets/Animation/Delete_Permanantly.webp") : ""
                     playing: emptyTrashConfirmPopup.visible
                     fillMode: Image.PreserveAspectCrop
                     visible: false

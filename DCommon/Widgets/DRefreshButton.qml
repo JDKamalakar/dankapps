@@ -10,10 +10,9 @@ DActionButton {
     Accessible.name: tooltipText || I18n.tr("Refresh")
     enabled: !busy
 
-    DSpinner {
+    DLoadingIndicator {
         anchors.centerIn: parent
         size: root.iconSize
-        strokeWidth: Style.spinnerStrokeWidth
         color: root.iconColor
         running: root.busy && root.visible
         visible: root.busy

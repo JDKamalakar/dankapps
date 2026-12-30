@@ -96,9 +96,8 @@ StyledButton {
             Loader {
                 anchors.fill: parent
                 active: root.busy
-                sourceComponent: DSpinner {
+                sourceComponent: DLoadingIndicator {
                     size: Style.iconSize
-                    strokeWidth: Style.outlineWidthFocused
                     color: root.contentColor
                     running: root.busy && root.visible
                     Accessible.ignored: true

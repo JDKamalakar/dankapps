@@ -612,7 +612,7 @@ FloatingWindow {
                             AnimatedImage {
                                 id: viewerRestoreAnim
                                 anchors.fill: parent
-                                source: restoreConfirmPopup.visible ? "file:///home/JD/Downloads/Projects/dankapps/dankview/assets/Animation/Restore.webp" : ""
+                                source: restoreConfirmPopup.visible ? Qt.resolvedUrl("../../../assets/Animation/Restore.webp") : ""
                                 playing: restoreConfirmPopup.visible
                                 fillMode: Image.PreserveAspectCrop
                                 visible: false
@@ -685,7 +685,7 @@ FloatingWindow {
                             AnimatedImage {
                                 id: viewerPermDelAnim
                                 anchors.fill: parent
-                                source: permDeleteConfirmPopup.visible ? "file:///home/JD/Downloads/Projects/dankapps/dankview/assets/Animation/Delete_Permanantly.webp" : ""
+                                source: permDeleteConfirmPopup.visible ? Qt.resolvedUrl("../../../assets/Animation/Delete_Permanantly.webp") : ""
                                 playing: permDeleteConfirmPopup.visible
                                 fillMode: Image.PreserveAspectCrop
                                 visible: false

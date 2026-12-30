@@ -6,6 +6,7 @@ StyledButton {
 
     // ripples on Enter; a pointer press morphs the corners
     property bool pressFeedback: true
+    property bool showDefaultFocusRing: true
 
     property bool busy: false
     property string reserveText: ""
@@ -72,7 +73,7 @@ StyledButton {
     Accessible.name: text || tooltipText || iconName
 
     FocusRing {
-        visible: root.visualFocus
+        visible: root.visualFocus && root.showDefaultFocusRing
         border.color: root.focusRingColor
         radius: Math.max(0, parent.radius + Style.focusRingOffset)
     }
@@ -147,9 +148,8 @@ StyledButton {
             Loader {
                 anchors.fill: parent
                 active: root.busy
-                sourceComponent: DSpinner {
+                sourceComponent: DLoadingIndicator {
                     size: root.iconSize
-                    strokeWidth: Style.outlineWidthFocused
                     color: root.contentColor
                     running: root.busy && root.visible
                     Accessible.ignored: true

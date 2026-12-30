@@ -1,41 +1,77 @@
 .pragma library
 
-var LEVELS = ["spacious", "comfortable", "compact", "dense"];
-
+// Must match the JsonAdapter defaults in SettingsData.
 var DEFAULTS = {
-    radiusStrength: [50, 50, 50, 50],
-    fontWeight: [400, 400, 400, 400],
-    fontScale: [1.0, 1.0, 1.0, 1.0],
-    floatingWindowTransparency: [1.0, 1.0, 1.0, 1.0],
-    floatingWindowForegroundTransparency: [1.0, 1.0, 1.0, 1.0],
-    motionDuration: [2, 2, 2, 2],
-    focusRingWidth: [1.5, 1.5, 1.5, 1.5]
+    radiusStrength: 50,
+    fontScale: 1.0,
+    floatingWindowTransparency: 1.0,
+    motionDuration: 2,
+    installDir: "",
+    prefixesDir: "",
+    runnersDir: "",
+    coverWidth: 180,
+    carouselDimming: 40,
+    popupBackdropDim: 30,
+    carouselUnfocusedDim: 15,
+    sortBy: "name",
+    viewMode: "cover",
+    detailViewMode: "sidebar",
+    showInstalledFilter: true,
+    showPlatformFilters: true,
+    showCollectionFilters: true,
+    showDlc: true,
+    showHomeFilter: true,
+    showStoreLogo: true,
+    showCarouselPlaytime: true,
+    showCarouselLastPlayed: true,
+    showCarouselTags: true,
+    uiSoundsEnabled: true,
+    soundNav: true,
+    soundBgMusic: true,
+    soundNotifications: true,
+    soundEnterExit: true,
+    soundIntroVideo: true,
+    soundTrailers: true,
+    soundFullscreenTunes: true,
+    soundGameTunes: true,
+    filterOrder: [],
+    hiddenFilters: [],
+    collectionIconsJson: "{}",
+    defaultFilterDesktop: "",
+    defaultFilterFullscreen: "",
+    startFullscreen: false,
+    trayIcon: "playing",
+    onLaunch: "stay",
+    reopenAfterGame: true,
+    saveLogs: false,
+    runnersInstalledOnly: false,
+    backUpSaves: true,
+    savesKept: 5,
+    autoBackup: false,
+    autoBackupParts: "everything",
+    backupFrequency: "weekly",
+    backupsKept: 5,
+    backupFolder: "",
+    gamepad: true,
+    titleBar: "auto",
+    windowLayout: "integrated",
+    themeMode: "auto",
+    colorSource: "auto",
+    density: "comfortable",
+    dateFormat: "locale",
+    clockFormat: "auto",
+    fontSource: "auto",
+    springBounce: 1,
+    enableRippleEffects: true,
+    reduceMotion: false,
+    floatingWindowForegroundLayers: true,
+    floatingWindowForegroundTransparency: 1.0,
+    focusRingEnabled: true,
+    focusRingWidth: 2,
+    focusRingColor: "tertiary",
+    enrichmentEnabled: true,
+    enrichmentPriority: "psn",
+    rawgApiKey: "",
+    steamApiKey: "",
+    steamId64: ""
 };
-
-var MOTION_STEP_MS = [250, 375, 500, 750, 1000];
-
-function motionStep(durationMs) {
-    if (durationMs <= 0)
-        return -1;
-    return MOTION_STEP_MS.reduce((nearest, ms, step) => Math.abs(ms - durationMs) < Math.abs(MOTION_STEP_MS[nearest] - durationMs) ? step : nearest, 0);
-}
-
-function has(key) {
-    return key in DEFAULTS;
-}
-
-function value(key, density) {
-    var index = LEVELS.indexOf(density);
-    return DEFAULTS[key]?.[index >= 0 ? index : LEVELS.indexOf("comfortable")];
-}
-
-function transition(settings, from, to) {
-    var out = {};
-    if (from === to)
-        return out;
-    for (var key in DEFAULTS) {
-        if (settings[key] === value(key, from))
-            out[key] = value(key, to);
-    }
-    return out;
-}

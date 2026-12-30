@@ -427,7 +427,7 @@ PluginComponent {
         let urlStr = Qt.resolvedUrl(".").toString();
         if (urlStr.startsWith("file://")) urlStr = urlStr.substring(7);
         if (urlStr.endsWith("/")) urlStr = urlStr.substring(0, urlStr.length - 1);
-        return urlStr || "/home/JD/Downloads/Projects/DMS-Fullscreen_Game_Hub";
+        return urlStr || "";
     }
 
     // Declared here so the Timer can reference the pending phase name
