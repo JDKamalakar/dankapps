@@ -2,11 +2,10 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import qs.Common
-import qs.DCommon.Settings as DSettings
 import qs.Services
 import qs.Widgets
 
-DSettings.SettingsPage {
+SettingsPage {
     id: root
 
     // Reuse the exact shared DUX Appearance card (Theme, Color source, Custom JSON picker,
@@ -15,10 +14,12 @@ DSettings.SettingsPage {
         width: parent.width
     }
 
-    DSettings.SettingsCard {
+    SettingsCard {
+        iconName: "schedule"
         title: I18n.tr("Dates and times")
 
         OptionDropdownRow {
+            iconName: "calendar_today"
             text: I18n.tr("Date format")
             description: SettingsData.follows(settingKey) ? I18n.tr("Follows Dux Shell") : ""
             keywords: "date time format clock"
@@ -31,6 +32,7 @@ DSettings.SettingsPage {
         }
 
         OptionDropdownRow {
+            iconName: "access_time"
             text: I18n.tr("Time format")
             description: SettingsData.follows(settingKey) ? I18n.tr("Follows Dux Shell") : I18n.tr("ISO dates are always 24-hour")
             keywords: "time clock 24 12 hour am pm"

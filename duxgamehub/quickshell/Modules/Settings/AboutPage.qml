@@ -1,8 +1,8 @@
 import QtQuick
 import qs.Common
-import qs.DCommon.Settings
 import qs.DCommon.Widgets
 import qs.Services
+import qs.Widgets
 
 SettingsPage {
     DHeroCard {
@@ -11,6 +11,7 @@ SettingsPage {
     }
 
     SettingsCard {
+        iconName: "folder"
         title: I18n.tr("Folders")
 
         SettingsLinkRow {
@@ -39,6 +40,7 @@ SettingsPage {
     }
 
     SettingsCard {
+        iconName: "favorite"
         title: I18n.tr("Credits")
 
         SettingsLinkRow {
@@ -57,30 +59,37 @@ SettingsPage {
     }
 
     SettingsCard {
+        iconName: "terminal"
         title: I18n.tr("Runtime")
 
         SettingsRow {
+            iconName: "memory"
             title: RuntimeInfo.name
             trailingBadge: RuntimeInfo.version
         }
 
         SettingsRow {
             visible: RuntimeInfo.library !== ""
+            iconName: "library_books"
             title: I18n.tr("Library")
             subtitle: RuntimeInfo.library
         }
     }
 
     SettingsCard {
+        iconName: "dns"
         title: I18n.tr("Backend")
 
         SettingsRow {
+            iconName: "tag"
             title: I18n.tr("Version")
             keywords: "release build"
             trailingBadge: Backend.version || "—"
         }
 
         SettingsRow {
+            iconName: Backend.connected ? "check_circle" : "cloud_off"
+            iconColor: Backend.connected ? Theme.success : Theme.error
             title: I18n.tr("Status")
             keywords: "connected offline socket"
             trailingBadge: Backend.connected ? I18n.tr("Connected") : I18n.tr("Offline")

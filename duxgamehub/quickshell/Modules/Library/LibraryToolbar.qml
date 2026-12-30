@@ -24,6 +24,8 @@ Item {
     property bool canShowDetails: false
     property bool detailsShown: false
     property bool isFullscreen: false
+    property bool carouselMode: false
+    readonly property bool fsStyle: root.isFullscreen || root.carouselMode
     property bool onHome: false
     property bool profilePreview: false
     property bool sidebarOpened: false
@@ -213,19 +215,36 @@ Item {
 
         Rectangle {
             id: menuPill
-            visible: !root.isFullscreen && !Gamepad.inUse
+            visible: !root.isFullscreen && root.carouselMode
+            activeFocusOnTab: visible
             width: root.pillHeight
             height: root.pillHeight
-            readonly property bool active: menuMouse.containsMouse || menuMouse.pressed
+            readonly property bool active: menuMouse.containsMouse || menuMouse.pressed || activeFocus
+            readonly property real fsAlpha: (SettingsData.fsUiTransparency ?? 65) / 100
             topLeftRadius: root.outerR
             bottomLeftRadius: root.outerR
             topRightRadius: active ? root.outerR : root.innerR
             bottomRightRadius: active ? root.outerR : root.innerR
             color: menuMouse.pressed
                 ? Theme.withAlpha(Theme.primary, 0.24)
-                : (menuMouse.containsMouse ? Theme.withAlpha(Theme.surfaceContainerHighest, 0.9) : Theme.withAlpha(Theme.surfaceContainerHigh, 0.72))
-            border.width: 1
-            border.color: menuMouse.containsMouse ? Theme.primary : (Theme.outlineMedium ?? Theme.outlineVariant)
+                : (menuMouse.containsMouse
+                    ? Theme.withAlpha(Theme.surfaceContainerHighest, root.fsStyle ? Math.min(0.95, fsAlpha + 0.16) : 0.9)
+                    : Theme.withAlpha(Theme.surfaceContainerHigh, root.fsStyle ? fsAlpha : 0.72))
+            border.width: activeFocus ? Theme.currentRingWidth : 1
+            border.color: activeFocus ? Theme.focusRingColor : (Theme.outlineMedium ?? Theme.outlineVariant)
+
+            Keys.onReturnPressed: event => { root.appMenuRequested(); event.accepted = true; }
+            Keys.onSpacePressed: event => { root.appMenuRequested(); event.accepted = true; }
+            Keys.onLeftPressed: event => {
+                if (addButton.visible)
+                    addButton.forceActiveFocus();
+                else
+                    viewButton.forceActiveFocus();
+                SoundService.playNav();
+                event.accepted = true;
+            }
+            Keys.onRightPressed: event => { root.focusSearch(); SoundService.playNav(); event.accepted = true; }
+            Keys.onDownPressed: event => { root.leaveRequested(); event.accepted = true; }
 
             Behavior on topRightRadius { enabled: Theme.animationsEnabled; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
             Behavior on bottomRightRadius { enabled: Theme.animationsEnabled; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
@@ -265,7 +284,8 @@ Item {
 
         Rectangle {
             id: searchPill
-            readonly property bool expanded: search.activeFocus || searchHover.hovered || search.text !== ""
+            property bool _searchHoverLatched: false
+            readonly property bool expanded: !root.fsStyle || search.activeFocus || _searchHoverLatched || search.text !== ""
             readonly property real collapsedWidth: Gamepad.hinting ? root.pillHeight + 36 : root.pillHeight
             readonly property real expandedWidth: Math.min(360, Math.max(180, root.width - actions.width - (menuPill.visible ? menuPill.width + root.pillGap : 0) - Theme.spacingM))
             visible: opacity > 0.01
@@ -283,14 +303,14 @@ Item {
                 NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
             }
             height: root.pillHeight
-            readonly property bool active: search.activeFocus || searchHover.hovered
+            readonly property bool active: search.activeFocus || _searchHoverLatched
             topLeftRadius: ((!menuPill.visible && !profilePill.visible) || active) ? root.outerR : root.innerR
             bottomLeftRadius: ((!menuPill.visible && !profilePill.visible) || active) ? root.outerR : root.innerR
             topRightRadius: root.outerR
             bottomRightRadius: root.outerR
             color: active
-                ? Theme.withAlpha(Theme.surfaceContainerHighest, root.isFullscreen ? Math.min(0.95, ((SettingsData.fsUiTransparency ?? 65) / 100) + 0.15) : 0.9)
-                : Theme.withAlpha(Theme.surfaceContainerHigh, root.isFullscreen ? ((SettingsData.fsUiTransparency ?? 65) / 100) : 0.72)
+                ? Theme.withAlpha(Theme.surfaceContainerHighest, root.fsStyle ? Math.min(0.95, ((SettingsData.fsUiTransparency ?? 65) / 100) + 0.15) : 0.9)
+                : Theme.withAlpha(Theme.surfaceContainerHigh, root.fsStyle ? ((SettingsData.fsUiTransparency ?? 65) / 100) : 0.72)
             border.width: search.activeFocus ? Theme.currentRingWidth : 1
             border.color: search.activeFocus ? Theme.focusRingColor : (Theme.outlineMedium ?? Theme.outlineVariant)
             clip: true
@@ -301,9 +321,26 @@ Item {
             Behavior on color { enabled: Theme.animationsEnabled; ColorAnimation { duration: 140 } }
             Behavior on border.color { enabled: Theme.animationsEnabled; ColorAnimation { duration: 140 } }
 
+            Timer {
+                id: searchHoverTimer
+                interval: 220
+                onTriggered: {
+                    if (!searchHover.hovered)
+                        searchPill._searchHoverLatched = false;
+                }
+            }
+
             HoverHandler {
                 id: searchHover
                 cursorShape: searchPill.expanded ? Qt.IBeamCursor : Qt.PointingHandCursor
+                onHoveredChanged: {
+                    if (hovered) {
+                        searchHoverTimer.stop();
+                        searchPill._searchHoverLatched = true;
+                    } else {
+                        searchHoverTimer.restart();
+                    }
+                }
             }
 
             TapHandler {
@@ -348,6 +385,8 @@ Item {
                     if (text === "" || cursorPosition <= 0) {
                         if (profilePill.visible)
                             profilePill.forceActiveFocus();
+                        else if (menuPill.visible)
+                            menuPill.forceActiveFocus();
                         else if (addButton.visible)
                             addButton.forceActiveFocus();
                         else
@@ -442,7 +481,7 @@ Item {
             readonly property bool active: userActive || peeking || pinWhileWorking
             readonly property real expandedWidth: Math.min(360, Math.max(290, root.width * 0.30))
             readonly property real expandedHeight: Math.max(root.pillHeight, cardCol.implicitHeight + Theme.spacingM * 2)
-            readonly property real cardRadius: root.isFullscreen ? (SettingsData.fsCornerRadius ?? 20) : (Theme.groupedListOuterRadius ?? 20)
+            readonly property real cardRadius: root.fsStyle ? (SettingsData.fsCornerRadius ?? 20) : (Theme.groupedListOuterRadius ?? 20)
 
             Connections {
                 target: Games
@@ -1157,7 +1196,7 @@ Item {
             }
             readonly property real expandedWidth: root.isFullscreen ? 248 : 256
             readonly property real expandedHeight: Math.max(root.pillHeight, viewCardCol.implicitHeight + Theme.spacingM * 2)
-            readonly property real cardRadius: root.isFullscreen ? (SettingsData.fsCornerRadius ?? 20) : (Theme.groupedListOuterRadius ?? 20)
+            readonly property real cardRadius: root.fsStyle ? (SettingsData.fsCornerRadius ?? 20) : (Theme.groupedListOuterRadius ?? 20)
 
             activeFocusOnTab: true
             width: expanded ? expandedWidth : root.pillHeight
@@ -1261,6 +1300,8 @@ Item {
                     addButton.forceActiveFocus();
                 else if (profilePill.visible)
                     profilePill.forceActiveFocus();
+                else if (menuPill.visible)
+                    menuPill.forceActiveFocus();
                 else
                     root.focusSearch();
                 SoundService.playNav();
@@ -1329,49 +1370,71 @@ Item {
                     }
                 }
 
-                Repeater {
-                    model: root.isFullscreen ? [] : root.views
+                Column {
+                    visible: !root.isFullscreen
+                    width: viewCardCol.width
+                    spacing: Theme.groupedListGap ?? 4
 
-                    Rectangle {
-                        required property var modelData
-                        readonly property bool chosen: root.view === modelData
-                        width: viewCardCol.width
-                        height: 32
-                        radius: Theme.cornerRadiusM
-                        color: chosen
-                            ? Theme.withAlpha(Theme.primary, Theme.tonalTintAlpha)
-                            : (vItemMouse.containsMouse ? Theme.withAlpha(Theme.surfaceText, 0.08) : "transparent")
+                    Repeater {
+                        model: root.isFullscreen ? [] : root.views
 
-                        Row {
-                            anchors.fill: parent
-                            anchors.leftMargin: Theme.spacingS
-                            anchors.rightMargin: Theme.spacingS
-                            spacing: Theme.spacingS
+                        Rectangle {
+                            required property var modelData
+                            required property int index
+                            readonly property bool chosen: root.view === modelData
+                            readonly property bool isFirst: index === 0
+                            readonly property bool isLast: index === root.views.length - 1
+                            readonly property real outerR: Theme.groupedListOuterRadius ?? 14
+                            readonly property real innerR: Theme.groupedListInnerRadius ?? 4
+                            readonly property bool roundAll: chosen || vItemMouse.containsMouse
 
-                            DIcon {
-                                anchors.verticalCenter: parent.verticalCenter
-                                name: modelData.icon
-                                size: 16
-                                color: chosen ? Theme.primary : Theme.surfaceVariantText
+                            width: viewCardCol.width
+                            height: 36
+                            topLeftRadius: (isFirst || roundAll) ? outerR : innerR
+                            topRightRadius: topLeftRadius
+                            bottomLeftRadius: (isLast || roundAll) ? outerR : innerR
+                            bottomRightRadius: bottomLeftRadius
+                            color: chosen
+                                ? Theme.withAlpha(Theme.primary, Theme.tonalTintAlpha)
+                                : (vItemMouse.containsMouse ? Theme.withAlpha(Theme.surfaceText, 0.1) : Theme.withAlpha(Theme.surfaceContainerHighest, 0.5))
+
+                            Behavior on topLeftRadius { enabled: Theme.animationsEnabled; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                            Behavior on topRightRadius { enabled: Theme.animationsEnabled; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                            Behavior on bottomLeftRadius { enabled: Theme.animationsEnabled; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                            Behavior on bottomRightRadius { enabled: Theme.animationsEnabled; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                            Behavior on color { enabled: Theme.animationsEnabled; ColorAnimation { duration: 140 } }
+
+                            Row {
+                                anchors.fill: parent
+                                anchors.leftMargin: Theme.spacingM
+                                anchors.rightMargin: Theme.spacingM
+                                spacing: Theme.spacingS
+
+                                DIcon {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    name: chosen ? "check" : modelData.icon
+                                    size: 16
+                                    color: chosen ? Theme.primary : Theme.surfaceVariantText
+                                }
+                                StyledText {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: modelData.label
+                                    font.pixelSize: Theme.fontSizeSmall
+                                    font.weight: chosen ? Font.DemiBold : Font.Normal
+                                    color: chosen ? Theme.primary : Theme.surfaceText
+                                }
                             }
-                            StyledText {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: modelData.label
-                                font.pixelSize: Theme.fontSizeSmall
-                                font.weight: chosen ? Font.DemiBold : Font.Normal
-                                color: chosen ? Theme.primary : Theme.surfaceText
-                            }
-                        }
 
-                        MouseArea {
-                            id: vItemMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                root.viewChosen(modelData.key);
-                                viewButton.manualExpanded = false;
-                                root.leaveRequested();
+                            MouseArea {
+                                id: vItemMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    root.viewChosen(modelData.key);
+                                    viewButton.manualExpanded = false;
+                                    root.leaveRequested();
+                                }
                             }
                         }
                     }
@@ -1411,7 +1474,7 @@ Item {
                             color: chosen
                                 ? Theme.withAlpha(Theme.primary, Theme.tonalTintAlpha)
                                 : ((sItemMouse.containsMouse || cursorOn) ? Theme.withAlpha(Theme.surfaceText, 0.1) : Theme.withAlpha(Theme.surfaceContainerHighest, 0.5))
-                            border.width: cursorOn ? 1.5 : 0
+                            border.width: (cursorOn && Gamepad.inUse) ? 1.5 : 0
                             border.color: Theme.focusRingColor
 
                             Behavior on topLeftRadius { enabled: Theme.animationsEnabled; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
@@ -1539,7 +1602,7 @@ Item {
         Rectangle {
             id: addButton
 
-            visible: !root.isFullscreen
+            visible: !root.isFullscreen && !root.carouselMode
             activeFocusOnTab: visible
             width: addRow.implicitWidth + Theme.spacingL * 1.4
             height: root.pillHeight
@@ -1605,7 +1668,7 @@ Item {
         Rectangle {
             id: fsClockPill
             property date now: new Date()
-            readonly property bool shown: root.isFullscreen && SettingsData.showFullscreenClock
+            readonly property bool shown: root.fsStyle && SettingsData.showFullscreenClock
             visible: width > 1 || opacity > 0.01
             height: root.pillHeight
             width: shown ? Math.ceil(fsClockMetrics.width + Theme.spacingL * 1.4) : 0
@@ -1619,7 +1682,7 @@ Item {
 
             Behavior on topLeftRadius { enabled: Theme.animationsEnabled; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
             Behavior on bottomLeftRadius { enabled: Theme.animationsEnabled; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-            color: Theme.withAlpha(Theme.surfaceContainerHigh, root.isFullscreen ? ((SettingsData.fsUiTransparency ?? 66) / 100) : 0.62)
+            color: Theme.withAlpha(Theme.surfaceContainerHigh, root.fsStyle ? ((SettingsData.fsUiTransparency ?? 66) / 100) : 0.62)
             border.width: opacity > 0.05 ? 1 : 0
             border.color: Theme.withAlpha(Theme.outlineVariant, 0.4)
 

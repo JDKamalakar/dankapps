@@ -1,5 +1,5 @@
 import qs.Common
-import qs.DCommon.Settings
+import qs.Widgets
 
 // A slider bound to one setting, shown multiplied by factor.
 SettingsSliderRow {

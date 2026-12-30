@@ -1,8 +1,8 @@
 import QtQuick
 import qs.Common
-import qs.DCommon.Settings
 import qs.DCommon.Widgets
 import qs.Services
+import qs.Widgets
 
 // An installed runner, with its removal. A build of one version stays that version; the project's latest runner is
 // the one that updates.

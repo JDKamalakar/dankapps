@@ -397,16 +397,16 @@ Singleton {
             id: adapter
             property string themeMode: "auto"
             property string colorSource: "auto"
-            property string presetTheme: "purple"
+            property string presetTheme: "blue"
             property string customThemeFile: ""
             property int radiusStrength: 50
-            property string density: "comfortable"
+            property string density: "spacious"
             property string dateFormat: "locale"
             property string clockFormat: "auto"
             property int motionDuration: 2
             property int animationDuration: 250
             property bool reduceMotion: false
-            property int springBounce: 1
+            property int springBounce: 0
             property bool enableRippleEffects: true
             property string fontSource: "auto"
             property string fontFamily: ""
@@ -415,19 +415,19 @@ Singleton {
             property int fontWeight: 400
             property real fontScale: 1.0
             property bool focusRingEnabled: true
-            property real focusRingWidth: 2
-            property string focusRingColor: "tertiary"
-            property string titleBar: "auto"
-            property bool windowTitleBars: true
-            property string windowLayout: "integrated"
+            property real focusRingWidth: 1.5
+            property string focusRingColor: "primary"
+            property string titleBar: "hide"
+            property bool windowTitleBars: false
+            property string windowLayout: "handle"
             property list<string> setHere: []
-            property real floatingWindowTransparency: 1.0
+            property real floatingWindowTransparency: 0.5
             property bool floatingWindowForegroundLayers: true
-            property real floatingWindowForegroundTransparency: 1.0
-            property bool blurEnabled: false
+            property real floatingWindowForegroundTransparency: 0.5
+            property bool blurEnabled: true
             property bool settingsItemSeparation: true
             property bool sidebarCentered: false
-            property string sidebarStyle: "beside"
+            property string sidebarStyle: "icons_only"
             property bool sidebarFloating: false
             property int sidebarAutoHideMs: 1500
             property list<string> gamesFolders: []
@@ -460,31 +460,53 @@ Singleton {
             property bool soundIntroVideo: true
             property bool soundTrailers: true
             property bool soundGameTunes: true
-            property list<string> filterOrder: []
-            property list<string> hiddenFilters: []
-            property string collectionIconsJson: "{}"
-            property string defaultFilterDesktop: ""
-            property string defaultFilterFullscreen: ""
-            property bool startFullscreen: false
+            property list<string> filterOrder: [
+                "in:On Hold",
+                "in:Plan to Play",
+                "in:100% Completion",
+                "in:Completed",
+                "in:Playing",
+                "wrapped",
+                "",
+                "installed",
+                "favorites",
+                "store:steam",
+                "store:epic",
+                "store:ubisoft",
+                "store:gog",
+                "store:amazon",
+                "store:psn",
+                "store:ea",
+                "store:battlenet",
+                "store:itchio",
+                "store:zoom",
+                "store:humble",
+                "hidden"
+            ]
+            property list<string> hiddenFilters: ["in:On Hold"]
+            property string collectionIconsJson: "{\"Completed\":\"bolt\"}"
+            property string defaultFilterDesktop: "installed"
+            property string defaultFilterFullscreen: "wrapped"
+            property bool startFullscreen: true
             property string profileName: "Player"
             property string profileBadge: "PRO"
             property string profileAvatar: "01.png"
             property string profileBanner: "01.png"
             property bool showFullscreenClock: true
-            property bool fullscreenClockSeconds: false
+            property bool fullscreenClockSeconds: true
             property int fsCornerRadius: 16
             property int fsCoverRadius: 14
             property int fsCoverSize: 210
-            property int fsUiTransparency: 66
+            property int fsUiTransparency: 65
             property bool solarisDetailPanel: true
             property string trayIcon: "playing"
             property string onLaunch: "stay"
             property bool reopenAfterGame: true
-            property bool saveLogs: false
+            property bool saveLogs: true
             property bool runnersInstalledOnly: false
             property bool backUpSaves: true
             property int savesKept: 5
-            property bool autoBackup: false
+            property bool autoBackup: true
             property string autoBackupParts: "everything"
             property string backupFrequency: "weekly"
             property int backupsKept: 5
@@ -539,20 +561,20 @@ Singleton {
             property int radiusStrength: 50
             property int animationDuration: 250
             property bool reduceMotion: false
-            property int springBounce: 1
+            property int springBounce: 0
             property bool enableRippleEffects: true
-            property string density: "comfortable"
+            property string density: "spacious"
             property int motionDuration: 2
             property string fontSource: "auto"
             property string fontFamily: ""
             property string monoFontFamily: ""
             property string displayFontFamily: ""
-            property bool windowTitleBars: true
-            property string windowLayout: "integrated"
-            property real floatingWindowTransparency: 1.0
+            property bool windowTitleBars: false
+            property string windowLayout: "handle"
+            property real floatingWindowTransparency: 0.5
             property bool floatingWindowForegroundLayers: true
-            property real floatingWindowForegroundTransparency: 1.0
-            property bool blurEnabled: false
+            property real floatingWindowForegroundTransparency: 0.5
+            property bool blurEnabled: true
             property bool settingsItemSeparation: true
             property int fontWeight: 400
             property real fontScale: 1.0
@@ -560,7 +582,7 @@ Singleton {
             property real focusRingWidth: 1.5
             property string focusRingColor: "primary"
             property bool sidebarCentered: false
-            property string sidebarStyle: "beside"
+            property string sidebarStyle: "icons_only"
             property bool sidebarFloating: false
             property int sidebarAutoHideMs: 1500
         }

@@ -82,11 +82,6 @@ FocusScope {
             "label": I18n.tr("Lock")
         },
         {
-            "key": "quit",
-            "icon": "close",
-            "label": I18n.tr("Close DUX Game Hub")
-        },
-        {
             "key": "restart",
             "icon": "restart_alt",
             "label": I18n.tr("Restart")
@@ -95,6 +90,11 @@ FocusScope {
             "key": "poweroff",
             "icon": "power_settings_new",
             "label": I18n.tr("Turn off")
+        },
+        {
+            "key": "quit",
+            "icon": "close",
+            "label": I18n.tr("Close DUX Game Hub")
         }
     ]
 
@@ -456,8 +456,8 @@ FocusScope {
             bottomRightRadius: topRightRadius
             clip: true
             color: Theme.withAlpha(Theme.surfaceContainerHigh, 0.85)
-            border.width: (root.current === -1 && keys.activeFocus && root.keyed) ? Theme.currentRingWidth : (profileCardMouse.containsMouse ? 1.5 : 1)
-            border.color: (root.current === -1 && keys.activeFocus && root.keyed) ? Theme.focusRingColor : (profileCardMouse.containsMouse ? Theme.primary : Theme.withAlpha(Theme.outlineVariant, 0.4))
+            border.width: (root.current === -1 && keys.activeFocus && root.keyed) ? Theme.currentRingWidth : 1
+            border.color: (root.current === -1 && keys.activeFocus && root.keyed) ? Theme.focusRingColor : Theme.withAlpha(Theme.outlineVariant, 0.4)
 
             ClippingRectangle {
                 anchors.fill: parent
@@ -755,8 +755,8 @@ FocusScope {
                                 required property int index
 
                                 width: fetchPickerCol.width
-                                firstInGroup: index === 0 || (root.fetchPickerIndex === index && root.keyed)
-                                lastInGroup: index === root.fetchWorkers.length - 1 || (root.fetchPickerIndex === index && root.keyed)
+                                firstInGroup: index === 0 || root.fetchPickerIndex === index
+                                lastInGroup: index === root.fetchWorkers.length - 1 || root.fetchPickerIndex === index
                                 isSelected: false
                                 iconName: modelData.icon
                                 title: modelData.label
@@ -766,7 +766,10 @@ FocusScope {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onEntered: root.fetchPickerIndex = index
+                                    onEntered: {
+                                        root.keyed = false;
+                                        root.fetchPickerIndex = index;
+                                    }
                                     onClicked: root.runFetchWorker(modelData.kind, modelData.label)
                                 }
 
@@ -959,8 +962,8 @@ FocusScope {
                                 required property int index
 
                                 width: addPickerCol.width
-                                firstInGroup: index === 0 || (root.addPickerIndex === index && root.keyed)
-                                lastInGroup: index === root.addOptions.length - 1 || (root.addPickerIndex === index && root.keyed)
+                                firstInGroup: index === 0 || root.addPickerIndex === index
+                                lastInGroup: index === root.addOptions.length - 1 || root.addPickerIndex === index
                                 isSelected: false
                                 iconName: modelData.icon
                                 title: modelData.label
@@ -970,7 +973,10 @@ FocusScope {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onEntered: root.addPickerIndex = index
+                                    onEntered: {
+                                        root.keyed = false;
+                                        root.addPickerIndex = index;
+                                    }
                                     onClicked: root.runAddOption(modelData.action)
                                 }
 
@@ -1075,9 +1081,10 @@ FocusScope {
         readonly property bool isDisabled: entry.key === "updateData" && root.metadataBusy
 
         width: parent?.width ?? 0
+        readonly property bool isActiveHere: entry.here === true
         readonly property bool padFocused: root.current === item.at && keys.activeFocus && root.keyed
-        firstInGroup: index === 0 || padFocused
-        lastInGroup: index === count - 1 || padFocused
+        firstInGroup: index === 0 || padFocused || isActiveHere || itemHover.hovered
+        lastInGroup: index === count - 1 || padFocused || isActiveHere || itemHover.hovered
         // Avoid DNavListItem's dark accentOnSelectedContainer text color on dark backgrounds.
         isSelected: false
         enabled: !isDisabled
@@ -1087,6 +1094,10 @@ FocusScope {
         title: entry.label ?? ""
         accent: (entry.key === "quit" || entry.key === "poweroff") ? "red" : ""
         onClicked: root.run(entry.key)
+
+        HoverHandler {
+            id: itemHover
+        }
 
         Row {
             anchors.right: parent.right

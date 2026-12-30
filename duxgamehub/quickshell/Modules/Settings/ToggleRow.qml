@@ -1,5 +1,5 @@
 import qs.Common
-import qs.DCommon.Settings
+import qs.Widgets
 
 SettingsToggleRow {
     checked: SettingsData[settingKey] === true

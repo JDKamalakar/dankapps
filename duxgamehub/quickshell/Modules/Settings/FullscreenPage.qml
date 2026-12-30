@@ -2,9 +2,9 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import qs.Common
-import qs.DCommon.Settings
 import qs.DCommon.Widgets
 import qs.Services
+import qs.Widgets
 
 SettingsPage {
     id: root
@@ -78,9 +78,11 @@ SettingsPage {
     }
 
     SettingsCard {
+        iconName: "rocket_launch"
         title: I18n.tr("Startup")
 
         ToggleRow {
+            iconName: "fullscreen"
             text: I18n.tr("Open in fullscreen")
             description: I18n.tr("F11 toggles fullscreen")
             keywords: "full screen start launch maximize"
@@ -88,6 +90,7 @@ SettingsPage {
         }
 
         OptionDropdownRow {
+            iconName: "filter_list"
             text: I18n.tr("Default filter on launch")
             description: I18n.tr("Category shown when opening in fullscreen mode")
             keywords: "default filter launch startup category fullscreen"
@@ -97,9 +100,11 @@ SettingsPage {
     }
 
     SettingsCard {
+        iconName: "view_carousel"
         title: I18n.tr("Carousel")
 
         SliderRow {
+            iconName: "gradient"
             text: I18n.tr("Artwork darkening")
             description: I18n.tr("Controls how dark the gradient fade is behind the hero artwork")
             keywords: "carousel backdrop artwork gradient dim darken fade opacity bottom"
@@ -111,6 +116,7 @@ SettingsPage {
         }
 
         SliderRow {
+            iconName: "contrast"
             text: I18n.tr("Popup backdrop")
             description: I18n.tr("Controls how dark the dim layer is behind popups and modals")
             keywords: "popup modal dialog backdrop scrim dim darken"
@@ -122,6 +128,7 @@ SettingsPage {
         }
 
         SliderRow {
+            iconName: "opacity"
             text: I18n.tr("Unfocused card fade")
             description: I18n.tr("Controls how much unfocused game cards fade in the carousel")
             keywords: "carousel fade dim unfocused opacity cards cover"
@@ -132,6 +139,7 @@ SettingsPage {
             unit: "%"
         }
         ToggleRow {
+            iconName: "dashboard"
             text: I18n.tr("Solaris-style detail panel")
             description: I18n.tr("Use the two-card Solaris layout with cover, stat boxes, achievements, media preview and HowLongToBeat strip")
             keywords: "solaris detail panel layout hltb achievements"
@@ -139,6 +147,7 @@ SettingsPage {
         }
 
         ToggleRow {
+            iconName: "schedule"
             text: I18n.tr("Show clock in fullscreen")
             description: I18n.tr("Displays a live clock pill in the fullscreen top bar")
             keywords: "clock time fullscreen bar"
@@ -146,6 +155,7 @@ SettingsPage {
         }
 
         ToggleRow {
+            iconName: "timer"
             text: I18n.tr("Show seconds in clock")
             description: I18n.tr("Include seconds in the fullscreen clock pill")
             keywords: "clock seconds time fullscreen"
@@ -154,9 +164,11 @@ SettingsPage {
     }
 
     SettingsCard {
+        iconName: "filter_alt"
         title: I18n.tr("Filters")
 
         ToggleRow {
+            iconName: "download_done"
             text: I18n.tr("Show Installed filter")
             description: I18n.tr("Shows an Installed filter in the sidebar and fullscreen filter bar")
             keywords: "installed filter sidebar fullscreen"
@@ -164,6 +176,7 @@ SettingsPage {
         }
 
         ToggleRow {
+            iconName: "storefront"
             text: I18n.tr("Show platform & store filters")
             description: I18n.tr("Shows Steam, Epic, GOG, Battle.net and other store filters in the sidebar and fullscreen filter bar")
             keywords: "platform store steam epic gog battlenet filter sidebar fullscreen"
@@ -171,6 +184,7 @@ SettingsPage {
         }
 
         ToggleRow {
+            iconName: "collections_bookmark"
             text: I18n.tr("Show collections filter")
             description: I18n.tr("Shows Completed, 100% Completion, Playing and custom collections in the sidebar and fullscreen filter bar")
             keywords: "collections filter completed playing trophy sidebar fullscreen"
@@ -178,6 +192,7 @@ SettingsPage {
         }
 
         ToggleRow {
+            iconName: "volume_up"
             text: I18n.tr("UI navigation sounds")
             description: I18n.tr("Plays Solaris navigation, activation and game detail sound effects")
             keywords: "sound audio sfx navigation click"
@@ -186,6 +201,7 @@ SettingsPage {
     }
 
     SettingsCard {
+        iconName: "reorder"
         title: I18n.tr("Filter order & collection icons")
 
         Column {

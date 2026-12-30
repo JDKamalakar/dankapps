@@ -1,8 +1,8 @@
 import qs.Common
-import qs.DCommon.Settings as DSettings
+import qs.Widgets
 
 // A dropdown bound to one setting; options are [value, label] pairs.
-DSettings.SettingsDropdownRow {
+SettingsDropdownRow {
     property var choices: []
 
     dropdownWidth: SettingsMetrics.dropdownWidth

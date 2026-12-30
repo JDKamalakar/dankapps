@@ -2,7 +2,9 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Effects
 import QtQuick.Layouts
+import QtQuick.Shapes
 import Quickshell.Widgets
 import qs.Common
 import qs.DCommon.Widgets
@@ -20,6 +22,7 @@ FocusScope {
 
     property real bottomInset: 0
     property real topInset: 96
+    property bool showCategoryButton: false
 
     readonly property var allGames: Games.games || []
 
@@ -322,34 +325,53 @@ FocusScope {
         color: Theme.withAlpha(Theme.hostSurface, 0.72)
     }
 
-    // Wrapped button positioned right below the top-right clock pill
+    // Wrapped button (+ optional category switcher when sidebar is hidden) positioned right below the top-right clock pill
     Item {
         id: wrappedAnchor
         anchors.top: parent.top
         anchors.topMargin: 72
         anchors.right: parent.right
         anchors.rightMargin: Theme.spacingM
-        width: wrappedBtn.implicitWidth
-        height: wrappedBtn.implicitHeight
+        width: wrappedActionRow.implicitWidth
+        height: wrappedActionRow.implicitHeight
         z: 15
 
-        DButton {
-            id: wrappedBtn
-            text: I18n.tr("Wrapped")
-            iconName: "auto_awesome"
-            variant: "filled"
-            buttonHeight: 38
-            onClicked: root.wrappedRequested()
-        }
+        Row {
+            id: wrappedActionRow
+            spacing: Theme.spacingS
 
-        Rectangle {
-            anchors.fill: wrappedBtn
-            anchors.margins: -3
-            radius: 22
-            color: "transparent"
-            border.width: Theme.currentRingWidth
-            border.color: Theme.focusRingColor
-            visible: root.keyed && root.focusSection === 0
+            DButton {
+                visible: root.showCategoryButton
+                text: I18n.tr("Categories")
+                iconName: "view_sidebar"
+                variant: "tonal"
+                buttonHeight: 38
+                onClicked: root.bottomBarRequested()
+            }
+
+            Item {
+                width: wrappedBtn.implicitWidth
+                height: wrappedBtn.implicitHeight
+
+                DButton {
+                    id: wrappedBtn
+                    text: I18n.tr("Wrapped")
+                    iconName: "auto_awesome"
+                    variant: "filled"
+                    buttonHeight: 38
+                    onClicked: root.wrappedRequested()
+                }
+
+                Rectangle {
+                    anchors.fill: wrappedBtn
+                    anchors.margins: -3
+                    radius: 22
+                    color: "transparent"
+                    border.width: Theme.currentRingWidth
+                    border.color: Theme.focusRingColor
+                    visible: root.keyed && root.focusSection === 0
+                }
+            }
         }
     }
 
@@ -569,115 +591,171 @@ FocusScope {
                             height: parent.height - 48
                             spacing: Theme.spacingXL
 
-                            // Large glossy segmented donut ring (matching ref image)
+                            // Large GPU-accelerated segmented donut ring (zero CPU Canvas blur/clipping)
                             Item {
                                 id: ringBox
                                 readonly property real ringDim: Math.max(260, Math.min(340, parent.height - 4))
-                                property int prevIndex: root.mostIndex
-                                property real animT: 1.0
+                                readonly property real outerR: ringDim / 2 - 12
+                                readonly property real thick: Math.round(outerR * 0.27)
+                                readonly property real arcR: outerR - thick / 2
                                 Layout.preferredWidth: ringDim
                                 Layout.preferredHeight: ringDim
                                 Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
 
-                                onVisibleChanged: donutCanvas.requestPaint()
-
-                                NumberAnimation {
-                                    id: ringAnim
-                                    target: ringBox
-                                    property: "animT"
-                                    from: 0.0
-                                    to: 1.0
-                                    duration: Theme.animationsEnabled ? 260 : 0
-                                    easing.type: Easing.OutCubic
+                                // Soft frosted outer halo behind ring
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: (ringBox.arcR + ringBox.thick / 2 + 4) * 2
+                                    height: width
+                                    radius: width / 2
+                                    color: "transparent"
+                                    border.width: ringBox.thick + 8
+                                    border.color: Theme.withAlpha("#ffffff", 0.38)
                                 }
 
-                                onAnimTChanged: donutCanvas.requestPaint()
+                                // Soft GPU-blurred glow behind the active arc (never clips, zero CPU Canvas blur)
+                                Repeater {
+                                    model: root.mostPlayedSegments
 
-                                Canvas {
-                                    id: donutCanvas
-                                    anchors.fill: parent
-                                    onPaint: {
-                                        const ctx = getContext("2d");
-                                        ctx.clearRect(0, 0, width, height);
-                                        const cx = width / 2;
-                                        const cy = height / 2;
-                                        const outerR = Math.min(width, height) / 2 - 10;
-                                        const thick = Math.round(outerR * 0.27);
-                                        const r = outerR - thick / 2;
-                                        const gradEnd = ["#f472b6", "#38bdf8", "#a78bfa", "#34d399", "#fbbf24"];
+                                    Item {
+                                        id: glowSeg
+                                        required property var modelData
+                                        readonly property bool active: root.mostIndex === modelData.index
+                                        anchors.fill: parent
+                                        visible: opacity > 0.01
+                                        opacity: active ? 0.95 : 0
 
-                                        // Soft frosted outer halo behind ring
-                                        ctx.save();
-                                        ctx.beginPath();
-                                        ctx.arc(cx, cy, r, 0, Math.PI * 2, false);
-                                        ctx.strokeStyle = "rgba(255,255,255,0.45)";
-                                        ctx.lineWidth = thick + 8;
-                                        ctx.stroke();
-                                        ctx.restore();
+                                        Behavior on opacity {
+                                            enabled: Theme.animationsEnabled
+                                            NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+                                        }
 
-                                        const segs = root.mostPlayedSegments;
-                                        for (let i = 0; i < segs.length; i++) {
-                                            const s = segs[i];
-                                            let w = 0.0;
-                                            if (i === root.mostIndex && i === ringBox.prevIndex)
-                                                w = 1.0;
-                                            else if (i === root.mostIndex)
-                                                w = ringBox.animT;
-                                            else if (i === ringBox.prevIndex)
-                                                w = 1.0 - ringBox.animT;
+                                        Item {
+                                            id: glowShape
+                                            anchors.fill: parent
+                                            anchors.margins: -32
+                                            layer.enabled: true
+                                            visible: false
 
-                                            const sx = cx + Math.cos(s.start) * r;
-                                            const sy = cy + Math.sin(s.start) * r;
-                                            const ex = cx + Math.cos(s.end) * r;
-                                            const ey = cy + Math.sin(s.end) * r;
-                                            const grad = ctx.createLinearGradient(sx, sy, ex, ey);
-                                            grad.addColorStop(0, s.color);
-                                            grad.addColorStop(1, gradEnd[i % gradEnd.length]);
+                                            Shape {
+                                                anchors.fill: parent
+                                                preferredRendererType: Shape.CurveRenderer
 
-                                            ctx.save();
-                                            ctx.beginPath();
-                                            ctx.arc(cx, cy, r, s.start, s.end, false);
-                                            ctx.strokeStyle = grad;
-                                            ctx.lineWidth = thick + w * 6;
-                                            ctx.lineCap = "butt";
-                                            ctx.globalAlpha = 0.84 + w * 0.16;
-                                            if (w > 0.02) {
-                                                ctx.shadowColor = s.color;
-                                                ctx.shadowBlur = 18 * w;
+                                                ShapePath {
+                                                    fillColor: "transparent"
+                                                    strokeColor: glowSeg.modelData.color
+                                                    strokeWidth: ringBox.thick + 10
+                                                    capStyle: ShapePath.FlatCap
+
+                                                    PathAngleArc {
+                                                        centerX: glowShape.width / 2
+                                                        centerY: glowShape.height / 2
+                                                        radiusX: ringBox.arcR
+                                                        radiusY: ringBox.arcR
+                                                        startAngle: glowSeg.modelData.start * 180 / Math.PI
+                                                        sweepAngle: (glowSeg.modelData.end - glowSeg.modelData.start) * 180 / Math.PI
+                                                    }
+                                                }
                                             }
-                                            ctx.stroke();
-                                            ctx.restore();
                                         }
 
-                                        // Subtle inner glass edge ring
-                                        ctx.save();
-                                        ctx.beginPath();
-                                        ctx.arc(cx, cy, r - thick / 2 - 4, 0, Math.PI * 2, false);
-                                        ctx.strokeStyle = "rgba(255,255,255,0.55)";
-                                        ctx.lineWidth = 2;
-                                        ctx.stroke();
-                                        ctx.restore();
+                                        MultiEffect {
+                                            anchors.fill: glowShape
+                                            source: glowShape
+                                            blurEnabled: true
+                                            blur: 1.0
+                                            blurMax: 32
+                                        }
                                     }
                                 }
 
-                                Connections {
-                                    target: root
-                                    function onMostIndexChanged() {
-                                        if (ringBox.prevIndex !== root.mostIndex) {
-                                            ringAnim.stop();
-                                            ringBox.animT = 0.0;
-                                            ringAnim.start();
-                                            ringTimer.restart();
+                                // Crisp GPU-accelerated gradient arc segments with smooth width & opacity animation
+                                Repeater {
+                                    model: root.mostPlayedSegments
+
+                                    Item {
+                                        id: arcSeg
+                                        required property var modelData
+                                        readonly property bool active: root.mostIndex === modelData.index
+                                        readonly property color gradEnd: ["#f472b6", "#38bdf8", "#a78bfa", "#34d399", "#fbbf24"][modelData.index % 5]
+                                        anchors.fill: parent
+                                        opacity: active ? 1.0 : 0.86
+
+                                        Behavior on opacity {
+                                            enabled: Theme.animationsEnabled
+                                            NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
                                         }
-                                        donutCanvas.requestPaint();
+
+                                        Item {
+                                            id: arcMask
+                                            anchors.fill: parent
+                                            layer.enabled: true
+                                            visible: false
+
+                                            Shape {
+                                                anchors.fill: parent
+                                                preferredRendererType: Shape.CurveRenderer
+
+                                                ShapePath {
+                                                    fillColor: "transparent"
+                                                    strokeColor: "#ffffff"
+                                                    strokeWidth: arcSeg.active ? ringBox.thick + 6 : ringBox.thick
+                                                    capStyle: ShapePath.FlatCap
+
+                                                    Behavior on strokeWidth {
+                                                        enabled: Theme.animationsEnabled
+                                                        NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+                                                    }
+
+                                                    PathAngleArc {
+                                                        centerX: ringBox.width / 2
+                                                        centerY: ringBox.height / 2
+                                                        radiusX: ringBox.arcR
+                                                        radiusY: ringBox.arcR
+                                                        startAngle: arcSeg.modelData.start * 180 / Math.PI
+                                                        sweepAngle: (arcSeg.modelData.end - arcSeg.modelData.start) * 180 / Math.PI
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        Item {
+                                            id: arcGrad
+                                            anchors.fill: parent
+                                            layer.enabled: true
+                                            visible: false
+
+                                            Rectangle {
+                                                anchors.centerIn: parent
+                                                width: arcGrad.width * 1.45
+                                                height: arcGrad.height * 1.45
+                                                rotation: (arcSeg.modelData.mid * 180 / Math.PI)
+                                                gradient: Gradient {
+                                                    orientation: Gradient.Horizontal
+                                                    GradientStop { position: 0.0; color: arcSeg.modelData.color }
+                                                    GradientStop { position: 1.0; color: arcSeg.gradEnd }
+                                                }
+                                            }
+                                        }
+
+                                        MultiEffect {
+                                            anchors.fill: parent
+                                            source: arcGrad
+                                            maskEnabled: true
+                                            maskSource: arcMask
+                                        }
                                     }
-                                    function onMostPlayedSegmentsChanged() { donutCanvas.requestPaint(); }
                                 }
 
-                                Timer {
-                                    id: ringTimer
-                                    interval: 270
-                                    onTriggered: ringBox.prevIndex = root.mostIndex
+                                // Subtle inner glass edge ring
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: (ringBox.arcR - ringBox.thick / 2 - 4) * 2
+                                    height: width
+                                    radius: width / 2
+                                    color: "transparent"
+                                    border.width: 2
+                                    border.color: Theme.withAlpha("#ffffff", 0.55)
                                 }
 
                                 // Inner circular frosted disc matching ref image
@@ -694,12 +772,12 @@ FocusScope {
                                     Column {
                                         anchors.centerIn: parent
                                         width: parent.width - 18
-                                        spacing: 6
+                                        spacing: 8
 
                                         ClippingRectangle {
                                             anchors.horizontalCenter: parent.horizontalCenter
-                                            width: Math.round(parent.width * 0.58)
-                                            height: Math.round(parent.width * 0.58)
+                                            width: Math.round(parent.width * 0.64)
+                                            height: Math.round(parent.width * 0.64)
                                             radius: width / 2
                                             color: Theme.surfaceContainer
 
@@ -707,26 +785,15 @@ FocusScope {
                                                 anchors.fill: parent
                                                 game: root.mostPlayed[root.mostIndex] ?? null
                                                 kind: "grid"
-                                                iconSize: 32
+                                                iconSize: 34
                                             }
                                         }
 
                                         StyledText {
                                             width: parent.width
                                             horizontalAlignment: Text.AlignHCenter
-                                            text: root.mostPlayed[root.mostIndex]?.name ?? ""
-                                            font.pixelSize: Theme.fontSizeMedium
-                                            font.weight: Font.Bold
-                                            color: Theme.surfaceText
-                                            elide: Text.ElideRight
-                                            maximumLineCount: 1
-                                        }
-
-                                        StyledText {
-                                            width: parent.width
-                                            horizontalAlignment: Text.AlignHCenter
                                             text: root.mostPlayed[root.mostIndex] ? Games.playtime(root.mostPlayed[root.mostIndex]) : ""
-                                            font.pixelSize: Theme.fontSizeSmall
+                                            font.pixelSize: Theme.fontSizeMedium
                                             font.weight: Font.Bold
                                             color: root.ringColors[root.mostIndex % root.ringColors.length]
                                         }

@@ -3,7 +3,6 @@ import qs.Common
 import qs.DCommon.Widgets
 import qs.Services
 import qs.Widgets
-import qs.DCommon.Settings
 
 // A Proton build that can be downloaded, with its download in the same place, or the installed one.
 Column {

@@ -17,6 +17,7 @@ T.Control {
     property string subtitle: ""
     property string keywords: ""
     property bool flashing: false
+    property bool highlighted: false
     property color subtitleColor: Theme.surfaceVariantText
     property string iconName: ""
     property string accent: ""
@@ -152,7 +153,7 @@ T.Control {
     Rectangle {
         anchors.fill: parent
         readonly property bool separate: SettingsData.settingsItemSeparation ?? true
-        color: root.active ? SettingsMetrics.selectedRowColor : (root.flashing ? Theme.blend(root.rowColor, Theme.primary, SettingsMetrics.highlightBlend) : (root.isRowHovered ? (SettingsMetrics.rowHoverColor ?? Theme.surfaceContainerHighest) : (separate ? (SettingsMetrics.rowColor ?? Theme.surfaceContainerHigh) : Theme.withAlpha(SettingsMetrics.rowColor ?? Theme.surfaceContainerHigh, 0.4))))
+        color: root.active ? SettingsMetrics.selectedRowColor : ((root.flashing || root.highlighted) ? Theme.blend(root.rowColor, Theme.primary, SettingsMetrics.highlightBlend) : (root.isRowHovered ? (SettingsMetrics.rowHoverColor ?? Theme.surfaceContainerHighest) : (separate ? (SettingsMetrics.rowColor ?? Theme.surfaceContainerHigh) : Theme.withAlpha(SettingsMetrics.rowColor ?? Theme.surfaceContainerHigh, 0.4))))
         topLeftRadius: root.topRadius
         topRightRadius: root.topRadius
         bottomLeftRadius: root.bottomRadius

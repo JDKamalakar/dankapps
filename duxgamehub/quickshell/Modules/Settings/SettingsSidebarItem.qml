@@ -38,8 +38,9 @@ Rectangle {
     readonly property var accentPair: Theme.accent(accent)
     readonly property color badgeColor: accentPair?.container ?? Theme.withAlpha(Theme.primary, Theme.tonalTintAlpha)
     readonly property color glyphColor: accentPair?.onContainer ?? Theme.primary
-    readonly property real topRadius: isFirstInGroup ? Theme.groupedListOuterRadius : Theme.groupedListInnerRadius
-    readonly property real bottomRadius: isLastInGroup ? Theme.groupedListOuterRadius : Theme.groupedListInnerRadius
+    readonly property bool roundAll: active || highlighted || mouseArea.containsMouse
+    readonly property real topRadius: (isFirstInGroup || roundAll) ? Theme.groupedListOuterRadius : Theme.groupedListInnerRadius
+    readonly property real bottomRadius: (isLastInGroup || roundAll) ? Theme.groupedListOuterRadius : Theme.groupedListInnerRadius
 
     width: parent?.width ?? 0
     height: Math.max(SettingsMetrics.navItemMinHeight, textColumn.implicitHeight + Theme.spacingS * 2)
@@ -49,6 +50,11 @@ Rectangle {
     bottomRightRadius: bottomRadius
     border.width: Theme.layerOutlineWidth
     border.color: Theme.outlineMedium
+
+    Behavior on topLeftRadius { enabled: Theme.animationsEnabled; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+    Behavior on topRightRadius { enabled: Theme.animationsEnabled; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+    Behavior on bottomLeftRadius { enabled: Theme.animationsEnabled; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+    Behavior on bottomRightRadius { enabled: Theme.animationsEnabled; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
     color: {
         if (active)
             return SettingsMetrics.selectedRowColor;
@@ -97,6 +103,25 @@ Rectangle {
     CornerFocusRing {}
 
     Rectangle {
+        anchors.fill: parent
+        anchors.margins: -1
+        topLeftRadius: root.topRadius
+        topRightRadius: root.topRadius
+        bottomLeftRadius: root.bottomRadius
+        bottomRightRadius: root.bottomRadius
+        color: "transparent"
+        border.width: Theme.currentRingWidth
+        border.color: Theme.focusRingColor
+        opacity: (root.highlighted && !mouseArea.containsMouse) ? 1 : 0
+        z: 3
+
+        Behavior on opacity {
+            enabled: Theme.animationsEnabled
+            NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+        }
+    }
+
+    Rectangle {
         id: iconCircle
         width: SettingsMetrics.navIconSize
         height: SettingsMetrics.navIconSize
@@ -120,6 +145,7 @@ Rectangle {
             name: root.iconName
             size: Theme.iconSizeMedium
             color: root.glyphColor
+            filled: root.active
         }
     }
 

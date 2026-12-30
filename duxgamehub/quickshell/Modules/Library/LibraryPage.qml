@@ -234,7 +234,10 @@ FocusScope {
     readonly property bool splitDetailVisible: !immersive && !isFullscreen && !asleep && SettingsData.detailViewMode !== "fullscreen" && detailed !== null
     readonly property real barRoom: 0
 
-    readonly property bool sidebarEnabled: !root.immersive && !root.isFullscreen && !root.asleep && (root.width >= 560 || SettingsData.sidebarFloating)
+    readonly property bool onHomeWanted: wantedGroup === "wrapped" && SettingsData.showHomeFilter
+    readonly property bool sidebarEnabled: root.view.key !== "carousel" && !root.isFullscreen && !root.asleep && (root.width >= 560 || SettingsData.sidebarFloating || root.onHomeWanted)
+    readonly property bool floatingSidebarOnHome: root.onHomeWanted && !root.isFullscreen && root.view.key !== "carousel"
+    readonly property bool effectiveFloatingSidebar: SettingsData.sidebarFloating || root.floatingSidebarOnHome
     readonly property var storeMetaList: [
         { "id": "steam", "text": "Steam", "icon": "sports_esports" },
         { "id": "epic", "text": "Epic", "icon": "bolt" },
@@ -315,7 +318,7 @@ FocusScope {
     }
 
     readonly property var sidebarItems: {
-        if (!sidebarEnabled)
+        if (root.isFullscreen || root.view.key === "carousel")
             return [];
         const favorites = here.filter(game => game.favorite).length;
         const installedCount = here.filter(game => !game.gone).length;
@@ -338,6 +341,14 @@ FocusScope {
                 })).filter(e => e.badgeCount > 0)
             : [];
         return sortByFilterOrder([
+            ...(SettingsData.showHomeFilter ? [
+                {
+                    "key": "wrapped",
+                    "text": I18n.tr("Home"),
+                    "icon": "home",
+                    "badgeCount": 0
+                }
+            ] : []),
             {
                 "key": "",
                 "text": I18n.tr("All Games"),
@@ -626,7 +637,7 @@ FocusScope {
             return turnGroup(delta);
         const at = items.findIndex(entry => entry.key === group);
         const nextIdx = ((at < 0 ? 0 : at) + delta + items.length) % items.length;
-        if (root.isFullscreen && root.canShowFullscreenBar) {
+        if ((root.isFullscreen || root.view.key === "carousel") && root.canShowFullscreenBar) {
             root.fullscreenBarOpen = true;
             dockPeekTimer.restart();
         }
@@ -655,7 +666,7 @@ FocusScope {
 
     readonly property bool filtersEnabled: SettingsData.showInstalledFilter || SettingsData.showPlatformFilters || SettingsData.showCollectionFilters
     readonly property var fullscreenFilterItems: {
-        if (!root.isFullscreen || !filtersEnabled)
+        if (!(root.isFullscreen || root.view.key === "carousel") || !filtersEnabled)
             return [];
         const items = [{ "key": "", "text": I18n.tr("All Games"), "icon": "sports_esports", "svg": root.storeIconUrl("all") }];
         if (SettingsData.showInstalledFilter)
@@ -687,7 +698,7 @@ FocusScope {
             items.push({ "key": "wrapped", "text": I18n.tr("Home"), "icon": "home", "svg": "" });
         return items.length > 1 ? sortByFilterOrder(items) : [];
     }
-    readonly property bool canShowFullscreenBar: root.isFullscreen && root.fullscreenFilterItems.length > 1
+    readonly property bool canShowFullscreenBar: (root.isFullscreen || root.view.key === "carousel") && root.fullscreenFilterItems.length > 1
 
     Loader {
         id: carousel
@@ -710,7 +721,7 @@ FocusScope {
                 map[root.group] = root.selected;
                 root._selectedByGroup = map;
                 SoundService.playNav();
-                if (root.isFullscreen && root.shown[root.selected])
+                if ((root.isFullscreen || root.immersive) && root.shown[root.selected])
                     SoundService.scheduleCarouselTune(root.shown[root.selected]);
             }
             onOpened: id => {
@@ -738,10 +749,10 @@ FocusScope {
         z: 20
 
         anchors.top: parent.top
-        anchors.topMargin: Math.max(root.topInset, root.isFullscreen ? Theme.spacingM : 0)
-        anchors.left: (sidebar.visible && !SettingsData.sidebarFloating) ? sidebar.right : parent.left
+        anchors.topMargin: Math.max(root.topInset, (root.isFullscreen || root.view.key === "carousel") ? Theme.spacingM : 0)
+        anchors.left: (sidebar.visible && !root.effectiveFloatingSidebar) ? sidebar.right : parent.left
         anchors.right: parent.right
-        anchors.leftMargin: (sidebar.visible && SettingsData.sidebarFloating) ? Theme.spacingL + Theme.spacingS : Theme.spacingL
+        anchors.leftMargin: (sidebar.visible && root.effectiveFloatingSidebar) ? Theme.spacingL + Theme.spacingS : Theme.spacingL
         anchors.rightMargin: detailPane.occupiedWidth > 0 ? detailPane.occupiedWidth + Theme.spacingS : Theme.spacingL
         views: root.views
         view: root.view
@@ -749,6 +760,7 @@ FocusScope {
         onAppMenuRequested: root.appMenuRequested()
         gameCount: root.searched.length
         isFullscreen: root.isFullscreen
+        carouselMode: root.view.key === "carousel"
         sidebarOpened: root.sidebarOpened
         profilePreview: root.profilePreviewOpen
         canShowDetails: !root.immersive && !Gamepad.inUse && SettingsData.detailViewMode !== "fullscreen"
@@ -779,7 +791,7 @@ FocusScope {
         anchors.left: toolbar.left
         anchors.right: toolbar.right
         height: visible ? implicitHeight : 0
-        visible: root.groups.length > 0 && !sidebar.visible && !root.isFullscreen
+        visible: root.groups.length > 0 && !sidebar.visible && !root.isFullscreen && root.view.key !== "carousel"
         entries: root.groups
         current: root.group
         overArtwork: root.immersive
@@ -829,16 +841,16 @@ FocusScope {
         }
         readonly property bool listed: layout.kind === "list"
         readonly property int columns: listed ? 1 : Math.max(layout.scale > 1 ? 1 : 2, Math.floor(width / (SettingsData.coverWidth * layout.scale + Theme.spacingL)))
-        // The columns after the name in the list, which a narrow window leaves out.
-        readonly property bool wideList: width > 640
+        // The columns after the name in the list, which a narrow window or split detail leaves out.
+        readonly property bool wideList: !root.splitDetailVisible && width > 640
         readonly property real listColumn: Math.round(Math.max(110, Math.min(170, width * 0.14)))
 
         anchors.top: bar.bottom
         anchors.topMargin: Theme.spacingS
-        anchors.left: (sidebar.visible && !SettingsData.sidebarFloating) ? sidebar.right : parent.left
+        anchors.left: (sidebar.visible && !root.effectiveFloatingSidebar) ? sidebar.right : parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.leftMargin: (sidebar.visible && SettingsData.sidebarFloating) ? Theme.spacingM : Theme.spacingS
+        anchors.leftMargin: (sidebar.visible && root.effectiveFloatingSidebar) ? Theme.spacingM : Theme.spacingS
         anchors.rightMargin: root.splitDetailVisible ? detailPane.targetWidth + Theme.spacingS * 2 : Theme.spacingS
         // A lifted cover and its ring reach past the cell, so the first row and the side columns get room.
         readonly property real across: width / columns
@@ -904,7 +916,7 @@ FocusScope {
         }
         keyNavigationEnabled: true
         cellWidth: Math.floor((width - leftMargin - rightMargin) / columns)
-        cellHeight: listed ? Theme.listItemHeight : Math.round((cellWidth - Theme.spacingL) * layout.ratio) + Theme.spacingL * 2 + Theme.fontSizeMedium * 2
+        cellHeight: listed ? Theme.listItemHeight : (layout.kind === "hero" ? Math.round((cellWidth - Theme.spacingL) * layout.ratio) + Theme.spacingL : Math.round((cellWidth - Theme.spacingL) * layout.ratio) + Theme.spacingL * 2 + Theme.fontSizeMedium * 2)
         model: ScriptModel {
             values: grid.used ? root.shown : []
             objectProp: "id"
@@ -1110,8 +1122,8 @@ FocusScope {
         readonly property bool welcoming: !toolbar.searchText && Games.games.length === 0
 
         anchors.centerIn: parent
-        anchors.horizontalCenterOffset: (sidebar.visible && !SettingsData.sidebarFloating) ? sidebar.width / 2 : 0
-        width: Math.min(parent.width - ((sidebar.visible && !SettingsData.sidebarFloating) ? sidebar.width : 0) - Theme.spacingXL * 2, 520)
+        anchors.horizontalCenterOffset: (sidebar.visible && !root.effectiveFloatingSidebar) ? sidebar.width / 2 : 0
+        width: Math.min(parent.width - ((sidebar.visible && !root.effectiveFloatingSidebar) ? sidebar.width : 0) - Theme.spacingXL * 2, 520)
         spacing: Theme.spacingM
         visible: Games.loaded && root.shown.length === 0 && root.group !== "wrapped"
 
@@ -1223,7 +1235,12 @@ FocusScope {
     DetailSplitPane {
         id: detailPane
 
-        readonly property real targetWidth: Math.min(390, Math.max(290, root.width * 0.29))
+        readonly property real availableWidth: Math.max(400, root.width - ((sidebar.visible && !root.effectiveFloatingSidebar) ? sidebar.width : 0) - Theme.spacingS * 3)
+        // SS1: List view gets a comfortable left game list (~320-440px), with details filling the rest.
+        // SS2: Covers/Banners/Icons split roughly 50/50 between grid and details panel.
+        readonly property real targetWidth: grid.listed
+            ? Math.max(420, availableWidth - Math.min(440, Math.max(320, availableWidth * 0.30)))
+            : Math.max(380, Math.round(availableWidth * 0.50))
         property real slideProgress: root.splitDetailVisible ? 1 : 0
         readonly property real occupiedWidth: slideProgress * (targetWidth + Theme.spacingS)
 
@@ -1256,7 +1273,7 @@ FocusScope {
     MouseArea {
         anchors.fill: parent
         z: 45
-        visible: sidebar.visible && SettingsData.sidebarFloating && sidebar._floatingRevealed
+        visible: sidebar.visible && root.effectiveFloatingSidebar && sidebar._floatingRevealed
         onPressed: mouse => {
             sidebar._floatingRevealed = false;
             mouse.accepted = false;
@@ -1267,15 +1284,28 @@ FocusScope {
     Item {
         id: sidebar
 
-        property bool _floatingRevealed: true
-        readonly property bool _isHidden: SettingsData.sidebarFloating && !_floatingRevealed
+        property bool _floatingRevealed: !root.floatingSidebarOnHome
+        readonly property bool _isHidden: root.effectiveFloatingSidebar && !_floatingRevealed
+
+        Connections {
+            target: root
+            function onFloatingSidebarOnHomeChanged() {
+                if (root.floatingSidebarOnHome) {
+                    sidebarHideTimer.stop();
+                    sidebar._floatingRevealed = false;
+                } else if (!SettingsData.sidebarFloating) {
+                    sidebarHideTimer.stop();
+                    sidebar._floatingRevealed = true;
+                }
+            }
+        }
 
         z: 50
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.topMargin: Math.max(root.topInset, root.isFullscreen ? Theme.spacingM : 0)
         anchors.bottom: parent.bottom
-        width: !root.sidebarEnabled ? 0 : (SettingsData.sidebarFloating ? (_isHidden ? 16 : navRail.railWidth + Theme.spacingM * 2 + Theme.spacingS) : navRail.railWidth + Theme.spacingM)
+        width: !root.sidebarEnabled ? 0 : (root.effectiveFloatingSidebar ? (_isHidden ? 16 : navRail.railWidth + Theme.spacingM * 2 + Theme.spacingS) : navRail.railWidth + Theme.spacingM)
         visible: root.sidebarEnabled
         clip: true
 
@@ -1293,7 +1323,7 @@ FocusScope {
                 if (hovered) {
                     sidebar._floatingRevealed = true;
                     sidebarHideTimer.stop();
-                } else if (SettingsData.sidebarFloating) {
+                } else if (root.effectiveFloatingSidebar) {
                     sidebarHideTimer.restart();
                 }
             }
@@ -1303,7 +1333,7 @@ FocusScope {
             id: sidebarHideTimer
             interval: SettingsData.sidebarAutoHideMs || 1500
             onTriggered: {
-                if (SettingsData.sidebarFloating && !sidebarHover.hovered)
+                if (root.effectiveFloatingSidebar && !sidebarHover.hovered)
                     sidebar._floatingRevealed = false;
             }
         }
@@ -1317,7 +1347,7 @@ FocusScope {
             height: 76
             radius: 1.5
             color: Theme.primary
-            opacity: SettingsData.sidebarFloating ? (parent._isHidden ? 0.78 : 0.42) : 0.0
+            opacity: root.effectiveFloatingSidebar ? (parent._isHidden ? 0.78 : 0.42) : 0.0
             visible: opacity > 0.01
             z: 6
             Behavior on anchors.rightMargin {
@@ -1332,7 +1362,7 @@ FocusScope {
 
         // Floating rounded panel background
         Rectangle {
-            visible: SettingsData.sidebarFloating
+            visible: root.effectiveFloatingSidebar
             opacity: sidebar._isHidden ? 0 : 1
             Behavior on opacity {
                 enabled: Theme.animationsEnabled
@@ -1358,10 +1388,10 @@ FocusScope {
                 NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
             }
             anchors.fill: parent
-            anchors.topMargin: Theme.spacingS + (SettingsData.sidebarFloating ? Theme.spacingS : 0)
-            anchors.bottomMargin: Theme.spacingM + (SettingsData.sidebarFloating ? Theme.spacingS : 0) + Gamepad.bottomInset
-            anchors.leftMargin: SettingsData.sidebarFloating ? Theme.spacingL : Theme.spacingM
-            anchors.rightMargin: SettingsData.sidebarFloating ? Theme.spacingL : 0
+            anchors.topMargin: Theme.spacingS + (root.effectiveFloatingSidebar ? Theme.spacingS : 0)
+            anchors.bottomMargin: Theme.spacingM + (root.effectiveFloatingSidebar ? Theme.spacingS : 0) + Gamepad.bottomInset
+            anchors.leftMargin: root.effectiveFloatingSidebar ? Theme.spacingL : Theme.spacingM
+            anchors.rightMargin: root.effectiveFloatingSidebar ? Theme.spacingL : 0
 
             DFlickable {
                 anchors.top: parent.top
@@ -1421,7 +1451,7 @@ FocusScope {
                     return "downloading";
                 }
 
-                visible: Downloads.names.length > 0
+                visible: false
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: bottomRail.top
@@ -1673,7 +1703,29 @@ FocusScope {
         }
     }
 
-    // Fullscreen icon-only filter strip below the Carousel (rounded corners, revealed via Down on keyboard/controller).
+    // Bottom-edge mouse hover reveal zone for the Carousel/Fullscreen filter bar.
+    Item {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: 24
+        z: 69
+        visible: root.canShowFullscreenBar && !root.asleep
+
+        HoverHandler {
+            id: dockEdgeHover
+            onHoveredChanged: {
+                if (hovered) {
+                    dockHoverHideTimer.stop();
+                    root.fullscreenBarOpen = true;
+                } else {
+                    dockHoverHideTimer.restart();
+                }
+            }
+        }
+    }
+
+    // Fullscreen icon-only filter strip below the Carousel (rounded corners, revealed via Down on keyboard/controller or bottom-edge hover).
     // Only shown if filter settings are enabled and there is more than one filter option.
     Rectangle {
         id: fullscreenDock
@@ -1748,6 +1800,27 @@ FocusScope {
             activateDockItem(root.fullscreenFilterItems[dockIndex]);
             root.fullscreenBarOpen = false;
             root.focusGrid();
+        }
+
+        Timer {
+            id: dockHoverHideTimer
+            interval: 450
+            onTriggered: {
+                if (!dockHover.hovered && !dockEdgeHover.hovered && !fullscreenDock.activeFocus)
+                    root.fullscreenBarOpen = false;
+            }
+        }
+
+        HoverHandler {
+            id: dockHover
+            onHoveredChanged: {
+                if (hovered) {
+                    dockHoverHideTimer.stop();
+                    root.fullscreenBarOpen = true;
+                } else {
+                    dockHoverHideTimer.restart();
+                }
+            }
         }
 
         Flickable {
@@ -1901,20 +1974,19 @@ FocusScope {
     HomePage {
         id: homePage
         readonly property bool shown: root.group === "wrapped"
-        anchors.fill: parent
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.left: (sidebar.visible && !root.effectiveFloatingSidebar) ? sidebar.right : parent.left
+        anchors.right: parent.right
         bottomInset: fullscreenDock.shown ? fullscreenDock.height : 0
+        showCategoryButton: !sidebar.visible && root.canShowFullscreenBar
         visible: opacity > 0.01
         opacity: shown ? 1 : 0
-        scale: shown ? 1.0 : 0.97
         z: 10
 
         Behavior on opacity {
             enabled: Theme.animationsEnabled
-            NumberAnimation { duration: 260; easing.type: Easing.OutCubic }
-        }
-        Behavior on scale {
-            enabled: Theme.animationsEnabled
-            NumberAnimation { duration: 260; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
         }
 
         onGameOpened: id => root.gameOpened(id)

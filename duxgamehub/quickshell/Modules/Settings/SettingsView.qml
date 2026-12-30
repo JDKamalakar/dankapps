@@ -3,6 +3,8 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import qs.Common
 import qs.DCommon.Widgets
+import qs.Services
+import qs.Widgets as AppWidgets
 
 FocusScope {
     id: root
@@ -40,6 +42,7 @@ FocusScope {
         const count = content.pageLabels.length;
         sidebar.clearSearch();
         currentTabIndex = (currentTabIndex + delta + count) % count;
+        SoundService.playNav();
     }
 
     function clearSearch() {
@@ -61,8 +64,10 @@ FocusScope {
 
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Escape) {
-            if (!sidebar.clearSearch() && !sidebar.clearHighlight())
+            if (!sidebar.clearSearch() && !sidebar.clearHighlight()) {
+                SoundService.playExitDetails();
                 root.closeRequested();
+            }
             event.accepted = true;
             return;
         }
@@ -72,15 +77,18 @@ FocusScope {
         case Qt.Key_Down:
         case Qt.Key_J:
             sidebar.moveHighlight(1);
+            SoundService.playNav();
             break;
         case Qt.Key_Up:
         case Qt.Key_K:
             sidebar.moveHighlight(-1);
+            SoundService.playNav();
             break;
         case Qt.Key_Return:
         case Qt.Key_Enter:
             if (!sidebar.selectHighlighted())
                 return;
+            SoundService.playActivate();
             break;
         default:
             return;
@@ -118,6 +126,7 @@ FocusScope {
                 onTabSelected: index => {
                     root.currentTabIndex = index;
                     sidebar.clearSearch();
+                    SoundService.playNav();
                     if (root.isCompactMode)
                         root.menuVisible = false;
                 }
@@ -128,35 +137,38 @@ FocusScope {
                 id: contentScope
 
                 anchors.left: root.isCompactMode ? (root.menuVisible && !root.compactSearch ? sidebar.right : parent.left) : sidebar.right
+                anchors.leftMargin: root.isCompactMode ? 0 : Theme.spacingS
                 anchors.right: parent.right
+                anchors.rightMargin: root.isCompactMode ? 0 : Theme.spacingM
                 anchors.top: root.compactSearch ? sidebar.bottom : parent.top
+                anchors.topMargin: root.isCompactMode ? 0 : Theme.spacingM
                 anchors.bottom: parent.bottom
+                anchors.bottomMargin: root.isCompactMode ? 0 : Theme.spacingM
 
                 Rectangle {
                     anchors.fill: parent
+                    radius: root.isCompactMode ? 0 : Theme.cornerRadiusXL
                     color: SettingsMetrics.paneColor
+                    border.width: Theme.layerOutlineWidth ?? 1
+                    border.color: Theme.outlineMedium
+                    clip: true
 
-                    Rectangle {
-                        anchors.left: parent.left
-                        width: Theme.layerOutlineWidth
-                        height: parent.height
-                        color: Theme.outlineMedium
-                        visible: width > 0 && !root.isCompactMode
+                    SettingsContent {
+                        id: content
+
+                        anchors.fill: parent
+                        anchors.leftMargin: SettingsMetrics.panePadding
+                        anchors.rightMargin: SettingsMetrics.panePadding
+                        anchors.topMargin: Theme.spacingXS
+                        anchors.bottomMargin: Theme.spacingXS
+                        currentIndex: root.currentTabIndex
+                        windowButtonsReserve: header.ownsPageHeader ? header.buttonsReserve : 0
+                        windowDragControls: header.integrated && !header.compositorDecorated ? root.windowControls : null
+                        searchQuery: sidebar.query
+                        onResultPicked: (page, row) => root.reveal(page, row)
+                        onBackRequested: root.closeRequested()
+                        onClearSearchRequested: sidebar.clearSearch()
                     }
-                }
-
-                SettingsContent {
-                    id: content
-
-                    anchors.fill: parent
-                    anchors.leftMargin: SettingsMetrics.panePadding
-                    anchors.rightMargin: SettingsMetrics.panePadding
-                    currentIndex: root.currentTabIndex
-                    windowButtonsReserve: header.ownsPageHeader ? header.buttonsReserve : 0
-                    windowDragControls: header.integrated && !header.compositorDecorated ? root.windowControls : null
-                    searchQuery: sidebar.query
-                    onResultPicked: (page, row) => root.reveal(page, row)
-                    onBackRequested: root.closeRequested()
                 }
             }
         }
@@ -173,7 +185,7 @@ FocusScope {
         anchors.topMargin: root.topInset
         anchors.right: parent.right
         width: integrated ? buttonsReserve : parent.width
-        height: integrated ? content.pageHeaderHeight : implicitHeight
+        height: integrated ? Math.max(Theme.buttonHeightS + Theme.spacingS, content.pageHeaderHeight) : implicitHeight
         buttonsOnly: integrated
         showWindowButtons: layoutIntegrated
         visible: layoutIntegrated && (!integrated || ownsPageHeader)
@@ -195,5 +207,47 @@ FocusScope {
         anchors.right: parent.right
         height: root.topInset
         controls: root.windowControls
+    }
+
+    Rectangle {
+        visible: Gamepad.hinting
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: Theme.spacingM
+        anchors.horizontalCenter: parent.horizontalCenter
+        height: 36
+        width: hintsRow.implicitWidth + Theme.spacingL * 2
+        radius: 18
+        color: Theme.withAlpha(Theme.surfaceContainerHigh, 0.92)
+        border.width: 1
+        border.color: Theme.withAlpha(Theme.outlineVariant, 0.4)
+        z: 30
+
+        Row {
+            id: hintsRow
+            anchors.centerIn: parent
+            spacing: Theme.spacingL
+
+            Row {
+                spacing: 4
+                AppWidgets.PadButton { button: "previous"; size: 18; anchors.verticalCenter: parent.verticalCenter }
+                AppWidgets.PadButton { button: "next"; size: 18; anchors.verticalCenter: parent.verticalCenter }
+                StyledText { text: I18n.tr("Tabs"); font.pixelSize: Theme.fontSizeSmall; color: Theme.surfaceVariantText; anchors.verticalCenter: parent.verticalCenter }
+            }
+            Row {
+                spacing: 4
+                AppWidgets.PadButton { button: "accept"; size: 18; anchors.verticalCenter: parent.verticalCenter }
+                StyledText { text: I18n.tr("Select"); font.pixelSize: Theme.fontSizeSmall; color: Theme.surfaceVariantText; anchors.verticalCenter: parent.verticalCenter }
+            }
+            Row {
+                spacing: 4
+                AppWidgets.PadButton { button: "search"; size: 18; anchors.verticalCenter: parent.verticalCenter }
+                StyledText { text: I18n.tr("Search"); font.pixelSize: Theme.fontSizeSmall; color: Theme.surfaceVariantText; anchors.verticalCenter: parent.verticalCenter }
+            }
+            Row {
+                spacing: 4
+                AppWidgets.PadButton { button: "back"; size: 18; anchors.verticalCenter: parent.verticalCenter }
+                StyledText { text: I18n.tr("Back"); font.pixelSize: Theme.fontSizeSmall; color: Theme.surfaceVariantText; anchors.verticalCenter: parent.verticalCenter }
+            }
+        }
     }
 }

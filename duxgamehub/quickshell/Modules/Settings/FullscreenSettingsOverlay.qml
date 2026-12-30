@@ -134,6 +134,7 @@ FocusScope {
         { "group": 2, "kind": "submenu", "key": "sounds", "icon": "volume_up", "label": I18n.tr("Sounds") },
         { "group": 2, "kind": "submenu", "key": "profile", "icon": "person", "label": I18n.tr("Profile") },
         // Group 3: System
+        { "group": 3, "kind": "submenu", "key": "defaultFilter", "icon": "bookmark", "label": I18n.tr("Default category on launch"), "carouselOnly": true },
         { "group": 3, "kind": "toggle", "key": "startFullscreen", "def": false, "icon": "fullscreen", "label": I18n.tr("Start in fullscreen") },
         { "group": 3, "kind": "action", "key": "all", "icon": "settings", "label": I18n.tr("Open all settings…") }
     ]
@@ -302,7 +303,15 @@ FocusScope {
         }
     }
 
-    readonly property var items: submenu === "appearance" ? appearanceItems : (submenu === "sounds" ? soundItems : (submenu === "profile" ? profileItems : (submenu === "filters" ? orderedFilterItems : mainItems)))
+    readonly property var defaultFilterChoiceItems: {
+        const out = orderedFilterItems
+            .filter(it => it.kind === "order")
+            .map(it => ({ "group": 0, "kind": "defaultChoice", "key": it.key, "icon": it.icon, "label": it.label }));
+        out.push({ "group": 1, "kind": "action", "key": "back", "icon": "arrow_back", "label": I18n.tr("Back") });
+        return out;
+    }
+
+    readonly property var items: submenu === "appearance" ? appearanceItems : (submenu === "sounds" ? soundItems : (submenu === "profile" ? profileItems : (submenu === "filters" ? orderedFilterItems : (submenu === "defaultFilter" ? defaultFilterChoiceItems : mainItems))))
 
     function applyFilterOrderIndices(indices) {
         const onlyFilters = orderedFilterItems.filter(it => it.kind === "order");
@@ -448,6 +457,13 @@ FocusScope {
         if (it.kind === "order") {
             grabbedFilterIndex = (grabbedFilterIndex === cursor) ? -1 : cursor;
             SoundService.playActivate();
+            return;
+        }
+        if (it.kind === "defaultChoice") {
+            SettingsData.set("defaultFilterFullscreen", it.key);
+            SoundService.playActivate();
+            submenu = "";
+            cursor = 0;
             return;
         }
         if (it.kind === "toggle") {
@@ -717,7 +733,7 @@ FocusScope {
                             topRightRadius: topLeftRadius
                             bottomLeftRadius: frRow.lastInGroup ? (Theme.groupedListOuterRadius ?? 14) : (Theme.groupedListInnerRadius ?? 4)
                             bottomRightRadius: bottomLeftRadius
-                            border.width: (frRow.isCursorOn || frRow.isGrabbed || frRow.isDragging) ? 2 : 0
+                            border.width: ((frRow.isCursorOn && Gamepad.inUse) || frRow.isGrabbed || frRow.isDragging) ? 2 : 0
                             border.color: (frRow.isGrabbed || frRow.isDragging) ? Theme.primary : Theme.focusRingColor
                             visible: frRow.isCursorOn || frRow.isGrabbed || frRow.isDragging
                         }
@@ -914,7 +930,7 @@ FocusScope {
                                 : (parent.focused
                                     ? Theme.withAlpha(Theme.primary, Theme.tonalTintAlpha)
                                     : Theme.withAlpha(Theme.surfaceContainerHighest, 0.58))
-                            border.width: (parent.focused || parent.isGrabbed) ? Theme.currentRingWidth : 0
+                            border.width: ((parent.focused && Gamepad.inUse) || parent.isGrabbed) ? Theme.currentRingWidth : 0
                             border.color: parent.isGrabbed ? Theme.primary : Theme.focusRingColor
 
                             Behavior on topLeftRadius { enabled: Theme.animationsEnabled; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
@@ -1069,11 +1085,15 @@ FocusScope {
                                         anchors.right: parent.right
                                         anchors.verticalCenter: parent.verticalCenter
                                         visible: modelData.kind !== "toggle" && modelData.kind !== "action" && modelData.kind !== "text" && modelData.kind !== "order"
-                                        text: modelData.kind === "submenu"
-                                            ? "›"
-                                            : (modelData.kind === "cycle"
-                                                ? ("‹  " + String(SettingsData[modelData.key] ?? "").replace(".png", "") + "  ›")
-                                                : (SettingsData[modelData.key] + (modelData.unit || "")))
+                                        text: modelData.kind === "defaultChoice"
+                                            ? (String(SettingsData.defaultFilterFullscreen || "") === modelData.key ? "✓" : "")
+                                            : (modelData.kind === "submenu"
+                                                ? (modelData.key === "defaultFilter"
+                                                    ? ((baseFilterOrderEntries.find(e => e.key === String(SettingsData.defaultFilterFullscreen || ""))?.label || I18n.tr("All Games")) + "  ›")
+                                                    : "›")
+                                                : (modelData.kind === "cycle"
+                                                    ? ("‹  " + String(SettingsData[modelData.key] ?? "").replace(".png", "") + "  ›")
+                                                    : (SettingsData[modelData.key] + (modelData.unit || ""))))
                                         font.pixelSize: Theme.fontSizeSmall
                                         font.weight: Font.Bold
                                         color: Theme.primary

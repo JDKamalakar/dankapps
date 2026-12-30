@@ -5,7 +5,6 @@ import qs.Common
 import qs.DCommon.Widgets
 import qs.Services
 import qs.Widgets
-import qs.DCommon.Settings
 
 SettingsPage {
     id: root
@@ -88,6 +87,7 @@ SettingsPage {
     Component.onCompleted: start()
 
     SettingsCard {
+        iconName: "wine_bar"
         title: I18n.tr("Default runner")
 
         SettingsDropdownRow {
@@ -96,6 +96,7 @@ SettingsPage {
             readonly property string automatic: "automatic"
 
             visible: Runners.runners.length > 0
+            iconName: "deployed_code"
             text: I18n.tr("Windows games run with")
             description: I18n.tr("Each game can choose its own in Edit")
             dropdownWidth: Math.min(Math.max(260, Math.ceil(defaultShown.advanceWidth) + Theme.spacingL * 2 + Theme.iconSize), width * 0.7)
@@ -115,6 +116,7 @@ SettingsPage {
 
         ToggleRow {
             visible: Runners.runners.length > 0
+            iconName: "update"
             text: I18n.tr("Update Latest runners")
             description: I18n.tr("Checked weekly, when the app starts or a game ends")
             keywords: "runner latest update automatic newest"
@@ -131,6 +133,7 @@ SettingsPage {
     }
 
     SettingsCard {
+        iconName: "download"
         title: I18n.tr("Runners")
 
         SettingsRow {
@@ -153,6 +156,7 @@ SettingsPage {
 
         ToggleRow {
             visible: root.family !== null
+            iconName: "filter_list"
             text: I18n.tr("Installed only")
             keywords: "runner filter installed downloaded"
             settingKey: "runnersInstalledOnly"

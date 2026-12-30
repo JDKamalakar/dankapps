@@ -1,7 +1,7 @@
 import QtQuick
 import qs.Common
-import qs.DCommon.Settings
 import qs.Services
+import qs.Widgets
 
 // A folder new things go to. What is already there stays where it is.
 SettingsRow {

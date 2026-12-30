@@ -5,13 +5,14 @@ import qs.Common
 import qs.DCommon.Widgets
 import qs.Services
 import qs.Widgets
-import qs.DCommon.Settings
 
 SettingsPage {
     SettingsCard {
+        iconName: "stadia_controller"
         title: I18n.tr("Gamepad")
 
         ToggleRow {
+            iconName: "gamepad"
             text: I18n.tr("Use a gamepad")
             description: Gamepad.connected ? Gamepad.pads.map(pad => pad.name).join(", ") : I18n.tr("No gamepad connected")
             keywords: "controller joystick xbox playstation nintendo"
@@ -26,6 +27,7 @@ SettingsPage {
 
                 required property var modelData
 
+                iconName: "radio_button_checked"
                 title: modelData[1]
                 keywords: "gamepad controller button"
 
@@ -38,6 +40,7 @@ SettingsPage {
     }
 
     SettingsCard {
+        iconName: "keyboard"
         title: I18n.tr("Keyboard shortcuts")
 
         Repeater {
@@ -48,6 +51,7 @@ SettingsPage {
 
                 required property var modelData
 
+                iconName: "keyboard_command_key"
                 title: modelData[0]
                 keywords: "keyboard shortcut key " + modelData[1]
 

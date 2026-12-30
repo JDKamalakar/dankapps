@@ -5,7 +5,6 @@ import qs.Common
 import qs.DCommon.Widgets
 import qs.Services
 import qs.Widgets
-import qs.DCommon.Settings
 
 SettingsPage {
     id: root
@@ -49,9 +48,11 @@ SettingsPage {
 
     SettingsCard {
         visible: !root.showingNonGames
+        iconName: "grid_view"
         title: I18n.tr("Library")
 
         OptionDropdownRow {
+            iconName: "view_module"
             text: I18n.tr("View")
             keywords: "layout grid covers banners icons list carousel"
             settingKey: "viewMode"
@@ -59,6 +60,7 @@ SettingsPage {
         }
 
         OptionDropdownRow {
+            iconName: "dock_to_right"
             text: I18n.tr("Game details")
             description: I18n.tr("Open game details in a slide-in sidebar or fullscreen view")
             keywords: "details panel sidebar fullscreen split view"
@@ -73,12 +75,14 @@ SettingsPage {
             keywords: "dlc expansion addon downloadable content"
 
             DToggle {
+                hideText: true
                 checked: SettingsData.showDlc
                 onToggled: on => SettingsData.set("showDlc", on)
             }
         }
 
         OptionDropdownRow {
+            iconName: "sort"
             text: I18n.tr("Sort by")
             keywords: "order sorting"
             settingKey: "sortBy"
@@ -86,6 +90,7 @@ SettingsPage {
         }
 
         OptionDropdownRow {
+            iconName: "filter_list"
             text: I18n.tr("Default filter on launch")
             description: I18n.tr("Category shown when opening in desktop mode")
             keywords: "default filter launch startup category desktop"
@@ -115,6 +120,7 @@ SettingsPage {
         }
 
         SliderRow {
+            iconName: "photo_size_select_large"
             text: I18n.tr("Artwork size")
             description: I18n.tr("Applies to every view")
             keywords: "cover tile zoom scale"
@@ -128,6 +134,7 @@ SettingsPage {
     }
     SettingsCard {
         visible: !root.showingNonGames
+        iconName: "folder"
         title: I18n.tr("Games folders")
 
         Repeater {
@@ -165,6 +172,7 @@ SettingsPage {
 
     SettingsCard {
         visible: !root.showingNonGames
+        iconName: "folder_open"
         title: I18n.tr("Default locations")
 
         LocationRow {
@@ -191,6 +199,7 @@ SettingsPage {
 
     SettingsCard {
         visible: !root.showingNonGames
+        iconName: "visibility_off"
         title: I18n.tr("Non-game entries")
 
         SettingsRow {
@@ -207,6 +216,7 @@ SettingsPage {
                     onClicked: Backend.call("games.rescanNonGames", {}, () => root.refreshNonGames())
                 }
                 DToggle {
+                    hideText: true
                     checked: root.nonGamesEnabled
                     onToggled: on => Backend.call("games.setAutoHideNonGames", { "enabled": on }, () => root.refreshNonGames())
                 }
@@ -229,6 +239,7 @@ SettingsPage {
     // Dedicated sub-page listing all detected non-game entries
     SettingsCard {
         visible: root.showingNonGames
+        iconName: "extension"
         title: I18n.tr("Detected non-game entries (%1)").arg(root.nonGameItems.length)
 
         SettingsRow {

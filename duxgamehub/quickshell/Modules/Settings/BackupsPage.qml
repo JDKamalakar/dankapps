@@ -5,7 +5,6 @@ import qs.Common
 import qs.DCommon.Widgets
 import qs.Services
 import qs.Widgets
-import qs.DCommon.Settings
 
 // Backups of the app and of game saves, made by hand or by themselves, and putting them back.
 SettingsPage {
@@ -144,6 +143,7 @@ SettingsPage {
     }
 
     SettingsCard {
+        iconName: "backup"
         title: I18n.tr("Back up now")
 
         SettingsRow {
@@ -178,9 +178,11 @@ SettingsPage {
     }
 
     SettingsCard {
+        iconName: "schedule"
         title: I18n.tr("Automatic backups")
 
         ToggleRow {
+            iconName: "autorenew"
             text: I18n.tr("Back up by itself")
             description: I18n.tr("When the app starts or a game ends, once it is due")
             keywords: "automatic backup schedule"
@@ -189,6 +191,7 @@ SettingsPage {
 
         OptionDropdownRow {
             visible: SettingsData.autoBackup
+            iconName: "inventory_2"
             text: I18n.tr("What")
             keywords: "automatic backup contents saves games settings"
             settingKey: "autoBackupParts"
@@ -197,6 +200,7 @@ SettingsPage {
 
         OptionDropdownRow {
             visible: SettingsData.autoBackup
+            iconName: "update"
             text: I18n.tr("How often")
             keywords: "frequency backup daily weekly monthly"
             settingKey: "backupFrequency"
@@ -205,6 +209,7 @@ SettingsPage {
 
         SliderRow {
             visible: SettingsData.autoBackup
+            iconName: "layers"
             text: I18n.tr("Automatic backups kept")
             description: I18n.tr("The ones made by hand stay")
             keywords: "backup keep"
@@ -236,6 +241,7 @@ SettingsPage {
     }
 
     SettingsCard {
+        iconName: "history"
         title: I18n.tr("Backups")
 
         LocationRow {
@@ -304,9 +310,11 @@ SettingsPage {
     }
 
     SettingsCard {
+        iconName: "save"
         title: I18n.tr("Game saves")
 
         ToggleRow {
+            iconName: "save"
             text: I18n.tr("Back up saves when a game ends")
             description: I18n.tr("For games DUX Game Hub starts itself, from PCGamingWiki's save locations")
             keywords: "saves backup automatic ludusavi"
@@ -314,6 +322,7 @@ SettingsPage {
         }
 
         SliderRow {
+            iconName: "layers"
             text: I18n.tr("Backups kept for each game")
             keywords: "saves backup keep"
             settingKey: "savesKept"

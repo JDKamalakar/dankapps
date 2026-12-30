@@ -1,7 +1,7 @@
 import QtQuick
 import qs.Common
-import qs.DCommon.Settings as DSettings
 import qs.DCommon.Widgets
+import qs.Widgets as AppWidgets
 
 // The pages behind a shared heading, and the search across all of them.
 Item {
@@ -15,6 +15,8 @@ Item {
     property var matchCounts: []
 
     readonly property bool searching: searchQuery.trim() !== ""
+    readonly property bool inSubPage: !searching && ((scroller?.showingNonGames === true) || (scroller?.showingMissing === true))
+    readonly property bool showHeader: searching || inSubPage
     readonly property real pageHeaderHeight: pageHeader.height
     readonly property Item scroller: {
         if (searching)
@@ -26,6 +28,21 @@ Item {
 
     signal resultPicked(int page, var row)
     signal backRequested
+    signal clearSearchRequested
+
+    function goBackFromHeader() {
+        if (searching) {
+            clearSearchRequested();
+            return;
+        }
+        const page = scroller;
+        if (page && page.showingNonGames === true)
+            page.showingNonGames = false;
+        else if (page && page.showingMissing === true)
+            page.showingMissing = false;
+        else
+            backRequested();
+    }
 
     function collectRows(item, out, state) {
         for (const child of item.children) {
@@ -177,31 +194,60 @@ Item {
 
         width: Math.min(SettingsMetrics.contentMaxWidth, parent.width)
         anchors.horizontalCenter: parent.horizontalCenter
-        height: Math.max(SettingsMetrics.pageHeaderHeight, pageHeading.implicitHeight + Theme.spacingM * 2)
+        visible: root.showHeader
+        height: root.showHeader ? Math.max(48, headerBackRow.implicitHeight + Theme.spacingS * 2) : 0
+        clip: true
 
-        DActionButton {
-            id: backButton
-
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            buttonSize: Theme.buttonHeightS
-            iconName: "arrow_back"
-            tooltipText: I18n.tr("Close Settings")
-            onClicked: root.backRequested()
+        Behavior on height {
+            enabled: Theme.animationsEnabled
+            NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
         }
 
-        StyledText {
-            id: pageHeading
-            anchors.left: backButton.right
-            anchors.leftMargin: Theme.spacingS
-            anchors.right: parent.right
-            anchors.rightMargin: Math.max(0, root.windowButtonsReserve - SettingsMetrics.panePadding - (root.width - pageHeader.width) / 2)
+        Item {
+            id: headerBackBtn
+            anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
-            wrapMode: Text.WordWrap
-            horizontalAlignment: Text.AlignLeft
-            text: root.searching ? I18n.tr("Search results") : root.pageLabels[root.currentIndex]
-            font.pixelSize: Theme.fontSizeXXLarge
-            color: Theme.surfaceText
+            width: Math.min(parent.width - Math.max(0, root.windowButtonsReserve - SettingsMetrics.panePadding - (root.width - pageHeader.width) / 2), headerBackRow.implicitWidth + Theme.spacingS)
+            height: headerBackRow.implicitHeight + Theme.spacingXS * 2
+
+            Rectangle {
+                anchors.fill: parent
+                radius: Theme.cornerRadiusM
+                color: Theme.withAlpha(Theme.surfaceText, headerBackMouse.pressed ? Theme.stateLayerPressed : (headerBackMouse.containsMouse ? Theme.stateLayerHover : 0))
+                Behavior on color { enabled: Theme.animationsEnabled; ColorAnimation { duration: 120 } }
+            }
+
+            Row {
+                id: headerBackRow
+                anchors.left: parent.left
+                anchors.leftMargin: Theme.spacingXXS
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Theme.spacingS
+
+                DIcon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "arrow_back"
+                    size: Theme.iconSizeMedium
+                    color: headerBackMouse.containsMouse ? Theme.primary : Theme.surfaceText
+                }
+
+                StyledText {
+                    id: pageHeading
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.searching ? I18n.tr("Search results") : root.pageLabels[root.currentIndex]
+                    font.pixelSize: Theme.fontSizeLarge
+                    font.weight: Font.DemiBold
+                    color: headerBackMouse.containsMouse ? Theme.primary : Theme.surfaceText
+                }
+            }
+
+            MouseArea {
+                id: headerBackMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.goBackFromHeader()
+            }
         }
     }
 
@@ -243,7 +289,7 @@ Item {
         color: "transparent"
         clip: true
 
-        DSettings.SettingsPage {
+        AppWidgets.SettingsPage {
             id: resultsPage
 
             StyledText {
@@ -255,11 +301,11 @@ Item {
                 horizontalAlignment: Text.AlignLeft
             }
 
-            DSettings.SettingsGroup {
+            AppWidgets.SettingsGroup {
                 Repeater {
                     model: root.results
 
-                    DSettings.SettingsRow {
+                    AppWidgets.SettingsRow {
                         required property var modelData
 
                         clickable: true

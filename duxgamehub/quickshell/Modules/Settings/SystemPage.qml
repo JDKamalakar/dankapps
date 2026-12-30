@@ -1,8 +1,8 @@
 import QtQuick
 import qs.Common
-import qs.DCommon.Settings
 import qs.DCommon.Widgets
 import qs.Services
+import qs.Widgets
 
 SettingsPage {
     // A row that says whether something games need is there.
@@ -14,6 +14,7 @@ SettingsPage {
     }
 
     SettingsCard {
+        iconName: "checklist"
         title: I18n.tr("Dependencies")
         visible: Runners.loaded
 
@@ -116,9 +117,11 @@ SettingsPage {
     }
 
     SettingsCard {
+        iconName: "play_circle"
         title: I18n.tr("When a game starts")
 
         OptionGroupRow {
+            iconName: "window"
             text: I18n.tr("Window")
             keywords: "close minimize background launch hide tray"
             settingKey: "onLaunch"
@@ -127,6 +130,7 @@ SettingsPage {
 
         ToggleRow {
             visible: SettingsData.onLaunch === "tray"
+            iconName: "open_in_new"
             text: I18n.tr("Reopen after the game")
             keywords: "return restore window tray"
             settingKey: "reopenAfterGame"
@@ -134,9 +138,11 @@ SettingsPage {
     }
 
     SettingsCard {
+        iconName: "window"
         title: I18n.tr("Window")
 
         OptionGroupRow {
+            iconName: "dock_to_bottom"
             text: I18n.tr("Tray icon")
             description: SettingsData.trayIcon === "always" ? I18n.tr("Stays in the tray when closed") : ""
             keywords: "system tray background status icon close minimize"
@@ -146,9 +152,11 @@ SettingsPage {
     }
 
     SettingsCard {
+        iconName: "description"
         title: I18n.tr("Logs")
 
         ToggleRow {
+            iconName: "article"
             text: I18n.tr("Save game logs")
             description: I18n.tr("Keeps the last 2 runs of each game, up to 10 MB each")
             keywords: "log output error crash debug logging"

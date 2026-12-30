@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell.Widgets
 import qs.Common
 import qs.DCommon.Widgets
 import qs.Services
@@ -28,7 +29,7 @@ Item {
     }
 
     function tabOrder() {
-        return groups.reduce((all, group) => all.concat(group.map(tab => tab.index)), []);
+        return [11].concat(groups.reduce((all, group) => all.concat(group.map(tab => tab.index)), []));
     }
 
     function moveHighlight(delta) {
@@ -55,13 +56,6 @@ Item {
     }
 
     readonly property var groups: [[
-            {
-                accent: "purple",
-                index: 11,
-                label: I18n.tr("Profile"),
-                hint: I18n.tr("Name, badge, avatar and banner"),
-                icon: "person"
-            },
             {
                 accent: "blue",
                 index: 0,
@@ -171,6 +165,130 @@ Item {
                         tint: Theme.surfaceVariantText
                     }
                 }
+            }
+
+            // Separate Profile Banner Pill Card (matches AppMenu sidebar)
+            Rectangle {
+                id: profilePillCard
+                visible: !root.fieldOnly
+                width: navColumn.width - navColumn.padding * 2
+                height: 76
+                topLeftRadius: height / 2
+                bottomLeftRadius: height / 2
+                topRightRadius: root.currentIndex === 11 || profilePillMouse.containsMouse ? height / 2 : Theme.cornerRadiusM
+                bottomRightRadius: topRightRadius
+                clip: true
+                color: Theme.withAlpha(Theme.surfaceContainerHigh, 0.9)
+                border.width: (root.highlightIndex === 11 && Gamepad.inUse) ? Theme.currentRingWidth : 1
+                border.color: (root.highlightIndex === 11 && Gamepad.inUse) ? Theme.focusRingColor : (root.currentIndex === 11 ? Theme.primary : Theme.withAlpha(Theme.outlineVariant, 0.4))
+
+                Behavior on topRightRadius { enabled: Theme.animationsEnabled; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                Behavior on bottomRightRadius { enabled: Theme.animationsEnabled; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+
+                ClippingRectangle {
+                    anchors.fill: parent
+                    topLeftRadius: parent.topLeftRadius
+                    bottomLeftRadius: parent.bottomLeftRadius
+                    topRightRadius: parent.topRightRadius
+                    bottomRightRadius: parent.bottomRightRadius
+                    color: "transparent"
+
+                    Image {
+                        anchors.fill: parent
+                        source: {
+                            const b = SettingsData.profileBanner || "01.png";
+                            return (b.startsWith("/") || b.startsWith("file://")) ? Paths.fileUrl(b) : Qt.resolvedUrl("../../Assets/profile/" + b);
+                        }
+                        fillMode: Image.PreserveAspectCrop
+                        opacity: 0.72
+                    }
+
+                    Rectangle {
+                        anchors.fill: parent
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0.0; color: Theme.withAlpha("#000000", 0.58) }
+                            GradientStop { position: 1.0; color: Theme.withAlpha("#000000", 0.18) }
+                        }
+                    }
+                }
+
+                Row {
+                    anchors.fill: parent
+                    anchors.leftMargin: 8
+                    anchors.rightMargin: Theme.spacingM
+                    spacing: Theme.spacingS
+
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 60
+                        height: 60
+                        radius: 30
+                        color: Theme.surfaceContainerHighest
+                        clip: true
+                        border.width: 2
+                        border.color: Theme.withAlpha("#ffffff", 0.4)
+
+                        Image {
+                            anchors.fill: parent
+                            source: {
+                                const a = SettingsData.profileAvatar || "01.png";
+                                return (a.startsWith("/") || a.startsWith("file://")) ? Paths.fileUrl(a) : Qt.resolvedUrl("../../Assets/avatar/" + a);
+                            }
+                            fillMode: Image.PreserveAspectCrop
+                        }
+                    }
+
+                    Column {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - 80
+                        spacing: 2
+
+                        StyledText {
+                            width: parent.width
+                            text: SettingsData.profileName || I18n.tr("Player")
+                            font.pixelSize: Theme.fontSizeMedium
+                            font.weight: Font.Bold
+                            color: "#ffffff"
+                            elide: Text.ElideRight
+                        }
+
+                        Rectangle {
+                            visible: (SettingsData.profileBadge || "PRO") !== ""
+                            width: profBadgeLbl.implicitWidth + 10
+                            height: 16
+                            radius: 4
+                            color: Theme.withAlpha("#000000", 0.5)
+
+                            StyledText {
+                                id: profBadgeLbl
+                                anchors.centerIn: parent
+                                text: SettingsData.profileBadge || "PRO"
+                                font.pixelSize: 9
+                                font.weight: Font.Bold
+                                color: "#e8e8e8"
+                            }
+                        }
+                    }
+                }
+
+                MouseArea {
+                    id: profilePillMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        root.highlightIndex = -1;
+                        root.tabSelected(11);
+                    }
+                }
+            }
+
+            // Clean spacer below profile pill card
+            Item {
+                visible: !root.fieldOnly
+                width: 1
+                height: Theme.spacingXS
             }
 
             Repeater {

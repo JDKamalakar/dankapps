@@ -3,7 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import qs.Common
-import qs.DCommon.Settings as DSettings
+import qs.Widgets as DSettings
 import qs.DCommon.Widgets
 import qs.Services
 

@@ -7,7 +7,7 @@ SettingsRow {
     property string url: ""
 
     clickable: url !== ""
-    onClicked: DuxFilesService.openUri(url)
+    onClicked: Qt.openUrlExternally(url)
 
     DIcon {
         anchors.verticalCenter: parent.verticalCenter

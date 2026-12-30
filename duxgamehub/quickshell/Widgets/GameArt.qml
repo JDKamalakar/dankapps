@@ -16,16 +16,26 @@ Item {
     readonly property bool hasArt: art.status === Image.Ready
     readonly property bool pending: art.status === Image.Loading
 
-    // Each kind is always shown in one shape, so the cached copy can be cropped to it.
-    CachingImage {
+    function artSource(path) {
+        if (!path)
+            return "";
+        if (path.startsWith("http://") || path.startsWith("https://") || path.startsWith("file://"))
+            return path;
+        return Paths.fileUrl(path);
+    }
+
+    // Load artwork directly from disk/URL with async decode & bounded sourceSize,
+    // avoiding CachingImage's stale size-keyed cache misses in GridView delegates.
+    Image {
         id: art
 
         anchors.fill: parent
-        imagePath: root.shownSize > 0 ? root.game?.art?.[root.kind] ?? "" : ""
-        maxCacheSize: root.cacheSize
-        cacheVariant: root.kind
-        cacheOpaque: root.kind !== "icon"
-        animate: false
+        source: root.shownSize > 0 ? root.artSource(root.game?.art?.[root.kind] ?? "") : ""
+        sourceSize: Qt.size(root.cacheSize, root.cacheSize)
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: true
+        smooth: true
+        mipmap: true
         visible: status === Image.Ready
         // Fades in over the card's colour instead of appearing at once.
         opacity: visible ? 1 : 0

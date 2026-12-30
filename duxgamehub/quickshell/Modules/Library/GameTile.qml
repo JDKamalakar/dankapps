@@ -186,6 +186,7 @@ Item {
     }
 
     StyledText {
+        visible: root.kind !== "hero"
         anchors.top: cover.bottom
         // Clear of the lifted cover and its ring.
         anchors.topMargin: Math.ceil(cover.height * (Theme.coverLift - 1) / 2 + Theme.currentRingRoom * Theme.coverLift) + Theme.spacingXS

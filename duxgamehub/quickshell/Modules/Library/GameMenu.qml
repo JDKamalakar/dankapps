@@ -540,8 +540,8 @@ Popup {
                     color: hovered
                         ? (modelData.danger ? Theme.withAlpha(Theme.error, 0.24) : Theme.withAlpha(Theme.primary, Theme.tonalTintAlpha))
                         : (modelData.checked ? Theme.withAlpha(Theme.primary, 0.20) : Theme.withAlpha(Theme.surfaceContainerHighest, 0.80))
-                    border.width: cursorOn ? 1.5 : 1
-                    border.color: cursorOn ? (modelData.danger ? Theme.error : Theme.focusRingColor) : Theme.withAlpha(Theme.outlineVariant, 0.35)
+                    border.width: (cursorOn && Gamepad.inUse) ? 1.5 : 0
+                    border.color: (cursorOn && Gamepad.inUse) ? (modelData.danger ? Theme.error : Theme.focusRingColor) : "transparent"
                     opacity: modelData.enabled !== false ? 1 : 0.45
 
                     Behavior on topLeftRadius { enabled: Theme.animationsEnabled; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
